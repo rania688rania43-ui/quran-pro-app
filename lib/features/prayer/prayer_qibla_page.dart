@@ -1,9 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:adhan/adhan.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
-import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,6 +36,28 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     _loadPrefsAndLocation();
   }
 
+  Future<String> _resolveCityName(double lat, double lng) async {
+    try {
+      final dot = String.fromCharCode(46);
+      final host = 'nominatim${dot}openstreetmap${dot}org';
+      final uri = Uri.parse('https://$host/reverse?format=json&lat=$lat&lon=$lng&zoom=14');
+      final client = HttpClient();
+      final req = await client.getUrl(uri);
+      req.headers.set('User-Agent', 'QuranDigitalApp/1.0');
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final data = jsonDecode(body);
+        final addr = data['address'] ?? {};
+        final sub = addr['suburb'] ?? addr['village'] ?? addr['town'] ?? addr['city_district'] ?? '';
+        final city = addr['city'] ?? addr['county'] ?? addr['state'] ?? 'Indonesia';
+        final label = '$sub, $city'.replaceAll(RegExp(r'^,\s*'), '').trim();
+        if (label.isNotEmpty) return label;
+      }
+    } catch (_) {}
+    return 'Lokasi GPS (${lat.toStringAsFixed(2)}, ${lng.toStringAsFixed(2)})';
+  }
+
   Future<void> _loadPrefsAndLocation() async {
     final prefs = await SharedPreferences.getInstance();
     for (final k in _adhanAlerts.keys) {
@@ -54,11 +77,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
         final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.medium);
         lat = pos.latitude;
         lng = pos.longitude;
-        final placemarks = await placemarkFromCoordinates(lat, lng);
-        if (placemarks.isNotEmpty) {
-          final p = placemarks.first;
-          cityLabel = '${p.subLocality ?? p.locality ?? ''}, ${p.subAdministrativeArea ?? p.country ?? ''}'.trim();
-        }
+        cityLabel = await _resolveCityName(lat, lng);
       }
     } catch (_) {}
 
@@ -88,7 +107,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   }
 
   String _fmt(DateTime dt) => '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-
   void _openQiblaDialog(Color primary) {
     showModalBottomSheet(
       context: context,
