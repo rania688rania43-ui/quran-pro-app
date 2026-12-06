@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 class QuranAudioService {
   static final QuranAudioService instance = QuranAudioService._init();
@@ -10,7 +12,6 @@ class QuranAudioService {
   final ValueNotifier<bool> isPlaying = ValueNotifier<bool>(false);
   final ValueNotifier<int> repeatTarget = ValueNotifier<int>(1);
   final ValueNotifier<double> playbackSpeed = ValueNotifier<double>(1.0);
-  // Batas berhenti: null = lanjut terus s/d An-Nas, -1 = akhir surat ini, >0 = surat tertentu
   final ValueNotifier<int?> stopTargetSurah = ValueNotifier<int?>(null);
   final ValueNotifier<int?> stopTargetVerse = ValueNotifier<int?>(null);
 
@@ -47,10 +48,38 @@ class QuranAudioService {
     _player.onPlayerComplete.listen((_) => _handleVerseFinished());
   }
 
-  String _buildAudioUrl(int surahId, int verseNumber) {
-    final globalAyah = _surahVerseOffsets[surahId - 1] + verseNumber;
+  int _globalAyah(int surahId, int verseNumber) => _surahVerseOffsets[surahId - 1] + verseNumber;
+
+  String _buildAudioUrl(int globalAyah) {
     const host = 'cdn.' 'islamic.network';
     return 'https://$host/quran/audio/128/ar.alafasy/$globalAyah.mp3';
+  }
+
+  Future<File> _localAudioFile(int globalAyah) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory('${dir.path}/murottal_alafasy');
+    if (!await folder.exists()) await folder.create(recursive: true);
+    return File('${folder.path}/$globalAyah.mp3');
+  }
+
+  Future<void> _downloadAndCache(int globalAyah) async {
+    final file = await _localAudioFile(globalAyah);
+    if (await file.exists() && await file.length() > 1000) return;
+    final client = HttpClient();
+    final req = await client.getUrl(Uri.parse(_buildAudioUrl(globalAyah)));
+    final res = await req.close();
+    if (res.statusCode == 200) {
+      final bytes = await consolidateHttpClientResponseBytes(res);
+      await file.writeAsBytes(bytes, flush: true);
+    }
+  }
+
+  Future<void> downloadSurah(int surahId, void Function(int done, int total) onProgress) async {
+    final total = surahVerseCounts[surahId - 1];
+    for (int v = 1; v <= total; v++) {
+      await _downloadAndCache(_globalAyah(surahId, v));
+      onProgress(v, total);
+    }
   }
 
   Future<void> playSurahFromVerse(int surahId, int verseNumber) async {
@@ -64,7 +93,14 @@ class QuranAudioService {
     currentVerse.value = verseNumber;
     isPlaying.value = true;
     await _player.setPlaybackRate(playbackSpeed.value);
-    await _player.play(UrlSource(_buildAudioUrl(surahId, verseNumber)));
+    final gAyah = _globalAyah(surahId, verseNumber);
+    final localFile = await _localAudioFile(gAyah);
+    if (await localFile.exists() && await localFile.length() > 1000) {
+      await _player.play(DeviceFileSource(localFile.path));
+    } else {
+      await _player.play(UrlSource(_buildAudioUrl(gAyah)));
+      _downloadAndCache(gAyah); // Simpan otomatis ke memori HP di latar belakang
+    }
   }
 
   Future<void> _handleVerseFinished() async {
@@ -73,30 +109,21 @@ class QuranAudioService {
     final vNum = currentVerse.value;
     final maxInSurah = surahVerseCounts[sId - 1];
     final targetRep = repeatTarget.value;
-
     if (targetRep == 0 || _currentRepeatCount < targetRep) {
       if (targetRep != 0) _currentRepeatCount++;
       await _playSingle(sId, vNum);
       return;
     }
-
-    // Cek apakah sudah mencapai target batas berhenti pilihan pengguna
-    if (stopTargetSurah.value == -1 && vNum >= maxInSurah) {
+    if ((stopTargetSurah.value == -1 && vNum >= maxInSurah) ||
+        (stopTargetSurah.value != null && stopTargetSurah.value! > 0 && sId == stopTargetSurah.value && vNum >= (stopTargetVerse.value ?? maxInSurah))) {
       await stop();
       return;
     }
-    if (stopTargetSurah.value != null && stopTargetSurah.value! > 0) {
-      if (sId == stopTargetSurah.value && vNum >= (stopTargetVerse.value ?? maxInSurah)) {
-        await stop();
-        return;
-      }
-    }
-
     _currentRepeatCount = 1;
     if (vNum < maxInSurah) {
       await _playSingle(sId, vNum + 1);
     } else if (sId < 114) {
-      await _playSingle(sId + 1, 1); // Lanjut otomatis ke surat berikutnya!
+      await _playSingle(sId + 1, 1);
     } else {
       await stop();
     }
@@ -115,22 +142,16 @@ class QuranAudioService {
     final sId = currentSurahId.value;
     final vNum = currentVerse.value;
     _currentRepeatCount = 1;
-    if (vNum < surahVerseCounts[sId - 1]) {
-      await _playSingle(sId, vNum + 1);
-    } else if (sId < 114) {
-      await _playSingle(sId + 1, 1);
-    }
+    if (vNum < surahVerseCounts[sId - 1]) await _playSingle(sId, vNum + 1);
+    else if (sId < 114) await _playSingle(sId + 1, 1);
   }
 
   Future<void> playPrevious() async {
     final sId = currentSurahId.value;
     final vNum = currentVerse.value;
     _currentRepeatCount = 1;
-    if (vNum > 1) {
-      await _playSingle(sId, vNum - 1);
-    } else if (sId > 1) {
-      await _playSingle(sId - 1, surahVerseCounts[sId - 2]);
-    }
+    if (vNum > 1) await _playSingle(sId, vNum - 1);
+    else if (sId > 1) await _playSingle(sId - 1, surahVerseCounts[sId - 2]);
   }
 
   Future<void> cycleSpeed() async {
