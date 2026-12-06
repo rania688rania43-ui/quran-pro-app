@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/models/quran_models.dart';
+import '../audio_player/audio_service.dart';
+import '../bookmark_khatam/bookmark_service.dart';
 
 class SurahDetailPage extends StatefulWidget {
   final Surah surah;
@@ -13,11 +15,27 @@ class SurahDetailPage extends StatefulWidget {
 class _SurahDetailPageState extends State<SurahDetailPage> {
   late Future<List<Verse>> _versesFuture;
   double _arabicFontSize = 28.0;
+  int? _playingVerseNumber;
+  List<String> _savedBookmarks = [];
 
   @override
   void initState() {
     super.initState();
     _versesFuture = DatabaseHelper.instance.getVersesBySurah(widget.surah.id);
+    _loadBookmarks();
+  }
+
+  Future<void> _loadBookmarks() async {
+    final list = await BookmarkService.getAllBookmarks();
+    if (mounted) {
+      setState(() => _savedBookmarks = list);
+    }
+  }
+
+  @override
+  void dispose() {
+    QuranAudioService.instance.stop();
+    super.dispose();
   }
 
   @override
@@ -65,29 +83,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          // Contoh ayat Al-Fatihah jika database SQLite belum dimasukkan
-          final verses = (snapshot.data == null || snapshot.data!.isEmpty)
-              ? [
-                  const Verse(
-                    id: 1,
-                    surahId: 1,
-                    verseNumber: 1,
-                    juz: 1,
-                    page: 1,
-                    textUthmani: 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ',
-                    translationId: 'Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.',
-                  ),
-                  const Verse(
-                    id: 2,
-                    surahId: 1,
-                    verseNumber: 2,
-                    juz: 1,
-                    page: 1,
-                    textUthmani: 'اَلْحَمْدُ لِلّٰهِ رَبِّ الْعٰلَمِيْنَۙ',
-                    translationId: 'Segala puji bagi Allah, Tuhan seluruh alam,',
-                  ),
-                ]
-              : snapshot.data!;
+          final verses = snapshot.data ?? [];
+          if (verses.isEmpty) {
+            return const Center(child: Text('Ayat tidak ditemukan.'));
+          }
 
           return ListView.separated(
             padding: const EdgeInsets.all(16),
@@ -95,10 +94,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
             separatorBuilder: (_, __) => const Divider(height: 32),
             itemBuilder: (context, index) {
               final verse = verses[index];
+              final isPlaying = _playingVerseNumber == verse.verseNumber;
+              final isBookmarked = _savedBookmarks.contains(
+                '${widget.surah.id}:${verse.verseNumber}',
+              );
+
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Nomor Ayat & Tombol Aksi
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -117,20 +120,60 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                       Row(
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.play_circle_outline, size: 22),
-                            onPressed: () {},
+                            icon: Icon(
+                              isPlaying ? Icons.stop_circle : Icons.play_circle_outline,
+                              size: 24,
+                              color: isPlaying ? const Color(0xFF1B5E20) : null,
+                            ),
+                            tooltip: isPlaying ? 'Hentikan' : 'Putar Murottal',
+                            onPressed: () async {
+                              if (isPlaying) {
+                                await QuranAudioService.instance.stop();
+                                setState(() => _playingVerseNumber = null);
+                              } else {
+                                setState(() => _playingVerseNumber = verse.verseNumber);
+                                await QuranAudioService.instance.playVerse(
+                                  widget.surah.id,
+                                  verse.verseNumber,
+                                );
+                              }
+                            },
                           ),
                           IconButton(
-                            icon: const Icon(Icons.bookmark_border, size: 22),
-                            onPressed: () {},
+                            icon: Icon(
+                              isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                              size: 24,
+                              color: isBookmarked ? const Color(0xFFC59B27) : null,
+                            ),
+                            tooltip: 'Simpan Ayat & Tandai Terakhir Baca',
+                            onPressed: () async {
+                              await BookmarkService.toggleBookmark(
+                                widget.surah.id,
+                                verse.verseNumber,
+                              );
+                              await BookmarkService.saveLastRead(
+                                surahId: widget.surah.id,
+                                surahName: widget.surah.nameLatin,
+                                verseNumber: verse.verseNumber,
+                              );
+                              await _loadBookmarks();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'QS. ${widget.surah.nameLatin} : ${verse.verseNumber} disimpan',
+                                    ),
+                                    duration: const Duration(seconds: 1),
+                                  ),
+                                );
+                              }
+                            },
                           ),
                         ],
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-
-                  // Teks Arab Rata Kanan
                   Text(
                     verse.textUthmani,
                     textAlign: TextAlign.right,
@@ -142,8 +185,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-
-                  // Terjemahan Bahasa Indonesia
                   Text(
                     verse.translationId,
                     style: const TextStyle(fontSize: 15, height: 1.5),
