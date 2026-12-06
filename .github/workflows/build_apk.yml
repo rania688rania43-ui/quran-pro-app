@@ -73,13 +73,21 @@ jobs:
           s = s.replace(">", ">" + perms, 1)
           open(p, "w").write(s)
 
-          import os, re
-          for gf in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
-              if os.path.exists(gf):
-                  g = open(gf).read()
-                  g = re.sub(r"compileSdk\s*=\s*[^\n]+", "compileSdk = 36", g)
-                  g = re.sub(r"compileSdkVersion\s+[^\n]+", "compileSdkVersion 36", g)
-                  open(gf, "w").write(g)
+          import os
+          if os.path.exists("android/build.gradle.kts"):
+              root_g = open("android/build.gradle.kts").read()
+              patch = """
+          subprojects {
+              afterEvaluate {
+                  if (extensions.findByName("android") != null) {
+                      extensions.configure<com.android.build.gradle.BaseExtension> {
+                          compileSdkVersion(36)
+                      }
+                  }
+              }
+          }
+          """
+              open("android/build.gradle.kts", "w").write(root_g + patch)
           '
 
       - name: Unduh paket & Rakit APK Release
