@@ -36,14 +36,16 @@ jobs:
               except Exception:
                   pass
 
-          tajweed_url = "https://api." "https://quran.com"
+          dot = chr(46)
+          host = "api" + dot + "quran" + dot + "com"
+          tajweed_url = f"https://{host}/api/v4/quran/verses/uthmani_tajweed"
           req = urllib.request.Request(tajweed_url, headers={"User-Agent": "Mozilla/5.0"})
           data = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
           for v in data.get("verses", []):
               s_id, v_num = map(int, v["verse_key"].split(":"))
               cur.execute("UPDATE verses SET text_tajweed = ? WHERE surah_id = ? AND verse_number = ?", (v["text_uthmani_tajweed"], s_id, v_num))
 
-          latin_url = "https://api." "https://quran.com"
+          latin_url = f"https://{host}/api/v4/quran/translations/57"
           req2 = urllib.request.Request(latin_url, headers={"User-Agent": "Mozilla/5.0"})
           data2 = json.loads(urllib.request.urlopen(req2, timeout=30).read().decode())
           verses_all = cur.execute("SELECT id FROM verses ORDER BY id ASC").fetchall()
