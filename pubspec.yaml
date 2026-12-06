@@ -31,6 +31,7 @@ flutter:
   assets:
     - assets/db/quran_kemenag.sqlite
     - assets/fonts/
+    - assets/audio/
   fonts:
     - family: LPMQ
       fonts:
