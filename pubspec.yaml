@@ -1,5 +1,5 @@
 name: quran_pro_app
-description: Aplikasi Al-Quran Offline-First untuk iOS dan Android.
+description: Aplikasi Al-Quran Digital Offline-First dengan Terjemahan Kemenag RI.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -9,37 +9,23 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-
-  # UI & Ikon Standar iOS/Android
-  cupertino_icons: ^1.0.6
-
-  # Database Lokal Offline-First (SQLite)
   sqflite: ^2.3.2
   path: ^1.9.0
-  path_provider: ^2.1.2
-
-  # Pemutar Audio Murottal
   just_audio: ^0.9.36
-  audio_session: ^0.1.18
-
-  # State Management & Penyimpanan Pengaturan
-  flutter_riverpod: ^2.4.10
+  audioplayers: ^6.1.0
+  web: ^1.1.0
   shared_preferences: ^2.2.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.1
+  flutter_lints: ^3.0.0
 
 flutter:
   uses-material-design: true
-
-  # Lokasi penyimpanan database ayat & gambar
   assets:
-    - assets/db/
-    - assets/images/
-
-  # Pengaturan Font Resmi Mushaf Standar Indonesia
+    - assets/db/quran_kemenag.sqlite
+    - assets/fonts/
   fonts:
     - family: LPMQ
       fonts:
