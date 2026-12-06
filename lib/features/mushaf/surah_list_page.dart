@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/models/quran_models.dart';
+import '../bookmark_khatam/bookmark_service.dart';
+import '../search/search_page.dart';
 import 'surah_detail_page.dart';
 
 class SurahListPage extends StatefulWidget {
@@ -13,11 +15,24 @@ class SurahListPage extends StatefulWidget {
 
 class _SurahListPageState extends State<SurahListPage> {
   late Future<List<Surah>> _surahsFuture;
+  Map<String, dynamic> _lastRead = {
+    'surahId': 1,
+    'surahName': 'Al-Fatihah',
+    'verseNumber': 1,
+  };
 
   @override
   void initState() {
     super.initState();
     _surahsFuture = DatabaseHelper.instance.getAllSurahs();
+    _loadLastRead();
+  }
+
+  Future<void> _loadLastRead() async {
+    final data = await BookmarkService.getLastRead();
+    if (mounted) {
+      setState(() => _lastRead = data);
+    }
   }
 
   @override
@@ -29,6 +44,16 @@ class _SurahListPageState extends State<SurahListPage> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.search),
+            tooltip: 'Cari Ayat',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SearchPage()),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.brightness_6_outlined),
             tooltip: 'Ganti Tema Baca',
@@ -50,13 +75,13 @@ class _SurahListPageState extends State<SurahListPage> {
               ),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    const Row(
                       children: [
                         Icon(Icons.menu_book, color: Colors.white70, size: 18),
                         SizedBox(width: 8),
@@ -66,28 +91,28 @@ class _SurahListPageState extends State<SurahListPage> {
                         ),
                       ],
                     ),
-                    SizedBox(height: 10),
+                    const SizedBox(height: 10),
                     Text(
-                      'Al-Fatihah',
-                      style: TextStyle(
+                      '${_lastRead['surahName']}',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'Ayat No. 1 • Juz 1',
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                      'Ayat No. ${_lastRead['verseNumber']}',
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
                     ),
                   ],
                 ),
-                Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
+                const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
               ],
             ),
           ),
 
-          // Daftar Surat
+          // Daftar 114 Surat
           Expanded(
             child: FutureBuilder<List<Surah>>(
               future: _surahsFuture,
@@ -96,27 +121,10 @@ class _SurahListPageState extends State<SurahListPage> {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                // Data contoh jika database SQLite belum dimasukkan ke assets/db/
-                final surahs = (snapshot.data == null || snapshot.data!.isEmpty)
-                    ? [
-                        const Surah(
-                          id: 1,
-                          nameArabic: 'الفاتحة',
-                          nameLatin: 'Al-Fatihah',
-                          translationId: 'Pembukaan',
-                          revelationPlace: 'Mekah',
-                          totalVerses: 7,
-                        ),
-                        const Surah(
-                          id: 2,
-                          nameArabic: 'البقرة',
-                          nameLatin: 'Al-Baqarah',
-                          translationId: 'Sapi Betina',
-                          revelationPlace: 'Madinah',
-                          totalVerses: 286,
-                        ),
-                      ]
-                    : snapshot.data!;
+                final surahs = snapshot.data ?? [];
+                if (surahs.isEmpty) {
+                  return const Center(child: Text('Memuat data Al-Qur\'an...'));
+                }
 
                 return ListView.separated(
                   itemCount: surahs.length,
@@ -155,13 +163,14 @@ class _SurahListPageState extends State<SurahListPage> {
                           color: Color(0xFF1B5E20),
                         ),
                       ),
-                      onTap: () {
-                        Navigator.push(
+                      onTap: () async {
+                        await Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (_) => SurahDetailPage(surah: surah),
                           ),
                         );
+                        _loadLastRead();
                       },
                     );
                   },
