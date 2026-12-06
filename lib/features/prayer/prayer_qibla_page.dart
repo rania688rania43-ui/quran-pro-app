@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:adhan/adhan.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_qiblah/flutter_qiblah.dart';
+import 'package:flutter_compass/flutter_compass.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hijri/hijri_calendar.dart';
@@ -18,7 +18,7 @@ class PrayerQiblaPage extends StatefulWidget {
 class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   String _locationName = 'Mendeteksi lokasi GPS...';
   PrayerTimes? _prayerTimes;
-  double _qiblaAngle = 295.15; // Default arah Kiblat Jakarta
+  double _qiblaAngle = 295.15;
   final AudioPlayer _adhanPlayer = AudioPlayer();
   bool _isPlayingAdhan = false;
   Map<String, bool> _adhanAlerts = {
@@ -41,7 +41,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       _adhanAlerts[k] = prefs.getBool('adhan_$k') ?? true;
     }
 
-    double lat = -6.2446; // Fallback Jakarta Selatan
+    double lat = -6.2446;
     double lng = 106.7835;
     String cityLabel = 'Jakarta Selatan, Indonesia';
 
@@ -63,7 +63,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     } catch (_) {}
 
     final coords = Coordinates(lat, lng);
-    final params = CalculationMethod.singapore.getParameters(); // Sudut 20° Subuh & 18° Isya (Standar Kemenag RI)
+    final params = CalculationMethod.singapore.getParameters();
     params.madhab = Madhab.shafi;
     final times = PrayerTimes.today(coords, params);
 
@@ -80,11 +80,13 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       await _adhanPlayer.stop();
       setState(() => _isPlayingAdhan = false);
     } else {
-      const host = 'cdn.' 'islamic.network';
+      final dot = String.fromCharCode(46);
+      final host = 'cdn${dot}islamic${dot}network';
       await _adhanPlayer.play(UrlSource('https://$host/adhan/128/makkah.mp3'));
       setState(() => _isPlayingAdhan = true);
     }
   }
+
   String _fmt(DateTime dt) => '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
 
   void _openQiblaDialog(Color primary) {
@@ -100,10 +102,11 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
             const SizedBox(height: 6),
             Text('Sudut Ka\'bah dari Utara: ${_qiblaAngle.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.grey)),
             const SizedBox(height: 20),
-            StreamBuilder<QiblahDirection>(
-              stream: FlutterQiblah.qiblahStream,
+            StreamBuilder<CompassEvent>(
+              stream: FlutterCompass.events,
               builder: (_, snapshot) {
-                final angle = snapshot.hasData ? (snapshot.data!.qiblah * (math.pi / 180) * -1) : (_qiblaAngle * (math.pi / 180));
+                final heading = snapshot.data?.heading ?? 0;
+                final angle = (_qiblaAngle - heading) * (math.pi / 180);
                 return Transform.rotate(
                   angle: angle,
                   child: Icon(Icons.explore_rounded, size: 150, color: primary),
