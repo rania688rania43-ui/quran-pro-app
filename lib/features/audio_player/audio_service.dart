@@ -5,31 +5,26 @@ class QuranAudioService {
   static final QuranAudioService instance = QuranAudioService._init();
   final AudioPlayer _player = AudioPlayer();
 
-  final ValueNotifier<int?> playingVerse = ValueNotifier<int?>(null);
+  final ValueNotifier<int> currentSurahId = ValueNotifier<int>(1);
+  final ValueNotifier<int> currentVerse = ValueNotifier<int>(1);
   final ValueNotifier<bool> isPlaying = ValueNotifier<bool>(false);
   final ValueNotifier<int> repeatTarget = ValueNotifier<int>(1);
-  // Default selalu 1.0x (Normal) setiap kali aplikasi dibuka
   final ValueNotifier<double> playbackSpeed = ValueNotifier<double>(1.0);
+  // Batas berhenti: null = lanjut terus s/d An-Nas, -1 = akhir surat ini, >0 = surat tertentu
+  final ValueNotifier<int?> stopTargetSurah = ValueNotifier<int?>(null);
+  final ValueNotifier<int?> stopTargetVerse = ValueNotifier<int?>(null);
 
-  int _currentSurahId = 1;
-  int _totalVerses = 7;
   int _currentRepeatCount = 0;
 
-  QuranAudioService._init() {
-    _player.setAudioContext(
-      AudioContext(
-        android: const AudioContextAndroid(
-          isSpeakerphoneOn: true,
-          stayAwake: true,
-          contentType: AndroidContentType.speech,
-          usageType: AndroidUsageType.media,
-          audioFocus: AndroidAudioFocus.gain,
-        ),
-        iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
-      ),
-    );
-    _player.onPlayerComplete.listen((_) => _handleVerseFinished());
-  }
+  static const List<int> surahVerseCounts = [
+    7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128,
+    111, 110, 98, 135, 112, 78, 118, 64, 77, 227, 93, 88, 69, 60, 34, 30, 73,
+    54, 45, 83, 182, 88, 75, 85, 54, 53, 89, 59, 37, 35, 38, 29, 18, 45, 60,
+    49, 62, 55, 78, 96, 29, 22, 24, 13, 14, 11, 11, 18, 12, 12, 30, 52, 52,
+    44, 28, 28, 20, 56, 40, 31, 50, 40, 46, 42, 29, 19, 36, 25, 22, 17, 19,
+    26, 30, 20, 15, 21, 11, 8, 8, 19, 5, 8, 8, 11, 11, 8, 3, 9, 5, 4, 7, 3,
+    6, 3, 5, 4, 5, 6
+  ];
 
   static const List<int> _surahVerseOffsets = [
     0, 7, 293, 493, 669, 789, 954, 1160, 1235, 1364, 1473, 1596, 1707, 1750,
@@ -44,83 +39,117 @@ class QuranAudioService {
     6216, 6221, 6225, 6230
   ];
 
+  QuranAudioService._init() {
+    _player.setAudioContext(AudioContext(
+      android: const AudioContextAndroid(isSpeakerphoneOn: true, stayAwake: true, contentType: AndroidContentType.speech, usageType: AndroidUsageType.media, audioFocus: AndroidAudioFocus.gain),
+      iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
+    ));
+    _player.onPlayerComplete.listen((_) => _handleVerseFinished());
+  }
+
   String _buildAudioUrl(int surahId, int verseNumber) {
     final globalAyah = _surahVerseOffsets[surahId - 1] + verseNumber;
     const host = 'cdn.' 'islamic.network';
-    const path = '/quran/audio/128/ar.alafasy/';
-    return 'https://$host$path$globalAyah.mp3';
+    return 'https://$host/quran/audio/128/ar.alafasy/$globalAyah.mp3';
   }
 
-  Future<void> playSurahFromVerse(int surahId, int verseNumber, int totalVerses) async {
-    _currentSurahId = surahId;
-    _totalVerses = totalVerses;
+  Future<void> playSurahFromVerse(int surahId, int verseNumber) async {
     _currentRepeatCount = 1;
     await _playSingle(surahId, verseNumber);
   }
 
   Future<void> _playSingle(int surahId, int verseNumber) async {
     await _player.stop();
-    playingVerse.value = verseNumber;
+    currentSurahId.value = surahId;
+    currentVerse.value = verseNumber;
     isPlaying.value = true;
     await _player.setPlaybackRate(playbackSpeed.value);
     await _player.play(UrlSource(_buildAudioUrl(surahId, verseNumber)));
   }
 
   Future<void> _handleVerseFinished() async {
-    final current = playingVerse.value;
-    if (current == null) return;
-    final target = repeatTarget.value;
-    if (target == 0 || _currentRepeatCount < target) {
-      if (target != 0) _currentRepeatCount++;
-      await _playSingle(_currentSurahId, current);
-    } else if (current < _totalVerses) {
-      _currentRepeatCount = 1;
-      await _playSingle(_currentSurahId, current + 1);
+    if (!isPlaying.value) return;
+    final sId = currentSurahId.value;
+    final vNum = currentVerse.value;
+    final maxInSurah = surahVerseCounts[sId - 1];
+    final targetRep = repeatTarget.value;
+
+    if (targetRep == 0 || _currentRepeatCount < targetRep) {
+      if (targetRep != 0) _currentRepeatCount++;
+      await _playSingle(sId, vNum);
+      return;
+    }
+
+    // Cek apakah sudah mencapai target batas berhenti pilihan pengguna
+    if (stopTargetSurah.value == -1 && vNum >= maxInSurah) {
+      await stop();
+      return;
+    }
+    if (stopTargetSurah.value != null && stopTargetSurah.value! > 0) {
+      if (sId == stopTargetSurah.value && vNum >= (stopTargetVerse.value ?? maxInSurah)) {
+        await stop();
+        return;
+      }
+    }
+
+    _currentRepeatCount = 1;
+    if (vNum < maxInSurah) {
+      await _playSingle(sId, vNum + 1);
+    } else if (sId < 114) {
+      await _playSingle(sId + 1, 1); // Lanjut otomatis ke surat berikutnya!
     } else {
       await stop();
     }
   }
 
-  Future<void> cycleSpeed() async {
-    const speeds = [0.75, 1.0, 1.25, 1.5];
-    final nextIdx = (speeds.indexOf(playbackSpeed.value) + 1) % speeds.length;
-    playbackSpeed.value = speeds[nextIdx];
-    if (isPlaying.value) await _player.setPlaybackRate(playbackSpeed.value);
-  }
-
-  Future<void> togglePauseResume() async {
+  Future<void> togglePlayPause() async {
     if (isPlaying.value) {
       await _player.pause();
       isPlaying.value = false;
-    } else if (playingVerse.value != null) {
-      await _player.resume();
-      isPlaying.value = true;
+    } else {
+      await _playSingle(currentSurahId.value, currentVerse.value);
     }
   }
 
   Future<void> playNext() async {
-    final current = playingVerse.value;
-    if (current != null && current < _totalVerses) {
-      _currentRepeatCount = 1;
-      await _playSingle(_currentSurahId, current + 1);
+    final sId = currentSurahId.value;
+    final vNum = currentVerse.value;
+    _currentRepeatCount = 1;
+    if (vNum < surahVerseCounts[sId - 1]) {
+      await _playSingle(sId, vNum + 1);
+    } else if (sId < 114) {
+      await _playSingle(sId + 1, 1);
     }
   }
 
   Future<void> playPrevious() async {
-    final current = playingVerse.value;
-    if (current != null && current > 1) {
-      _currentRepeatCount = 1;
-      await _playSingle(_currentSurahId, current - 1);
+    final sId = currentSurahId.value;
+    final vNum = currentVerse.value;
+    _currentRepeatCount = 1;
+    if (vNum > 1) {
+      await _playSingle(sId, vNum - 1);
+    } else if (sId > 1) {
+      await _playSingle(sId - 1, surahVerseCounts[sId - 2]);
     }
+  }
+
+  Future<void> cycleSpeed() async {
+    const speeds = [0.75, 1.0, 1.25, 1.5];
+    playbackSpeed.value = speeds[(speeds.indexOf(playbackSpeed.value) + 1) % speeds.length];
+    if (isPlaying.value) await _player.setPlaybackRate(playbackSpeed.value);
   }
 
   void cycleRepeatMode() {
     repeatTarget.value = repeatTarget.value == 1 ? 3 : (repeatTarget.value == 3 ? 0 : 1);
   }
 
+  void setStopLimit(int? surahId, int? verseNumber) {
+    stopTargetSurah.value = surahId;
+    stopTargetVerse.value = verseNumber;
+  }
+
   Future<void> stop() async {
     await _player.stop();
-    playingVerse.value = null;
     isPlaying.value = false;
     _currentRepeatCount = 0;
   }
