@@ -1,0 +1,40 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout kode repositori
+        uses: actions/checkout@v4
+
+      - name: Siapkan Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Siapkan Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Bangkitkan folder Android standar
+        run: |
+          mkdir -p assets/images
+          flutter create --platforms=android .
+
+      - name: Unduh paket & Rakit APK Release
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Simpan hasil file APK untuk diunduh
+        uses: actions/upload-artifact@v4
+        with:
+          name: quran-digital-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
