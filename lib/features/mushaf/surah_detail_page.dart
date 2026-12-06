@@ -22,9 +22,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   bool _tajwidEnabled = true;
   bool _showTranslation = true;
   bool _showLatin = false;
-  bool _isPageMode = false; // false = per baris ayat, true = per halaman mushaf
+  bool _isPageMode = false;
   double _arabicFontSize = 28.0;
 
+  // Pelacak posisi ayat terakhir yang dilihat agar tidak reset ke atas saat pindah mode
+  int _focusedVerseNumber = 1;
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
 
@@ -34,9 +36,42 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     _currentSurah = widget.surah;
     QuranAudioService.instance.currentSurahId.value = _currentSurah.id;
     QuranAudioService.instance.currentVerse.value = 1;
+    _scrollController.addListener(_trackVisibleVerse);
     _loadVerses(_currentSurah);
     QuranAudioService.instance.currentSurahId.addListener(_onAudioSurahChanged);
     QuranAudioService.instance.currentVerse.addListener(_onAudioVerseChanged);
+  }
+
+  void _trackVisibleVerse() {
+    if (_isPageMode || _verses.isEmpty) return;
+    for (final v in _verses) {
+      final ctx = _verseKeys[v.verseNumber]?.currentContext;
+      if (ctx != null) {
+        final box = ctx.findRenderObject() as RenderBox?;
+        if (box != null) {
+          final top = box.localToGlobal(Offset.zero).dy;
+          if (top >= 60 && top <= 320) {
+            if (_focusedVerseNumber != v.verseNumber) {
+              setState(() => _focusedVerseNumber = v.verseNumber);
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  void _jumpToFocusedVerse() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = _verseKeys[_focusedVerseNumber]?.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 250), alignment: 0.05);
+      } else if (_scrollController.hasClients && _verses.isNotEmpty) {
+        final ratio = (_focusedVerseNumber - 1) / _verses.length;
+        _scrollController.jumpTo((_scrollController.position.maxScrollExtent * ratio).clamp(0.0, _scrollController.position.maxScrollExtent));
+      }
+    });
   }
 
   Future<void> _loadVerses(Surah targetSurah) async {
@@ -51,6 +86,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     setState(() {
       _currentSurah = targetSurah;
       _verses = verses;
+      _focusedVerseNumber = 1;
       _bookmarks = prefs.getStringList('bookmarks') ?? [];
       _arabicFontSize = prefs.getDouble('arabic_font_size') ?? 28.0;
       _tajwidEnabled = prefs.getBool('tajwid_enabled') ?? true;
@@ -71,8 +107,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
 
   void _onAudioVerseChanged() {
     if (!mounted) return;
-    setState(() {});
     final verseNum = QuranAudioService.instance.currentVerse.value;
+    setState(() => _focusedVerseNumber = verseNum);
     if (QuranAudioService.instance.isPlaying.value && _verseKeys[verseNum]?.currentContext != null) {
       Scrollable.ensureVisible(_verseKeys[verseNum]!.currentContext!, duration: const Duration(milliseconds: 450), alignment: 0.15);
       _saveLastRead(verseNum, notify: false);
@@ -118,11 +154,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('Atur Batas Berhenti Audio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
                 ListTile(
                   leading: const Icon(Icons.all_inclusive),
                   title: const Text('Lanjut Terus S/d Tamat (An-Nas)'),
-                  subtitle: const Text('Default: Otomatis pindah ke surat berikutnya'),
                   onTap: () {
                     QuranAudioService.instance.setStopLimit(null, null);
                     Navigator.pop(context);
@@ -299,7 +333,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF1B5E20), Color(0xFF2E7D32)]),
+        gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -309,7 +343,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
           Text('${_currentSurah.revelationPlace.toUpperCase()} • ${_currentSurah.totalVerses} AYAT', style: const TextStyle(color: Colors.white70, fontSize: 12)),
           if (showBasmalah) ...[
             const Divider(color: Colors.white24, height: 24),
-            const Text('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', style: TextStyle(fontFamily: 'LPMQ', fontSize: 26, color: Colors.white)),
+            const Text('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', style: TextStyle(fontFamily: 'LPMQ', fontSize: 26, color: Colors.white, fontWeight: FontWeight.w700)),
           ],
         ],
       ),
@@ -317,12 +351,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   }
 
   Widget _buildMushafPageView(Color primary, Color defaultArabicColor, int activeVerse, bool playing) {
-    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.1, color: defaultArabicColor);
+    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.2, fontWeight: FontWeight.w700, color: defaultArabicColor);
     final spans = <InlineSpan>[];
     for (final v in _verses) {
-      final isCurrent = playing && activeVerse == v.verseNumber;
-      final verseStyle = isCurrent ? baseStyle.copyWith(backgroundColor: primary.withOpacity(0.18)) : baseStyle;
-      spans.addAll(TajwidHelper.buildTajwidSpans(v.textUthmani, verseStyle, _tajwidEnabled));
+      final isCurrent = (playing && activeVerse == v.verseNumber) || (!playing && _focusedVerseNumber == v.verseNumber);
+      final verseStyle = isCurrent ? baseStyle.copyWith(backgroundColor: primary.withOpacity(0.16)) : baseStyle;
+      spans.addAll(TajwidHelper.buildTajwidSpans(v.textTajweed, verseStyle, _tajwidEnabled));
       spans.add(TextSpan(text: ' ﴿${v.verseNumber}﴾ ', style: baseStyle.copyWith(color: primary, fontSize: _arabicFontSize * 0.8)));
     }
     return SingleChildScrollView(
@@ -339,16 +373,31 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
-    final defaultArabicColor = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final defaultArabicColor = isDark ? const Color(0xFFF2EFE9) : const Color(0xFF1F1A17);
+    final focusedVerseObj = _verses.isEmpty
+        ? null
+        : _verses.firstWhere((v) => v.verseNumber == _focusedVerseNumber, orElse: () => _verses.first);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_currentSurah.nameLatin, style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_currentSurah.nameLatin, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+            if (focusedVerseObj != null)
+              Text('Halaman ${focusedVerseObj.page} • Juz ${focusedVerseObj.juz}', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          ],
+        ),
         actions: [
           IconButton(
             icon: Icon(_isPageMode ? Icons.view_agenda_outlined : Icons.auto_stories_outlined),
             tooltip: _isPageMode ? 'Mode Per Baris' : 'Mode Mushaf Halaman',
-            onPressed: () => setState(() => _isPageMode = !_isPageMode),
+            onPressed: () {
+              final backToBaris = _isPageMode;
+              setState(() => _isPageMode = !_isPageMode);
+              if (backToBaris) _jumpToFocusedVerse();
+            },
           ),
           IconButton(icon: const Icon(Icons.tune_rounded), tooltip: 'Pengaturan Baca', onPressed: _showReadingSettings),
         ],
@@ -369,12 +418,18 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
               final verse = _verses[index - 1];
               final isCurrent = playing && activeVerse == verse.verseNumber;
               final isBookmarked = _bookmarks.contains('${_currentSurah.id}:${verse.verseNumber}');
-              final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 1.9, color: defaultArabicColor);
+              final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.0, fontWeight: FontWeight.w700, color: defaultArabicColor);
 
               return InkWell(
                 key: _verseKeys[verse.verseNumber],
-                onTap: () => _showVerseActions(verse),
-                onLongPress: () => _showVerseActions(verse),
+                onTap: () {
+                  setState(() => _focusedVerseNumber = verse.verseNumber);
+                  _showVerseActions(verse);
+                },
+                onLongPress: () {
+                  setState(() => _focusedVerseNumber = verse.verseNumber);
+                  _showVerseActions(verse);
+                },
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
                   decoration: BoxDecoration(
@@ -406,11 +461,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                       RichText(
                         textAlign: TextAlign.right,
                         textDirection: TextDirection.rtl,
-                        text: TextSpan(children: TajwidHelper.buildTajwidSpans(verse.textUthmani, baseStyle, _tajwidEnabled)),
+                        text: TextSpan(children: TajwidHelper.buildTajwidSpans(verse.textTajweed, baseStyle, _tajwidEnabled)),
                       ),
-                      if (_showLatin) ...[
+                      if (_showLatin && verse.transliteration.isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        Text(TajwidHelper.toLatin(verse.textUthmani), style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: primary)),
+                        Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 13.5, color: primary, height: 1.45)),
                       ],
                       if (_showTranslation) ...[
                         const SizedBox(height: 10),
