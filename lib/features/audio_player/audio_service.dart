@@ -4,7 +4,22 @@ class QuranAudioService {
   static final QuranAudioService instance = QuranAudioService._init();
   final AudioPlayer _player = AudioPlayer();
 
-  QuranAudioService._init();
+  QuranAudioService._init() {
+    _player.setAudioContext(
+      AudioContext(
+        android: const AudioContextAndroid(
+          isSpeakerphoneOn: true,
+          stayAwake: true,
+          contentType: AndroidContentType.speech,
+          usageType: AndroidUsageType.media,
+          audioFocus: AndroidAudioFocus.gain,
+        ),
+        iOS: AudioContextIOS(
+          category: AVAudioSessionCategory.playback,
+        ),
+      ),
+    );
+  }
 
   AudioPlayer get player => _player;
 
