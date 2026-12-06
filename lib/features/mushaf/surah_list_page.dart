@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/models/quran_models.dart';
+import '../audio_player/audio_service.dart';
+import '../prayer/prayer_qibla_page.dart';
 import '../search/search_page.dart';
 import 'surah_detail_page.dart';
 
 class SurahListPage extends StatefulWidget {
   final VoidCallback onToggleTheme;
-
   const SurahListPage({super.key, required this.onToggleTheme});
 
   @override
@@ -79,48 +80,62 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   Future<void> _openSurahById(int surahId, String fallbackName) async {
     final target = _surahs.firstWhere(
       (s) => s.id == surahId,
-      orElse: () => Surah(
-        id: surahId,
-        nameArabic: '',
-        nameLatin: fallbackName,
-        translationId: '',
-        revelationPlace: 'Mekah',
-        totalVerses: 7,
-      ),
+      orElse: () => Surah(id: surahId, nameArabic: '', nameLatin: fallbackName, translationId: '', revelationPlace: 'Mekah', totalVerses: 7),
     );
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => SurahDetailPage(surah: target)),
-    );
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => SurahDetailPage(surah: target)));
     _loadInitialData();
   }
 
-  void _showPrayerInfo() {
-    showModalBottomSheet(
+  Future<void> _startDownloadSurah(Surah surah) async {
+    int done = 0;
+    int total = surah.totalVerses;
+    late StateSetter updateDialog;
+    bool closed = false;
+
+    showDialog(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Text(
-              'Jadwal Sholat & Pengingat Tilawah',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          updateDialog = setDialogState;
+          final pct = total > 0 ? ((done / total) * 100).round() : 0;
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Mengunduh murattal Mishary Rashid QS. ${surah.nameLatin} ($done/$total ayat)', style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 16),
+                LinearProgressIndicator(value: total > 0 ? done / total : 0),
+                const SizedBox(height: 8),
+                Text('$pct%', style: const TextStyle(fontWeight: FontWeight.bold)),
+              ],
             ),
-            SizedBox(height: 12),
-            ListTile(leading: Icon(Icons.wb_twilight), title: Text('Subuh'), trailing: Text('04:35 WIB')),
-            ListTile(leading: Icon(Icons.wb_sunny_outlined), title: Text('Dzuhur'), trailing: Text('11:55 WIB')),
-            ListTile(leading: Icon(Icons.wb_sunny), title: Text('Ashar'), trailing: Text('15:15 WIB')),
-            ListTile(leading: Icon(Icons.nights_stay_outlined), title: Text('Maghrib'), trailing: Text('17:58 WIB')),
-            ListTile(leading: Icon(Icons.nights_stay), title: Text('Isya'), trailing: Text('19:10 WIB')),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  closed = true;
+                  Navigator.pop(ctx);
+                },
+                child: const Text('Sembunyikan'),
+              ),
+            ],
+          );
+        },
       ),
     );
+
+    await QuranAudioService.instance.downloadSurah(surah.id, (d, t) {
+      done = d;
+      total = t;
+      if (!closed) updateDialog(() {});
+    });
+
+    if (!closed && mounted) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('QS. ${surah.nameLatin} selesai diunduh untuk offline')));
+    }
   }
 
   @override
@@ -135,10 +150,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
       appBar: AppBar(
         title: const Text('Al-Qur\'an Digital', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
-          ),
+          IconButton(icon: const Icon(Icons.search), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage()))),
           IconButton(icon: const Icon(Icons.palette_outlined), onPressed: widget.onToggleTheme),
         ],
       ),
@@ -184,7 +196,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     children: [
                       _QuickActionItem(icon: Icons.history_edu_rounded, label: 'Lanjut Baca', color: primary, onTap: () => _openSurahById(_lastSurahId, _lastSurahName)),
                       _QuickActionItem(icon: Icons.search_rounded, label: 'Pencarian', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage()))),
-                      _QuickActionItem(icon: Icons.access_time_filled_rounded, label: 'Jadwal Sholat', color: primary, onTap: _showPrayerInfo),
+                      _QuickActionItem(icon: Icons.mosque_rounded, label: 'Adzan & Kiblat', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrayerQiblaPage()))),
                       _QuickActionItem(icon: Icons.brightness_6_rounded, label: 'Mode Layar', color: primary, onTap: widget.onToggleTheme),
                     ],
                   ),
@@ -201,7 +213,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     controller: _tabController,
                     children: [
                       ListView.separated(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         itemCount: _surahs.length,
                         separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (context, index) {
@@ -210,7 +222,13 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                             leading: CircleAvatar(backgroundColor: primary.withOpacity(0.1), child: Text('${surah.id}', style: TextStyle(color: primary, fontWeight: FontWeight.bold))),
                             title: Text(surah.nameLatin, style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text('${surah.revelationPlace.toUpperCase()} • ${surah.totalVerses} AYAT', style: const TextStyle(fontSize: 11)),
-                            trailing: Text(surah.nameArabic, style: TextStyle(fontFamily: 'LPMQ', fontSize: 22, fontWeight: FontWeight.bold, color: primary)),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(surah.nameArabic, style: TextStyle(fontFamily: 'LPMQ', fontSize: 20, fontWeight: FontWeight.bold, color: primary)),
+                                IconButton(icon: const Icon(Icons.download_for_offline_outlined, size: 20), tooltip: 'Unduh Audio Offline', onPressed: () => _startDownloadSurah(surah)),
+                              ],
+                            ),
                             onTap: () => _openSurahById(surah.id, surah.nameLatin),
                           );
                         },
