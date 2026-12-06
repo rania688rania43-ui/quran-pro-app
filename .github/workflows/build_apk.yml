@@ -27,12 +27,17 @@ jobs:
         run: |
           mkdir -p assets/images
           flutter create --platforms=android .
-          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          s = s.replace("<manifest ", "<manifest ", 1).replace(">", ">\n    <uses-permission android:name=\"android.permission.INTERNET\"/>", 1)
+          open(p, "w").write(s)
+          '
 
       - name: Unduh paket & Rakit APK Release
         run: |
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --no-shrink
 
       - name: Simpan hasil file APK untuk diunduh
         uses: actions/upload-artifact@v4
