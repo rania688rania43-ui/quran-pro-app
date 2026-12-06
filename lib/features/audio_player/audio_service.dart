@@ -1,11 +1,8 @@
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/foundation.dart';
-import 'package:web/web.dart' as web;
 
 class QuranAudioService {
   static final QuranAudioService instance = QuranAudioService._init();
   final AudioPlayer _player = AudioPlayer();
-  web.HTMLAudioElement? _webAudio;
 
   QuranAudioService._init();
 
@@ -34,25 +31,11 @@ class QuranAudioService {
   Future<void> playVerse(int surahId, int verseNumber, {bool loop = false}) async {
     await stop();
     final url = _buildAudioUrl(surahId, verseNumber);
-
-    if (kIsWeb) {
-      _webAudio = web.HTMLAudioElement()
-        ..src = url
-        ..loop = loop;
-      _webAudio!.play();
-      return;
-    }
-
     await _player.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.release);
     await _player.play(UrlSource(url));
   }
 
   Future<void> stop() async {
-    if (kIsWeb) {
-      _webAudio?.pause();
-      _webAudio = null;
-      return;
-    }
     await _player.stop();
   }
 }
