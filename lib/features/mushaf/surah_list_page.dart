@@ -77,12 +77,12 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     });
   }
 
-  Future<void> _openSurahById(int surahId, String fallbackName) async {
+  Future<void> _openSurahById(int surahId, String fallbackName, {int verseNumber = 1}) async {
     final target = _surahs.firstWhere(
       (s) => s.id == surahId,
       orElse: () => Surah(id: surahId, nameArabic: '', nameLatin: fallbackName, translationId: '', revelationPlace: 'Mekah', totalVerses: 7),
     );
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => SurahDetailPage(surah: target)));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => SurahDetailPage(surah: target, initialVerse: verseNumber)));
     _loadInitialData();
   }
 
@@ -162,12 +162,12 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(18),
-                    onTap: () => _openSurahById(_lastSurahId, _lastSurahName),
+                    onTap: () => _openSurahById(_lastSurahId, _lastSurahName, verseNumber: _lastVerseNumber),
                     child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [Color(0xFF1B5E20), Color(0xFF2E7D32)]),
+                        gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]),
                         borderRadius: BorderRadius.circular(18),
                       ),
                       child: Row(
@@ -194,7 +194,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _QuickActionItem(icon: Icons.history_edu_rounded, label: 'Lanjut Baca', color: primary, onTap: () => _openSurahById(_lastSurahId, _lastSurahName)),
+                      _QuickActionItem(icon: Icons.history_edu_rounded, label: 'Lanjut Baca', color: primary, onTap: () => _openSurahById(_lastSurahId, _lastSurahName, verseNumber: _lastVerseNumber)),
                       _QuickActionItem(icon: Icons.search_rounded, label: 'Pencarian', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage()))),
                       _QuickActionItem(icon: Icons.mosque_rounded, label: 'Adzan & Kiblat', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrayerQiblaPage()))),
                       _QuickActionItem(icon: Icons.brightness_6_rounded, label: 'Mode Layar', color: primary, onTap: widget.onToggleTheme),
@@ -243,7 +243,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                             leading: CircleAvatar(backgroundColor: primary.withOpacity(0.1), child: Text('${item['juz']}', style: TextStyle(color: primary, fontWeight: FontWeight.bold))),
                             title: Text('Juz ${item['juz']}', style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text('Mulai di ${item['surahName']} • Ayat ${item['ayah']}'),
-                            onTap: () => _openSurahById(item['surahId'], item['surahName']),
+                            onTap: () => _openSurahById(item['surahId'], item['surahName'], verseNumber: item['ayah']),
                           );
                         },
                       ),
@@ -256,12 +256,12 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                               itemBuilder: (context, index) {
                                 final parts = _bookmarks[index].split(':');
                                 final sId = int.tryParse(parts[0]) ?? 1;
-                                final vNum = parts.length > 1 ? parts[1] : '1';
+                                final vNum = int.tryParse(parts.length > 1 ? parts[1] : '1') ?? 1;
                                 final surahObj = _surahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surat $sId', translationId: '', revelationPlace: '', totalVerses: 7));
                                 return ListTile(
                                   leading: Icon(Icons.bookmark, color: primary),
                                   title: Text('${surahObj.nameLatin} • Ayat $vNum', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                  onTap: () => _openSurahById(sId, surahObj.nameLatin),
+                                  onTap: () => _openSurahById(sId, surahObj.nameLatin, verseNumber: vNum),
                                 );
                               },
                             ),
