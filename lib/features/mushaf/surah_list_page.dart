@@ -1,184 +1,284 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/models/quran_models.dart';
-import '../bookmark_khatam/bookmark_service.dart';
 import '../search/search_page.dart';
 import 'surah_detail_page.dart';
 
 class SurahListPage extends StatefulWidget {
   final VoidCallback onToggleTheme;
+
   const SurahListPage({super.key, required this.onToggleTheme});
 
   @override
   State<SurahListPage> createState() => _SurahListPageState();
 }
 
-class _SurahListPageState extends State<SurahListPage> {
-  late Future<List<Surah>> _surahsFuture;
-  Map<String, dynamic> _lastRead = {
-    'surahId': 1,
-    'surahName': 'Al-Fatihah',
-    'verseNumber': 1,
-  };
+class _SurahListPageState extends State<SurahListPage> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  List<Surah> _surahs = [];
+  List<String> _bookmarks = [];
+  bool _isLoading = true;
 
+  int _lastSurahId = 1;
+  String _lastSurahName = 'Al-Fatihah';
+  int _lastVerseNumber = 1;
+
+  static const List<Map<String, dynamic>> _juzList = [
+    {'juz': 1, 'surahId': 1, 'surahName': 'Al-Fatihah', 'ayah': 1},
+    {'juz': 2, 'surahId': 2, 'surahName': 'Al-Baqarah', 'ayah': 142},
+    {'juz': 3, 'surahId': 2, 'surahName': 'Al-Baqarah', 'ayah': 253},
+    {'juz': 4, 'surahId': 3, 'surahName': 'Ali \'Imran', 'ayah': 93},
+    {'juz': 5, 'surahId': 4, 'surahName': 'An-Nisa\'', 'ayah': 24},
+    {'juz': 6, 'surahId': 4, 'surahName': 'An-Nisa\'', 'ayah': 148},
+    {'juz': 7, 'surahId': 5, 'surahName': 'Al-Ma\'idah', 'ayah': 82},
+    {'juz': 8, 'surahId': 6, 'surahName': 'Al-An\'am', 'ayah': 111},
+    {'juz': 9, 'surahId': 7, 'surahName': 'Al-A\'raf', 'ayah': 88},
+    {'juz': 10, 'surahId': 8, 'surahName': 'Al-Anfal', 'ayah': 41},
+    {'juz': 11, 'surahId': 9, 'surahName': 'At-Taubah', 'ayah': 93},
+    {'juz': 12, 'surahId': 11, 'surahName': 'Hud', 'ayah': 6},
+    {'juz': 13, 'surahId': 12, 'surahName': 'Yusuf', 'ayah': 53},
+    {'juz': 14, 'surahId': 15, 'surahName': 'Al-Hijr', 'ayah': 1},
+    {'juz': 15, 'surahId': 17, 'surahName': 'Al-Isra\'', 'ayah': 1},
+    {'juz': 16, 'surahId': 18, 'surahName': 'Al-Kahf', 'ayah': 75},
+    {'juz': 17, 'surahId': 21, 'surahName': 'Al-Anbiya\'', 'ayah': 1},
+    {'juz': 18, 'surahId': 23, 'surahName': 'Al-Mu\'minun', 'ayah': 1},
+    {'juz': 19, 'surahId': 25, 'surahName': 'Al-Furqan', 'ayah': 21},
+    {'juz': 20, 'surahId': 27, 'surahName': 'An-Naml', 'ayah': 56},
+    {'juz': 21, 'surahId': 29, 'surahName': 'Al-\'Ankabut', 'ayah': 46},
+    {'juz': 22, 'surahId': 33, 'surahName': 'Al-Ahzab', 'ayah': 31},
+    {'juz': 23, 'surahId': 36, 'surahName': 'Yasin', 'ayah': 28},
+    {'juz': 24, 'surahId': 39, 'surahName': 'Az-Zumar', 'ayah': 32},
+    {'juz': 25, 'surahId': 41, 'surahName': 'Fussilat', 'ayah': 47},
+    {'juz': 26, 'surahId': 46, 'surahName': 'Al-Ahqaf', 'ayah': 1},
+    {'juz': 27, 'surahId': 51, 'surahName': 'Az-Zariyat', 'ayah': 31},
+    {'juz': 28, 'surahId': 58, 'surahName': 'Al-Mujadalah', 'ayah': 1},
+    {'juz': 29, 'surahId': 67, 'surahName': 'Al-Mulk', 'ayah': 1},
+    {'juz': 30, 'surahId': 78, 'surahName': 'An-Naba\'', 'ayah': 1},
+  ];
   @override
   void initState() {
     super.initState();
-    _surahsFuture = DatabaseHelper.instance.getAllSurahs();
-    _loadLastRead();
+    _tabController = TabController(length: 3, vsync: this);
+    _loadInitialData();
   }
 
-  Future<void> _loadLastRead() async {
-    final data = await BookmarkService.getLastRead();
-    if (mounted) {
-      setState(() => _lastRead = data);
-    }
+  Future<void> _loadInitialData() async {
+    final surahs = await DatabaseHelper.instance.getAllSurahs();
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _surahs = surahs;
+      _lastSurahId = prefs.getInt('last_surah_id') ?? 1;
+      _lastSurahName = prefs.getString('last_surah_name') ?? 'Al-Fatihah';
+      _lastVerseNumber = prefs.getInt('last_verse_number') ?? 1;
+      _bookmarks = prefs.getStringList('bookmarks') ?? [];
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _openSurahById(int surahId, String fallbackName) async {
+    final target = _surahs.firstWhere(
+      (s) => s.id == surahId,
+      orElse: () => Surah(
+        id: surahId,
+        nameArabic: '',
+        nameLatin: fallbackName,
+        translationId: '',
+        revelationPlace: 'Mekah',
+        totalVerses: 7,
+      ),
+    );
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => SurahDetailPage(surah: target)),
+    );
+    _loadInitialData();
+  }
+
+  void _showPrayerInfo() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: const [
+            Text(
+              'Jadwal Sholat & Pengingat Tilawah',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            SizedBox(height: 12),
+            ListTile(leading: Icon(Icons.wb_twilight), title: Text('Subuh'), trailing: Text('04:35 WIB')),
+            ListTile(leading: Icon(Icons.wb_sunny_outlined), title: Text('Dzuhur'), trailing: Text('11:55 WIB')),
+            ListTile(leading: Icon(Icons.wb_sunny), title: Text('Ashar'), trailing: Text('15:15 WIB')),
+            ListTile(leading: Icon(Icons.nights_stay_outlined), title: Text('Maghrib'), trailing: Text('17:58 WIB')),
+            ListTile(leading: Icon(Icons.nights_stay), title: Text('Isya'), trailing: Text('19:10 WIB')),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+  @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).primaryColor;
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Al-Qur\'an Digital',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Al-Qur\'an Digital', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
             icon: const Icon(Icons.search),
-            tooltip: 'Cari Ayat',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SearchPage()),
-              );
-            },
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
           ),
-          IconButton(
-            icon: const Icon(Icons.brightness_6_outlined),
-            tooltip: 'Ganti Tema Baca',
-            onPressed: widget.onToggleTheme,
-          ),
+          IconButton(icon: const Icon(Icons.palette_outlined), onPressed: widget.onToggleTheme),
         ],
       ),
-      body: Column(
-        children: [
-          // Kartu Terakhir Dibaca (Last Read)
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF1B5E20), Color(0xFF2E7D32)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.menu_book, color: Colors.white70, size: 18),
-                        SizedBox(width: 8),
-                        Text(
-                          'Terakhir Dibaca',
-                          style: TextStyle(color: Colors.white70, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      '${_lastRead['surahName']}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => _openSurahById(_lastSurahId, _lastSurahName),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFF1B5E20), Color(0xFF2E7D32)]),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Terakhir Dibaca • Ketuk untuk lanjut', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                                const SizedBox(height: 6),
+                                Text(_lastSurahName, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                                Text('Ayat No. $_lastVerseNumber', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 18),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Ayat No. ${_lastRead['verseNumber']}',
-                      style: const TextStyle(color: Colors.white70, fontSize: 13),
-                    ),
-                  ],
+                  ),
                 ),
-                const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 18),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _QuickActionItem(icon: Icons.history_edu_rounded, label: 'Lanjut Baca', color: primary, onTap: () => _openSurahById(_lastSurahId, _lastSurahName)),
+                      _QuickActionItem(icon: Icons.search_rounded, label: 'Pencarian', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage()))),
+                      _QuickActionItem(icon: Icons.access_time_filled_rounded, label: 'Jadwal Sholat', color: primary, onTap: _showPrayerInfo),
+                      _QuickActionItem(icon: Icons.brightness_6_rounded, label: 'Mode Layar', color: primary, onTap: widget.onToggleTheme),
+                    ],
+                  ),
+                ),
+                TabBar(
+                  controller: _tabController,
+                  indicatorColor: primary,
+                  labelColor: primary,
+                  unselectedLabelColor: Colors.grey,
+                  tabs: const [Tab(text: 'SURAH'), Tab(text: 'JUZ'), Tab(text: 'BOOKMARK')],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        itemCount: _surahs.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final surah = _surahs[index];
+                          return ListTile(
+                            leading: CircleAvatar(backgroundColor: primary.withOpacity(0.1), child: Text('${surah.id}', style: TextStyle(color: primary, fontWeight: FontWeight.bold))),
+                            title: Text(surah.nameLatin, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text('${surah.revelationPlace.toUpperCase()} • ${surah.totalVerses} AYAT', style: const TextStyle(fontSize: 11)),
+                            trailing: Text(surah.nameArabic, style: TextStyle(fontFamily: 'LPMQ', fontSize: 22, fontWeight: FontWeight.bold, color: primary)),
+                            onTap: () => _openSurahById(surah.id, surah.nameLatin),
+                          );
+                        },
+                      ),
+                      ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        itemCount: _juzList.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final item = _juzList[index];
+                          return ListTile(
+                            leading: CircleAvatar(backgroundColor: primary.withOpacity(0.1), child: Text('${item['juz']}', style: TextStyle(color: primary, fontWeight: FontWeight.bold))),
+                            title: Text('Juz ${item['juz']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text('Mulai di ${item['surahName']} • Ayat ${item['ayah']}'),
+                            onTap: () => _openSurahById(item['surahId'], item['surahName']),
+                          );
+                        },
+                      ),
+                      _bookmarks.isEmpty
+                          ? const Center(child: Text('Belum ada ayat yang ditandai.', style: TextStyle(color: Colors.grey)))
+                          : ListView.separated(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              itemCount: _bookmarks.length,
+                              separatorBuilder: (_, __) => const Divider(height: 1),
+                              itemBuilder: (context, index) {
+                                final parts = _bookmarks[index].split(':');
+                                final sId = int.tryParse(parts[0]) ?? 1;
+                                final vNum = parts.length > 1 ? parts[1] : '1';
+                                final surahObj = _surahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surat $sId', translationId: '', revelationPlace: '', totalVerses: 7));
+                                return ListTile(
+                                  leading: Icon(Icons.bookmark, color: primary),
+                                  title: Text('${surahObj.nameLatin} • Ayat $vNum', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  onTap: () => _openSurahById(sId, surahObj.nameLatin),
+                                );
+                              },
+                            ),
+                    ],
+                  ),
+                ),
               ],
             ),
-          ),
+    );
+  }
+}
 
-          // Daftar 114 Surat
-          Expanded(
-            child: FutureBuilder<List<Surah>>(
-              future: _surahsFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+class _QuickActionItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  const _QuickActionItem({required this.icon, required this.label, required this.color, required this.onTap});
 
-                final surahs = snapshot.data ?? [];
-                if (surahs.isEmpty) {
-                  return const Center(child: Text('Memuat data Al-Qur\'an...'));
-                }
-
-                return ListView.separated(
-                  itemCount: surahs.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final surah = surahs[index];
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 6,
-                      ),
-                      leading: CircleAvatar(
-                        backgroundColor: const Color(0xFF1B5E20).withOpacity(0.1),
-                        child: Text(
-                          '${surah.id}',
-                          style: const TextStyle(
-                            color: Color(0xFF1B5E20),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        surah.nameLatin,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        '${surah.revelationPlace} • ${surah.totalVerses} Ayat',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      trailing: Text(
-                        surah.nameArabic,
-                        style: const TextStyle(
-                          fontFamily: 'LPMQ',
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1B5E20),
-                        ),
-                      ),
-                      onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => SurahDetailPage(surah: surah),
-                          ),
-                        );
-                        _loadLastRead();
-                      },
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        width: 78,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        decoration: BoxDecoration(color: color.withOpacity(0.08), borderRadius: BorderRadius.circular(14)),
+        child: Column(
+          children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(height: 6),
+            Text(label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+          ],
+        ),
       ),
     );
   }
