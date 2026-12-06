@@ -78,11 +78,9 @@ jobs:
               root_g = open("android/build.gradle.kts").read()
               patch = """
           subprojects {
-              afterEvaluate {
-                  if (extensions.findByName("android") != null) {
-                      extensions.configure<com.android.build.gradle.BaseExtension> {
-                          compileSdkVersion(36)
-                      }
+              pluginManager.withPlugin("com.android.library") {
+                  extensions.configure<com.android.build.gradle.BaseExtension> {
+                      compileSdkVersion(36)
                   }
               }
           }
