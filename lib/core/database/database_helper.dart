@@ -42,24 +42,14 @@ class DatabaseHelper {
   Future<List<Verse>> getVersesBySurah(int surahId) async {
     if (kIsWeb) return _webPreviewVerses.where((v) => v.surahId == surahId).toList();
     final db = await instance.database;
-    final result = await db.query(
-      'verses',
-      where: 'surah_id = ?',
-      whereArgs: [surahId],
-      orderBy: 'verse_number ASC',
-    );
+    final result = await db.query('verses', where: 'surah_id = ?', whereArgs: [surahId], orderBy: 'verse_number ASC');
     return result.map((json) => Verse.fromMap(json)).toList();
   }
 
   Future<List<Verse>> searchVerses(String keyword) async {
     if (kIsWeb) return [];
     final db = await instance.database;
-    final result = await db.query(
-      'verses',
-      where: 'translation_id LIKE ?',
-      whereArgs: ['%$keyword%'],
-      limit: 50,
-    );
+    final result = await db.query('verses', where: 'translation_id LIKE ?', whereArgs: ['%$keyword%'], limit: 50);
     return result.map((json) => Verse.fromMap(json)).toList();
   }
 
@@ -70,40 +60,4 @@ class DatabaseHelper {
   static final List<Verse> _webPreviewVerses = [
     Verse(id: 1, surahId: 1, verseNumber: 1, juz: 1, page: 1, textUthmani: 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', translationId: 'Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.'),
   ];
-}
-import 'package:flutter/material.dart';
-
-class QuranTheme {
-  static final ThemeData lightTheme = ThemeData(
-    brightness: Brightness.light,
-    scaffoldBackgroundColor: const Color(0xFFFAF6EE),
-    primaryColor: const Color(0xFF1E5641),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xFF1E5641),
-      foregroundColor: Colors.white,
-      elevation: 0,
-    ),
-  );
-
-  static final ThemeData sepiaTheme = ThemeData(
-    brightness: Brightness.light,
-    scaffoldBackgroundColor: const Color(0xFFF3E9D2),
-    primaryColor: const Color(0xFF5D4037),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xFF4E342E),
-      foregroundColor: Colors.white,
-      elevation: 0,
-    ),
-  );
-
-  static final ThemeData darkTheme = ThemeData(
-    brightness: Brightness.dark,
-    scaffoldBackgroundColor: const Color(0xFF121212),
-    primaryColor: const Color(0xFF4CAF50),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xFF1B1B1B),
-      foregroundColor: Color(0xFFE0E0E0),
-      elevation: 0,
-    ),
-  );
 }
