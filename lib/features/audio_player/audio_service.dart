@@ -5,10 +5,11 @@ class QuranAudioService {
   static final QuranAudioService instance = QuranAudioService._init();
   final AudioPlayer _player = AudioPlayer();
 
-  // State yang dipantau layar secara real-time
   final ValueNotifier<int?> playingVerse = ValueNotifier<int?>(null);
   final ValueNotifier<bool> isPlaying = ValueNotifier<bool>(false);
-  final ValueNotifier<int> repeatTarget = ValueNotifier<int>(1); // 1 = normal, 3 = hafalan 3x, 0 = loop terus
+  final ValueNotifier<int> repeatTarget = ValueNotifier<int>(1);
+  // Default selalu 1.0x (Normal) setiap kali aplikasi dibuka
+  final ValueNotifier<double> playbackSpeed = ValueNotifier<double>(1.0);
 
   int _currentSurahId = 1;
   int _totalVerses = 7;
@@ -27,7 +28,6 @@ class QuranAudioService {
         iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
       ),
     );
-
     _player.onPlayerComplete.listen((_) => _handleVerseFinished());
   }
 
@@ -62,18 +62,16 @@ class QuranAudioService {
     await _player.stop();
     playingVerse.value = verseNumber;
     isPlaying.value = true;
+    await _player.setPlaybackRate(playbackSpeed.value);
     await _player.play(UrlSource(_buildAudioUrl(surahId, verseNumber)));
   }
 
   Future<void> _handleVerseFinished() async {
     final current = playingVerse.value;
     if (current == null) return;
-
     final target = repeatTarget.value;
-    if (target == 0) {
-      await _playSingle(_currentSurahId, current);
-    } else if (_currentRepeatCount < target) {
-      _currentRepeatCount++;
+    if (target == 0 || _currentRepeatCount < target) {
+      if (target != 0) _currentRepeatCount++;
       await _playSingle(_currentSurahId, current);
     } else if (current < _totalVerses) {
       _currentRepeatCount = 1;
@@ -81,6 +79,13 @@ class QuranAudioService {
     } else {
       await stop();
     }
+  }
+
+  Future<void> cycleSpeed() async {
+    const speeds = [0.75, 1.0, 1.25, 1.5];
+    final nextIdx = (speeds.indexOf(playbackSpeed.value) + 1) % speeds.length;
+    playbackSpeed.value = speeds[nextIdx];
+    if (isPlaying.value) await _player.setPlaybackRate(playbackSpeed.value);
   }
 
   Future<void> togglePauseResume() async {
@@ -110,13 +115,7 @@ class QuranAudioService {
   }
 
   void cycleRepeatMode() {
-    if (repeatTarget.value == 1) {
-      repeatTarget.value = 3;
-    } else if (repeatTarget.value == 3) {
-      repeatTarget.value = 0;
-    } else {
-      repeatTarget.value = 1;
-    }
+    repeatTarget.value = repeatTarget.value == 1 ? 3 : (repeatTarget.value == 3 ? 0 : 1);
   }
 
   Future<void> stop() async {
