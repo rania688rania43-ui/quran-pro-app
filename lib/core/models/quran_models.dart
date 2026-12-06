@@ -6,7 +6,7 @@ class Surah {
   final String revelationPlace;
   final int totalVerses;
 
-  const Surah({
+  Surah({
     required this.id,
     required this.nameArabic,
     required this.nameLatin,
@@ -15,16 +15,14 @@ class Surah {
     required this.totalVerses,
   });
 
-  factory Surah.fromMap(Map<String, dynamic> map) {
-    return Surah(
-      id: map['id'] as int,
-      nameArabic: map['name_arabic'] as String,
-      nameLatin: map['name_latin'] as String,
-      translationId: map['translation_id'] as String? ?? '',
-      revelationPlace: map['revelation_place'] as String? ?? 'Mekah',
-      totalVerses: map['total_verses'] as int,
-    );
-  }
+  factory Surah.fromMap(Map<String, dynamic> map) => Surah(
+        id: map['id'] ?? 1,
+        nameArabic: map['name_arabic'] ?? '',
+        nameLatin: map['name_latin'] ?? '',
+        translationId: map['translation_id'] ?? '',
+        revelationPlace: map['revelation_place'] ?? 'Mekah',
+        totalVerses: map['total_verses'] ?? 0,
+      );
 }
 
 class Verse {
@@ -34,27 +32,36 @@ class Verse {
   final int juz;
   final int page;
   final String textUthmani;
+  final String textTajweed;
+  final String transliteration;
   final String translationId;
 
-  const Verse({
+  Verse({
     required this.id,
     required this.surahId,
     required this.verseNumber,
     required this.juz,
     required this.page,
     required this.textUthmani,
+    this.textTajweed = '',
+    this.transliteration = '',
     required this.translationId,
   });
 
   factory Verse.fromMap(Map<String, dynamic> map) {
+    final uthmani = map['text_uthmani'] ?? '';
     return Verse(
-      id: map['id'] as int,
-      surahId: map['surah_id'] as int,
-      verseNumber: map['verse_number'] as int,
-      juz: map['juz'] as int? ?? 1,
-      page: map['page'] as int? ?? 1,
-      textUthmani: map['text_uthmani'] as String,
-      translationId: map['translation_id'] as String,
+      id: map['id'] ?? 0,
+      surahId: map['surah_id'] ?? 1,
+      verseNumber: map['verse_number'] ?? 1,
+      juz: map['juz'] ?? 1,
+      page: map['page'] ?? 1,
+      textUthmani: uthmani,
+      textTajweed: (map['text_tajweed'] != null && map['text_tajweed'].toString().isNotEmpty)
+          ? map['text_tajweed']
+          : uthmani,
+      transliteration: map['transliteration'] ?? '',
+      translationId: map['translation_id'] ?? '',
     );
   }
 }
