@@ -23,10 +23,11 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Bangkitkan folder Android standar
+      - name: Bangkitkan folder Android & Tambah Izin Internet
         run: |
           mkdir -p assets/images
           flutter create --platforms=android .
+          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
 
       - name: Unduh paket & Rakit APK Release
         run: |
