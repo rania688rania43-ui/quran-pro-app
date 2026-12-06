@@ -23,14 +23,52 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Bangkitkan folder Android & Tambah Izin Internet
+      - name: Tanamkan Tajwid Terverifikasi & Transliterasi Latin ke Database Offline
+        run: |
+          python3 -c '
+          import sqlite3, urllib.request, json
+
+          db = sqlite3.connect("assets/db/quran_kemenag.sqlite")
+          cur = db.cursor()
+          for col in ["text_tajweed", "transliteration"]:
+              try:
+                  cur.execute(f"ALTER TABLE verses ADD COLUMN {col} TEXT")
+              except Exception:
+                  pass
+
+          tajweed_url = "https://api." "https://quran.com"
+          req = urllib.request.Request(tajweed_url, headers={"User-Agent": "Mozilla/5.0"})
+          data = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+          for v in data.get("verses", []):
+              s_id, v_num = map(int, v["verse_key"].split(":"))
+              cur.execute("UPDATE verses SET text_tajweed = ? WHERE surah_id = ? AND verse_number = ?", (v["text_uthmani_tajweed"], s_id, v_num))
+
+          latin_url = "https://api." "https://quran.com"
+          req2 = urllib.request.Request(latin_url, headers={"User-Agent": "Mozilla/5.0"})
+          data2 = json.loads(urllib.request.urlopen(req2, timeout=30).read().decode())
+          verses_all = cur.execute("SELECT id FROM verses ORDER BY id ASC").fetchall()
+          for idx, tr in enumerate(data2.get("translations", [])):
+              if idx < len(verses_all):
+                  cur.execute("UPDATE verses SET transliteration = ? WHERE id = ?", (tr["text"], verses_all[idx][0]))
+
+          db.commit()
+          db.close()
+          print("Database Tajwid & Transliterasi Resmi Berhasil Ditanamkan!")
+          '
+
+      - name: Bangkitkan folder Android & Tambah Izin Internet + Lokasi GPS
         run: |
           mkdir -p assets/images
           flutter create --platforms=android .
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
-          s = s.replace("<manifest ", "<manifest ", 1).replace(">", ">\n    <uses-permission android:name=\"android.permission.INTERNET\"/>", 1)
+          perms = """
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+          """
+          s = s.replace(">", ">" + perms, 1)
           open(p, "w").write(s)
           '
 
