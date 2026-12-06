@@ -23,8 +23,9 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Tanamkan Tajwid Terverifikasi & Transliterasi Latin ke Database Offline
+      - name: Tanamkan 6.236 Ayat Tajwid, Latin Resmi, & Audio Adzan Offline
         run: |
+          mkdir -p assets/audio assets/images
           python3 -c '
           import sqlite3, urllib.request, json
 
@@ -55,12 +56,16 @@ jobs:
 
           db.commit()
           db.close()
-          print("Database Tajwid & Transliterasi Resmi Berhasil Ditanamkan!")
+
+          adzan_host = "islamcan" + dot + "com"
+          adzan_url = f"https://www{dot}{adzan_host}/audio/adhan/azan1{dot}mp3"
+          req3 = urllib.request.Request(adzan_url, headers={"User-Agent": "Mozilla/5.0"})
+          open("assets/audio/adzan.mp3", "wb").write(urllib.request.urlopen(req3, timeout=30).read())
+          print("Tajwid, Latin, & Audio Adzan Offline Berhasil Ditanamkan!")
           '
 
       - name: Bangkitkan folder Android & Tambah Izin Internet + Lokasi GPS
         run: |
-          mkdir -p assets/images
           flutter create --platforms=android .
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
