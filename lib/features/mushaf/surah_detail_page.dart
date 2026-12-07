@@ -415,17 +415,33 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   }
 
   Widget _buildMushafPageView(Color primary, Color defaultArabicColor, int activeVerse, bool playing) {
-    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: [Shadow(color: defaultArabicColor.withOpacity(0.25), blurRadius: 0.4)]);
-    final spans = <InlineSpan>[];
-    for (final v in _verses) {
-      final isCurrent = (playing && activeVerse == v.verseNumber) || (!playing && _focusedVerseNumber == v.verseNumber);
-      final verseStyle = isCurrent ? baseStyle.copyWith(backgroundColor: primary.withOpacity(0.16)) : baseStyle;
-      spans.addAll(TajwidHelper.buildTajwidSpans(_verseArabicSource(v), verseStyle, _tajwidEnabled));
-      spans.add(TextSpan(text: TajwidHelper.endOfVerseSymbol(v.verseNumber), style: baseStyle.copyWith(color: primary, fontSize: _arabicFontSize * 0.9)));
-    }
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 120),
-      child: Column(children: [_buildSurahHeader(), const SizedBox(height: 12), RichText(textAlign: TextAlign.justify, textDirection: TextDirection.rtl, text: TextSpan(children: spans)), _buildNextSurahFooter(primary)]),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.1, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: [Shadow(color: defaultArabicColor.withOpacity(0.25), blurRadius: 0.4)]);
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 120),
+      itemCount: _verses.length + 2,
+      itemBuilder: (context, index) {
+        if (index == 0) return _buildSurahHeader();
+        if (index == _verses.length + 1) return _buildNextSurahFooter(primary);
+        final v = _verses[index - 1];
+        final isCurrent = (playing && activeVerse == v.verseNumber) || (!playing && _focusedVerseNumber == v.verseNumber);
+        final altBg = v.verseNumber.isEven ? (isDark ? Colors.white.withOpacity(0.03) : const Color(0xFFF2ECE0)) : Colors.transparent;
+        return InkWell(
+          onTap: () { setState(() => _focusedVerseNumber = v.verseNumber); _showVerseActions(v); },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            decoration: BoxDecoration(color: isCurrent ? primary.withOpacity(0.16) : altBg, border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.22)))),
+            child: RichText(
+              textAlign: TextAlign.right,
+              textDirection: TextDirection.rtl,
+              text: TextSpan(children: [
+                ...TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled),
+                TextSpan(text: TajwidHelper.endOfVerseSymbol(v.verseNumber), style: baseStyle.copyWith(color: primary, fontSize: _arabicFontSize * 0.9)),
+              ]),
+            ),
+          ),
+        );
+      },
     );
   }
 
