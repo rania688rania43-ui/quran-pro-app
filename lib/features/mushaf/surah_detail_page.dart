@@ -84,41 +84,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       _triggerVerseBlink(targetVerse);
     });
   }
-      final totalChars = _verses.fold<int>(0, (sum, v) => sum + v.textUthmani.length + 120);
-      final targetChars = _verses.take(targetVerse - 1).fold<int>(0, (sum, v) => sum + v.textUthmani.length + 120);
-      double targetOffset = (_scrollController.position.maxScrollExtent * (targetChars / totalChars)).clamp(0.0, _scrollController.position.maxScrollExtent);
-
-      for (int attempt = 0; attempt < 12; attempt++) {
-        final ctx = _verseKeys[targetVerse]?.currentContext;
-        if (ctx != null) {
-          Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 220), alignment: 0.42);
-          _isJumping = false;
-          _triggerVerseBlink(targetVerse);
-          return;
-        }
-        _scrollController.jumpTo(targetOffset);
-        await Future.delayed(const Duration(milliseconds: 45));
-        if (!mounted || !_scrollController.hasClients) break;
-
-        int firstVisible = 999999;
-        int lastVisible = -1;
-        for (final v in _verses) {
-          if (_verseKeys[v.verseNumber]?.currentContext != null) {
-            if (v.verseNumber < firstVisible) firstVisible = v.verseNumber;
-            if (v.verseNumber > lastVisible) lastVisible = v.verseNumber;
-          }
-        }
-        if (lastVisible == -1) break;
-        if (targetVerse > lastVisible) {
-          targetOffset = (targetOffset + 360).clamp(0.0, _scrollController.position.maxScrollExtent);
-        } else if (targetVerse < firstVisible) {
-          targetOffset = (targetOffset - 360).clamp(0.0, _scrollController.position.maxScrollExtent);
-        }
-      }
-      _isJumping = false;
-      _triggerVerseBlink(targetVerse);
-    });
-  }
 
   Future<void> _triggerVerseBlink(int verseNum) async {
     for (int i = 0; i < 6; i++) {
@@ -541,15 +506,17 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                       RichText(textAlign: TextAlign.right, textDirection: TextDirection.rtl, text: TextSpan(children: [...TajwidHelper.buildTajwidSpans(_verseArabicSource(verse), baseStyle, _tajwidEnabled), TextSpan(text: TajwidHelper.endOfVerseSymbol(verse.verseNumber), style: baseStyle.copyWith(color: primary, fontSize: _arabicFontSize * 0.92))])),
                       if (_showLatin && verse.transliteration.isNotEmpty) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 13.5, color: primary, height: 1.45))],
                       if (_showTranslation) ...[const SizedBox(height: 10), Text(verse.translationId, style: const TextStyle(fontSize: 14, height: 1.5))],
-              ]),
-            ),
+                  ]),
+                ),
+              );
             }).toList(),
             _buildNextSurahFooter(primary),
           ],
         ),
-      ),
+      );
     },
   ),
+),
 bottomNavigationBar: ValueListenableBuilder<bool>(
         valueListenable: QuranAudioService.instance.isPlayerVisible,
         builder: (_, visible, __) {
