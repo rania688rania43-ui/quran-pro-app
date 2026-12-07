@@ -19,15 +19,17 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
       'title': 'Ghunnah',
       'color': Color(0xFFD97724),
       'desc': 'Nun bertasydid (نّ) atau Mim bertasydid (مّ). Dibaca mendengung dan ditahan 2 harakat.',
-      'example': 'ثُمَّ لَتَرَوُنَّهَا عَيْنَ الْيَقِيْنِ (QS. At-Takatsur: 7)',
+      'parts': ['ثُ', 'مَّ', ' لَتَرَوُ', 'نَّ', 'هَا عَيْنَ الْيَقِيْنِ'],
+      'ref': '(QS. At-Takatsur: 7)',
       'globalAyah': 6175,
     },
     {
       'key': 'idgham_ghunnah',
       'title': 'Idgham Bighunnah',
       'color': Color(0xFF9C27B0),
-      'desc': 'Nun mati atau tanwin bertemu huruf ي ن م و. Dilebur dengan dengung 2 harakat (kecuali dalam satu kata seperti الدُّنْيَا dibaca Izhar Wajib).',
-      'example': 'فَمَنْ يَّعْمَلْ مِثْقَالَ ذَرَّةٍ خَيْرًا يَّرَهٗ (QS. Az-Zalzalah: 7)',
+      'desc': 'Nun mati atau tanwin bertemu huruf ي ن م و. Dilebur dengan dengung 2 harakat.',
+      'parts': ['فَمَ', 'نْ يَّ', 'عْمَلْ مِثْقَالَ ذَرَّةٍ خَيْ', 'رًا يَّ', 'رَهٗ'],
+      'ref': '(QS. Az-Zalzalah: 7)',
       'globalAyah': 6145,
     },
     {
@@ -35,7 +37,8 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
       'title': 'Idgham Bilaghunnah',
       'color': Color(0xFF757575),
       'desc': 'Nun mati atau tanwin bertemu huruf Lam (ل) atau Ra (ر). Dilebur tanpa dengung.',
-      'example': 'وَيْلٌ لِّكُلِّ هُمَزَةٍ لُّمَزَةٍ (QS. Al-Humazah: 1)',
+      'parts': ['وَيْ', 'لٌ لِّ', 'كُلِّ هُمَزَ', 'ةٍ لُّ', 'مَزَةٍ'],
+      'ref': '(QS. Al-Humazah: 1)',
       'globalAyah': 6180,
     },
     {
@@ -43,7 +46,8 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
       'title': 'Idgham Mitslain (Mimi)',
       'color': Color(0xFF7CB342),
       'desc': 'Mim mati (مْ) bertemu huruf Mim berharakat (م). Dilebur disertai dengung 2 harakat.',
-      'example': 'رَانَ عَلٰى قُلُوْبِهِمْ مَّا كَانُوْا يَكْسِبُوْنَ (QS. Al-Muthaffifin: 14)',
+      'parts': ['رَانَ عَلٰى قُلُوْبِهِ', 'مْ مَّ', 'ا كَانُوْا يَكْسِبُوْنَ'],
+      'ref': '(QS. Al-Muthaffifin: 14)',
       'globalAyah': 5862,
     },
     {
@@ -51,15 +55,17 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
       'title': 'Iqlab',
       'color': Color(0xFF039BE5),
       'desc': 'Nun mati atau tanwin bertemu huruf Ba (ب). Bunyi N ditukar menjadi Mim disertai dengung 2 harakat.',
-      'example': 'اَلِيْمٌۢ بِمَا كَانُوْا يَكْذِبُوْنَ (QS. Al-Baqarah: 10)',
+      'parts': ['اَلِيْ', 'مٌۢ بِ', 'مَا كَانُوْا يَكْذِبُوْنَ'],
+      'ref': '(QS. Al-Baqarah: 10)',
       'globalAyah': 17,
     },
     {
       'key': 'ikhfa',
       'title': 'Ikhfa',
       'color': Color(0xFFE53935),
-      'desc': 'Nun mati atau tanwin bertemu salah satu dari 15 huruf Ikhfa (ت ث ج د ذ ز س ش ص ض ط ظ ف ق ك). Dibaca samar mendengung 2 harakat.',
-      'example': 'وَكُنْتُمْ اَمْوَاتًا فَاَحْيَاكُمْ (QS. Al-Baqarah: 28)',
+      'desc': 'Nun mati atau tanwin bertemu salah satu dari 15 huruf Ikhfa. Dibaca samar mendengung 2 harakat.',
+      'parts': ['وَكُ', 'نْتُ', 'مْ اَمْوَا', 'تًا فَ', 'اَحْيَاكُمْ'],
+      'ref': '(QS. Al-Baqarah: 28)',
       'globalAyah': 35,
     },
     {
@@ -67,7 +73,8 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
       'title': 'Ikhfa Syafawi',
       'color': Color(0xFFEC407A),
       'desc': 'Mim mati (مْ) bertemu huruf Ba (ب). Dibaca samar di bibir dengan dengung 2 harakat.',
-      'example': 'لَسْتَ عَلَيْهِمْ بِمُصَيْطِرٍ (QS. Al-Ghasyiyah: 22)',
+      'parts': ['لَسْتَ عَلَيْهِ', 'مْ بِ', 'مُصَيْطِرٍ'],
+      'ref': '(QS. Al-Ghasyiyah: 22)',
       'globalAyah': 5989,
     },
     {
@@ -75,15 +82,17 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
       'title': 'Qalqalah',
       'color': Color(0xFF2E7D32),
       'desc': 'Huruf ق ط ب ج د berharakat sukun atau mati karena waqaf. Dibaca memantul jelas.',
-      'example': 'اِقْرَأْ بِاسْمِ رَبِّكَ الَّذِيْ خَلَقَ (QS. Al-\'Alaq: 1)',
+      'parts': ['اِ', 'قْ', 'رَأْ بِاسْمِ رَبِّكَ الَّذِيْ خَلَ', 'قَ', ''],
+      'ref': '(QS. Al-\'Alaq: 1)',
       'globalAyah': 6107,
     },
     {
       'key': 'mad_thabii',
       'title': 'Mad Thabi\'i & Mad Jaiz (2–5 Harakat)',
       'color': Color(0xFF5E35B1),
-      'desc': 'Bacaan panjang 2 harakat (Mad Asli) atau boleh 2, 4, hingga 5 harakat saat bertemu Hamzah di lain kata (Mad Jaiz Munfashil).',
-      'example': 'وَمَآ اُنْزِلَ مِنْ قَبْلِكَ (QS. Al-Baqarah: 4)',
+      'desc': 'Bacaan panjang 2 harakat (Mad Asli) atau 2, 4, hingga 5 harakat saat bertemu Hamzah di lain kata (Mad Jaiz Munfashil).',
+      'parts': ['وَمَ', 'آ', ' اُنْزِلَ مِنْ قَبْلِكَ'],
+      'ref': '(QS. Al-Baqarah: 4)',
       'globalAyah': 11,
     },
     {
@@ -91,7 +100,8 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
       'title': 'Mad Wajib & Mad Lazim (4–6 Harakat)',
       'color': Color(0xFFB71C1C),
       'desc': 'Bacaan panjang wajib 4–5 harakat dalam satu kata (Mad Wajib Muttashil) atau 6 harakat penuh (Mad Lazim).',
-      'example': 'وَلَا الضَّآلِّيْنَ (QS. Al-Fatihah: 7)',
+      'parts': ['وَلَا الضَّ', 'آلِّ', 'يْنَ'],
+      'ref': '(QS. Al-Fatihah: 7)',
       'globalAyah': 7,
     },
   ];
@@ -127,6 +137,9 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final normalColor = isDark ? const Color(0xFFF2EFE9) : const Color(0xFF1F1A17);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan & Panduan Tajwid')),
       body: ListView.builder(
@@ -136,6 +149,7 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
           final item = _rules[index];
           final key = item['key'] as String;
           final color = item['color'] as Color;
+          final parts = item['parts'] as List<String>;
           final isOn = TajwidHelper.activeRules[key] ?? true;
           final isPlaying = _playingKey == key;
 
@@ -179,10 +193,22 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
                             onPressed: () => _playSample(key, item['globalAyah'] as int),
                           ),
                           Expanded(
-                            child: Text(
-                              item['example'],
-                              textAlign: TextAlign.right,
-                              style: TextStyle(fontFamily: 'LPMQ', fontSize: 19, fontWeight: FontWeight.w700, color: color),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                RichText(
+                                  textAlign: TextAlign.right,
+                                  textDirection: TextDirection.rtl,
+                                  text: TextSpan(
+                                    style: TextStyle(fontFamily: 'LPMQ', fontSize: 21, fontWeight: FontWeight.w500, color: normalColor),
+                                    children: List.generate(parts.length, (i) => TextSpan(
+                                      text: parts[i],
+                                      style: i.isOdd ? TextStyle(color: color, fontWeight: FontWeight.w700) : null,
+                                    )),
+                                  ),
+                                ),
+                                Text(item['ref'], style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)),
+                              ],
                             ),
                           ),
                         ],
