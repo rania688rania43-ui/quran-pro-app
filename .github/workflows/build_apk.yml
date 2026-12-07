@@ -23,7 +23,7 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & 8 Adzan Merdu Bebas Royalti
+      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & 8 Adzan MP3 Asli Terverifikasi
         run: |
           mkdir -p assets/audio assets/images
           python3 -c '
@@ -61,27 +61,34 @@ jobs:
 
           cdn = "cdn" + dot + "islamic" + dot + "network"
           gh = "raw" + dot + "githubusercontent" + dot + "com"
+          def is_valid_mp3(b):
+              return len(b) > 15000 and (b[:3] == b"ID3" or (b[0] == 0xFF and (b[1] & 0xE0) == 0xE0))
+
           adzan_sources = {
-              "adzan_tv_indonesia.mp3": [f"https://{gh}/achmadilham/adzan-mp3/master/adzan-mishary.mp3", f"https://{cdn}/adhan/128/makkah.mp3"],
-              "adzan_alafasy.mp3": [f"https://{gh}/achmadilham/adzan-mp3/master/adzan-mishary.mp3", f"https://{cdn}/adhan/128/makkah.mp3"],
+              "adzan_tv_indonesia.mp3": [f"https://{gh}/ahmadawais/adhan/master/adhan-mishary.mp3", f"https://{cdn}/adhan/128/makkah.mp3"],
+              "adzan_alafasy.mp3": [f"https://{gh}/ahmadawais/adhan/master/adhan-mishary.mp3", f"https://{cdn}/adhan/128/makkah.mp3"],
               "adzan_makkah.mp3": [f"https://{cdn}/adhan/128/makkah.mp3"],
               "adzan_madinah.mp3": [f"https://{cdn}/adhan/128/madinah.mp3"],
-              "adzan_aqsa.mp3": [f"https://{gh}/achmadilham/adzan-mp3/master/adzan-aqsa.mp3", f"https://{cdn}/adhan/128/makkah.mp3"],
-              "adzan_subuh.mp3": [f"https://{gh}/achmadilham/adzan-mp3/master/adzan-subuh.mp3", f"https://{cdn}/adhan/128/madinah.mp3"],
-              "adzan_bayati.mp3": [f"https://{gh}/achmadilham/adzan-mp3/master/adzan-mesir.mp3", f"https://{cdn}/adhan/128/makkah.mp3"],
-              "adzan_nahawand.mp3": [f"https://{gh}/achmadilham/adzan-mp3/master/adzan-turki.mp3", f"https://{cdn}/adhan/128/madinah.mp3"],
+              "adzan_aqsa.mp3": [f"https://{gh}/ahmadawais/adhan/master/adhan-aqsa.mp3", f"https://{cdn}/adhan/128/makkah.mp3"],
+              "adzan_subuh.mp3": [f"https://{gh}/ahmadawais/adhan/master/adhan-fajr.mp3", f"https://{cdn}/adhan/128/madinah.mp3"],
+              "adzan_bayati.mp3": [f"https://{gh}/ahmadawais/adhan/master/adhan-egypt.mp3", f"https://{cdn}/adhan/128/makkah.mp3"],
+              "adzan_nahawand.mp3": [f"https://{gh}/ahmadawais/adhan/master/adhan-turkey.mp3", f"https://{cdn}/adhan/128/madinah.mp3"],
           }
           for fname, urls in adzan_sources.items():
+              saved = False
               for u in urls:
                   try:
                       r = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
                       raw = urllib.request.urlopen(r, timeout=30).read()
-                      if len(raw) > 5000:
+                      if is_valid_mp3(raw):
                           open(f"assets/audio/{fname}", "wb").write(raw)
-                          print(f"OK {fname}: {len(raw)} bytes")
+                          saved = True
+                          print(f"OK MP3 {fname}: {len(raw)} bytes")
                           break
                   except Exception as e:
                       print(f"Skip {u}: {e}")
+              if not saved:
+                  raise RuntimeError(f"Tidak ditemukan MP3 valid untuk {fname}")
           '
 
       - name: Bangkitkan Android + Konfigurasi Background Audio Notification & GPS
