@@ -1,4 +1,5 @@
 import 'package:adhan/adhan.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -12,14 +13,47 @@ class AdhanScheduler {
     tz.initializeTimeZones();
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _plugin.initialize(const InitializationSettings(android: androidInit));
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    await androidImpl?.requestNotificationsPermission();
-    await androidImpl?.requestExactAlarmsPermission();
     _initialized = true;
   }
 
-  static Future<void> scheduleDailyAdhan(PrayerTimes times, Map<String, bool> enabledMap) async {
+  static Future<bool> ensurePermissionsWithPrompt(BuildContext context) async {
     await init();
+    final androidImpl = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidImpl == null) return true;
+
+    bool notifOk = await androidImpl.areNotificationsEnabled() ?? false;
+    if (!notifOk) {
+      notifOk = await androidImpl.requestNotificationsPermission() ?? false;
+    }
+
+    bool alarmOk = await androidImpl.canScheduleExactNotifications() ?? false;
+    if (!alarmOk && context.mounted) {
+      final goSettings = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text('Aktifkan Alarm & Suara Adzan', style: TextStyle(fontWeight: FontWeight.bold)),
+          content: const Text('Agar adzan otomatis berbunyi tepat waktu meskipun aplikasi ditutup, izinkan Notifikasi & Alarm Presisi di pengaturan HP Anda.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nanti')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Buka Pengaturan')),
+          ],
+        ),
+      );
+      if (goSettings == true) {
+        await androidImpl.requestExactAlarmsPermission();
+        alarmOk = await androidImpl.canScheduleExactNotifications() ?? false;
+      }
+    }
+    return notifOk;
+  }
+
+  static Future<void> scheduleDailyAdhan(PrayerTimes times, Map<String, bool> enabledMap, {BuildContext? context}) async {
+    if (context != null) {
+      await ensurePermissionsWithPrompt(context);
+    } else {
+      await init();
+    }
     await _plugin.cancelAll();
 
     final entries = <int, MapEntry<String, DateTime>>{
