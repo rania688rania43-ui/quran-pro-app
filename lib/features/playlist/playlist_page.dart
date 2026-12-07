@@ -190,7 +190,17 @@ class _PlaylistPageState extends State<PlaylistPage> {
               leading: CircleAvatar(backgroundColor: primary.withOpacity(0.12), child: Icon(isCustom ? Icons.playlist_add_check_rounded : Icons.queue_music_rounded, color: primary)),
               title: Text(pl['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
               subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(pl['subtitle'], style: const TextStyle(fontSize: 12))),
-              trailing: IconButton(icon: Icon(Icons.play_circle_filled_rounded, color: primary, size: 36), onPressed: () => _playPlaylist(pl)),
+              trailing: IconButton(
+                icon: Icon(Icons.play_circle_filled_rounded, color: primary, size: 38),
+                onPressed: () async {
+                  await _playPlaylist(pl);
+                  if (mounted) setState(() {});
+                },
+              ),
+              onTap: () async {
+                await _playPlaylist(pl);
+                if (mounted) setState(() {});
+              },
               onLongPress: isCustom ? () async {
                 final prefs = await SharedPreferences.getInstance();
                 _customPlaylists.removeAt(index);
@@ -198,6 +208,33 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 setState(() {});
               } : null,
             ),
+          );
+        },
+      ),
+      bottomNavigationBar: ValueListenableBuilder<bool>(
+        valueListenable: QuranAudioService.instance.isPlayerVisible,
+        builder: (_, visible, __) {
+          if (!visible) return const SizedBox.shrink();
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, offset: const Offset(0, -2))]),
+            child: SafeArea(child: Row(children: [
+              Expanded(child: ValueListenableBuilder<int>(
+                valueListenable: QuranAudioService.instance.currentVerse,
+                builder: (_, vNum, __) {
+                  final sId = QuranAudioService.instance.currentSurahId.value;
+                  final sName = _allSurahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surah $sId', translationId: '', revelationPlace: '', totalVerses: 7)).nameLatin;
+                  return Text('Memutar Playlist: QS. $sName : Ayat $vNum', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 13));
+                },
+              )),
+              IconButton(icon: const Icon(Icons.skip_previous_rounded), onPressed: QuranAudioService.instance.skipToPrevious),
+              ValueListenableBuilder<bool>(
+                valueListenable: QuranAudioService.instance.isPlaying,
+                builder: (_, playing, __) => IconButton(iconSize: 34, icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded, color: primary), onPressed: QuranAudioService.instance.togglePlayPause),
+              ),
+              IconButton(icon: const Icon(Icons.skip_next_rounded), onPressed: QuranAudioService.instance.skipToNext),
+              IconButton(icon: const Icon(Icons.stop_rounded), onPressed: QuranAudioService.instance.stop),
+            ])),
           );
         },
       ),
