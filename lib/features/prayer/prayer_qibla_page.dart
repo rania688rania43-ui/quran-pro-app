@@ -8,6 +8,7 @@ import 'package:flutter_compass/flutter_compass.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/services/adhan_scheduler.dart';
 
 class PrayerQiblaPage extends StatefulWidget {
   const PrayerQiblaPage({super.key});
@@ -93,6 +94,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       _prayerTimes = times;
       _qiblaAngle = Qibla(coords).direction;
     });
+    AdhanScheduler.scheduleDailyAdhan(times, _adhanAlerts);
   }
 
   Future<void> _initLocation() async {
@@ -204,20 +206,11 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       await _adhanPlayer.setVolume(1.0);
       await _adhanPlayer.play(AssetSource('audio/$_selectedAdhan'));
       setState(() => _isPlayingAdhan = true);
-    } catch (e) {
-      try {
-        final dot = String.fromCharCode(46);
-        final cdn = 'cdn${dot}islamic${dot}network';
-        final fallback = _selectedAdhan.contains('madinah') ? 'madinah' : 'makkah';
-        await _adhanPlayer.play(UrlSource('https://$cdn/adhan/128/$fallback.mp3'));
-        setState(() => _isPlayingAdhan = true);
-      } catch (err) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal memutar adzan: $err')));
-        }
-      }
+    } catch (err) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal memutar adzan: $err')));
     }
   }
+
   String _fmt(DateTime dt) => '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
   void _openQiblaDialog(Color primary) {
     showModalBottomSheet(
@@ -281,7 +274,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       ),
     );
   }
-
   @override
   void dispose() {
     _adhanPlayer.dispose();
@@ -344,6 +336,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
                   if (_isPlayingAdhan) await _adhanPlayer.stop();
                   setState(() { _selectedAdhan = val; _isPlayingAdhan = false; });
                   await prefs.setString('selected_adhan_voice', val);
+                  if (_prayerTimes != null) AdhanScheduler.scheduleDailyAdhan(_prayerTimes!, _adhanAlerts);
                 },
               ),
               Container(
@@ -361,16 +354,26 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
               const SizedBox(height: 8),
               ...schedule.map((item) {
                 final name = item['name']!;
+                final nextKey = t.nextPrayer().name.toLowerCase();
+                final isNext = (name == 'Subuh' && nextKey == 'fajr') || (name == 'Dzuhur' && nextKey == 'dhuhr') || (name == 'Ashar' && nextKey == 'asr') || (name == 'Maghrib' && nextKey == 'maghrib') || (name == 'Isya' && nextKey == 'isha');
                 final hasBell = _adhanAlerts.containsKey(name);
                 final active = _adhanAlerts[name] ?? false;
-                return Card(margin: const EdgeInsets.symmetric(vertical: 4), child: ListTile(
-                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(item['time']!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(width: 12),
-                    if (hasBell) IconButton(icon: Icon(active ? Icons.alarm_on_rounded : Icons.alarm_off_rounded, color: active ? primary : Colors.grey), onPressed: () async { final prefs = await SharedPreferences.getInstance(); setState(() => _adhanAlerts[name] = !active); await prefs.setBool('adhan_$name', _adhanAlerts[name]!); }),
-                  ]),
-                ));
+                return Card(
+                  color: isNext ? primary.withOpacity(0.14) : null,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: isNext ? BorderSide(color: primary, width: 1.8) : BorderSide.none),
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  child: ListTile(
+                    title: Row(children: [
+                      Text(name, style: TextStyle(fontWeight: isNext ? FontWeight.bold : FontWeight.w600, color: isNext ? primary : null)),
+                      if (isNext) ...[const SizedBox(width: 8), Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(8)), child: const Text('BERIKUTNYA', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)))],
+                    ]),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(item['time']!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isNext ? primary : null)),
+                      const SizedBox(width: 12),
+                      if (hasBell) IconButton(icon: Icon(active ? Icons.alarm_on_rounded : Icons.alarm_off_rounded, color: active ? primary : Colors.grey), onPressed: () async { final prefs = await SharedPreferences.getInstance(); setState(() => _adhanAlerts[name] = !active); await prefs.setBool('adhan_$name', _adhanAlerts[name]!); if (_prayerTimes != null) AdhanScheduler.scheduleDailyAdhan(_prayerTimes!, _adhanAlerts); }),
+                    ]),
+                  ),
+                );
               }),
             ]),
     );
