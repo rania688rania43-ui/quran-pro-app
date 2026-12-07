@@ -23,11 +23,12 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & Adzan Asli (>150KB)
+      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & Adzan Subuh + Reguler Merdu
         run: |
+          sudo apt-get update -y && sudo apt-get install -y ffmpeg
           mkdir -p assets/audio assets/images
           python3 -c '
-          import sqlite3, urllib.request, json, os, urllib.parse
+          import sqlite3, urllib.request, json, os, urllib.parse, subprocess
 
           db = sqlite3.connect("assets/db/quran_kemenag.sqlite")
           cur = db.cursor()
@@ -59,11 +60,11 @@ jobs:
           db.commit()
           db.close()
 
-          gh_api = f"https://api{dot}github{dot}com/search/repositories?q=adhan+mp3+in:name,description&per_page=10"
+          gh_api = f"https://api{dot}github{dot}com/search/repositories?q=adhan+fajr+mp3&per_page=10"
           req_g = urllib.request.Request(gh_api, headers={"User-Agent": "QuranDigitalApp"})
           repos = json.loads(urllib.request.urlopen(req_g, timeout=30).read().decode()).get("items", [])
 
-          found_mp3 = []
+          fajr_raw = None
           for repo in repos:
               full_name = repo.get("full_name", "")
               branch = repo.get("default_branch", "main")
@@ -77,26 +78,23 @@ jobs:
                           raw_url = f"https://raw{dot}githubusercontent{dot}com/{full_name}/{branch}/{urllib.parse.quote(path)}"
                           raw_data = urllib.request.urlopen(raw_url, timeout=30).read()
                           if len(raw_data) > 150000 and (raw_data[:3] == b"ID3" or raw_data[0] == 0xFF):
-                              found_mp3.append((path.lower(), raw_data))
-                              print(f"OK Full Adhan: {full_name}/{path} ({len(raw_data)} bytes)")
-                          if len(found_mp3) >= 4:
+                              fajr_raw = raw_data
+                              print(f"OK Adzan Subuh Merdu: {full_name}/{path} ({len(raw_data)} bytes)")
                               break
               except Exception:
                   pass
-              if len(found_mp3) >= 4:
+              if fajr_raw:
                   break
 
-          if not found_mp3:
-              raise RuntimeError("Tidak ditemukan MP3 Adzan >150KB")
+          if not fajr_raw:
+              raise RuntimeError("Tidak ditemukan file MP3 Adzan Subuh >150KB")
 
-          fajr_bytes = next((b for p, b in found_mp3 if "fajr" in p or "subuh" in p), found_mp3[-1][1])
-          reg_bytes = next((b for p, b in found_mp3 if "fajr" not in p and "subuh" not in p), found_mp3[0][1])
-
-          for fname, content in [("adzan_reguler.mp3", reg_bytes), ("adzan_subuh.mp3", fajr_bytes)]:
-              target = f"assets/audio/{fname}"
-              if not (os.path.exists(target) and os.path.getsize(target) > 150000):
-                  open(target, "wb").write(content)
-          print("Adzan Reguler & Subuh asli (>150KB) berhasil ditanamkan!")
+          open("assets/audio/adzan_subuh.mp3", "wb").write(fajr_raw)
+          dur_out = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", "assets/audio/adzan_subuh.mp3"]).decode().strip()
+          total_sec = float(dur_out)
+          trim_sec = max(30.0, total_sec - 28.0)
+          subprocess.run(["ffmpeg", "-y", "-i", "assets/audio/adzan_subuh.mp3", "-t", str(trim_sec), "-c", "copy", "assets/audio/adzan_reguler.mp3"], check=True)
+          print(f"Berhasil membuat adzan_reguler.mp3 ({trim_sec:.1f}s) & adzan_subuh.mp3 ({total_sec:.1f}s)!")
           '
 
       - name: Bangkitkan Android + Desugaring, Notifikasi Adzan, Background Audio & GPS
