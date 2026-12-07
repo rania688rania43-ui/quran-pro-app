@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class TajwidHelper {
-  // Status aktif/nonaktif tiap hukum tajwid (default semua aktif)
   static Map<String, bool> activeRules = {
     'ghunnah': true,
     'idgham_ghunnah': true,
@@ -29,11 +28,14 @@ class TajwidHelper {
     await prefs.setBool('tajwid_rule_$key', val);
   }
 
-  // Konversi angka biasa ke angka Arab-Hindi di dalam simbol akhir ayat bulat menutup
   static String endOfVerseSymbol(int verseNumber) {
     const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
     final digits = verseNumber.toString().split('').map((c) => arabicDigits[int.parse(c)]).join();
     return ' \u06DD$digits';
+  }
+
+  static String _stripTrailingNumber(String text) {
+    return text.replaceAll(RegExp(r'[\s\u06DD\u0660-\u0669\u06F0-\u06F9]+$'), '');
   }
 
   static Color _colorForRule(String rule, Color defaultColor) {
@@ -70,8 +72,10 @@ class TajwidHelper {
 
   static List<TextSpan> buildTajwidSpans(String taggedOrPlainText, TextStyle baseStyle, bool enabled) {
     final defaultColor = baseStyle.color ?? Colors.black;
-    if (!enabled || !taggedOrPlainText.contains('<tajweed')) {
-      final clean = taggedOrPlainText.replaceAll(RegExp(r'<[^>]*>'), '');
+    final cleanedSource = _stripTrailingNumber(taggedOrPlainText);
+
+    if (!enabled || !cleanedSource.contains('<tajweed')) {
+      final clean = _stripTrailingNumber(cleanedSource.replaceAll(RegExp(r'<[^>]*>'), ''));
       return [TextSpan(text: clean, style: baseStyle)];
     }
 
@@ -79,9 +83,9 @@ class TajwidHelper {
     final tagRegex = RegExp(r'<tajweed class=([a-z_]+)>(.*?)</tajweed>');
     int lastIndex = 0;
 
-    for (final match in tagRegex.allMatches(taggedOrPlainText)) {
+    for (final match in tagRegex.allMatches(cleanedSource)) {
       if (match.start > lastIndex) {
-        final plainPart = taggedOrPlainText.substring(lastIndex, match.start).replaceAll(RegExp(r'<[^>]*>'), '');
+        final plainPart = cleanedSource.substring(lastIndex, match.start).replaceAll(RegExp(r'<[^>]*>'), '');
         if (plainPart.isNotEmpty) spans.add(TextSpan(text: plainPart, style: baseStyle));
       }
       final color = _colorForRule(match.group(1) ?? '', defaultColor);
@@ -89,8 +93,8 @@ class TajwidHelper {
       lastIndex = match.end;
     }
 
-    if (lastIndex < taggedOrPlainText.length) {
-      final remaining = taggedOrPlainText.substring(lastIndex).replaceAll(RegExp(r'<[^>]*>'), '');
+    if (lastIndex < cleanedSource.length) {
+      final remaining = _stripTrailingNumber(cleanedSource.substring(lastIndex).replaceAll(RegExp(r'<[^>]*>'), ''));
       if (remaining.isNotEmpty) spans.add(TextSpan(text: remaining, style: baseStyle));
     }
     return spans;
