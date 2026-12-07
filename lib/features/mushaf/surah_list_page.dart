@@ -64,8 +64,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     {'juz': 28, 'surahId': 58, 'surahName': 'Al-Mujadalah', 'ayah': 1},
     {'juz': 29, 'surahId': 67, 'surahName': 'Al-Mulk', 'ayah': 1},
     {'juz': 30, 'surahId': 78, 'surahName': 'An-Naba\'', 'ayah': 1},
-  ];
-  @override
+  ];  @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
@@ -91,13 +90,21 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     });
   }
 
+  Future<void> _openLastRead() async {
+    final prefs = await SharedPreferences.getInstance();
+    final sId = prefs.getInt('last_surah_id') ?? _lastSurahId;
+    final sName = prefs.getString('last_surah_name') ?? _lastSurahName;
+    final vNum = prefs.getInt('last_verse_number') ?? _lastVerseNumber;
+    await _openSurahById(sId, sName, verseNumber: vNum);
+  }
+
   Future<void> _openSurahById(int surahId, String fallbackName, {int verseNumber = 1}) async {
     final target = _surahs.firstWhere(
       (s) => s.id == surahId,
       orElse: () => Surah(id: surahId, nameArabic: '', nameLatin: fallbackName, translationId: '', revelationPlace: 'Mekah', totalVerses: 7),
     );
     await Navigator.push(context, MaterialPageRoute(builder: (_) => SurahDetailPage(surah: target, initialVerse: verseNumber, onToggleTheme: widget.onToggleTheme)));
-    _loadInitialData();
+    await _loadInitialData();
   }
 
   Future<void> _startDownloadSurah(Surah surah) async {
@@ -164,8 +171,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     _tabController.dispose();
     _filterCtrl.dispose();
     super.dispose();
-  }
-  @override
+  }  @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     final filteredSurahs = _surahQuery.isEmpty
@@ -230,12 +236,11 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                       ),
                     );
                   },
-                ),
-                Padding(
+                ),                Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(18),
-                    onTap: () => _openSurahById(_lastSurahId, _lastSurahName, verseNumber: _lastVerseNumber),
+                    onTap: _openLastRead,
                     child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(18),
@@ -255,7 +260,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    _QuickActionItem(icon: Icons.history_edu_rounded, label: 'Lanjut Baca', color: primary, onTap: () => _openSurahById(_lastSurahId, _lastSurahName, verseNumber: _lastVerseNumber)),
+                    _QuickActionItem(icon: Icons.history_edu_rounded, label: 'Lanjut Baca', color: primary, onTap: _openLastRead),
                     _QuickActionItem(icon: Icons.queue_music_rounded, label: 'Playlist', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlaylistPage()))),
                     _QuickActionItem(icon: Icons.mosque_rounded, label: 'Adzan & Kiblat', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrayerQiblaPage()))),
                     _QuickActionItem(icon: Icons.volunteer_activism_rounded, label: 'Doa & Dzikir', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DoaDzikirPage()))),
@@ -308,15 +313,20 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                         final surah = filteredSurahs[index];
                         final isDone = _downloadedSurahs.contains(surah.id);
                         return ListTile(
+                          contentPadding: const EdgeInsets.only(left: 12, right: 6),
                           leading: CircleAvatar(backgroundColor: primary.withOpacity(0.1), child: Text('${surah.id}', style: TextStyle(color: primary, fontWeight: FontWeight.bold))),
                           title: Text(surah.nameLatin, style: const TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: Text('${surah.revelationPlace.toUpperCase()} • ${surah.totalVerses} AYAT', style: const TextStyle(fontSize: 11)),
                           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                             Text(surah.nameArabic, style: TextStyle(fontFamily: 'LPMQ', fontSize: 20, fontWeight: FontWeight.bold, color: primary)),
-                            IconButton(
-                              icon: Icon(isDone ? Icons.check_circle_rounded : Icons.download_for_offline_outlined, size: 20, color: isDone ? Colors.green : null),
-                              tooltip: isDone ? 'Sudah Diunduh' : 'Unduh Audio Offline',
-                              onPressed: () => _startDownloadSurah(surah),
+                            const SizedBox(width: 8),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: () => _startDownloadSurah(surah),
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: Icon(isDone ? Icons.check_circle_rounded : Icons.download_for_offline_outlined, size: 22, color: isDone ? Colors.green : Colors.grey[600]),
+                              ),
                             ),
                           ]),
                           onTap: () => _openSurahById(surah.id, surah.nameLatin),
