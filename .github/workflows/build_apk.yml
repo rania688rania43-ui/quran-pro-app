@@ -23,7 +23,7 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & 4 Nada Adzan Offline
+      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & 4 Nada Adzan Merdu Offline
         run: |
           mkdir -p assets/audio assets/images
           python3 -c '
@@ -60,12 +60,17 @@ jobs:
           db.close()
 
           adzan_host = "www" + dot + "islamcan" + dot + "com"
-          files = {"adzan_makkah.mp3": "azan1.mp3", "adzan_madinah.mp3": "azan2.mp3", "adzan_aqsa.mp3": "azan3.mp3", "adzan_subuh.mp3": "azan4.mp3"}
+          files = {
+              "adzan_tv.mp3": "azan20.mp3",
+              "adzan_makkah.mp3": "azan1.mp3",
+              "adzan_madinah.mp3": "azan2.mp3",
+              "adzan_subuh.mp3": "azan15.mp3",
+          }
           for local_name, remote_name in files.items():
               u = f"https://{adzan_host}/audio/adhan/{remote_name}"
               r = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
               open(f"assets/audio/{local_name}", "wb").write(urllib.request.urlopen(r, timeout=30).read())
-          print("Seluruh Data Tajwid, IndoPak, Latin & 4 Adzan Berhasil Ditanamkan!")
+          print("Seluruh Data Tajwid, IndoPak, Latin & 4 Adzan Merdu Berhasil Ditanamkan!")
           '
 
       - name: Bangkitkan Android + Konfigurasi Background Audio Notification & GPS
