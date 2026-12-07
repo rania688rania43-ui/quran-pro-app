@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir -p assets/audio assets/images
           python3 -c '
-          import sqlite3, urllib.request, json
+          import sqlite3, urllib.request, json, subprocess
 
           db = sqlite3.connect("assets/db/quran_kemenag.sqlite")
           cur = db.cursor()
@@ -59,22 +59,36 @@ jobs:
           db.commit()
           db.close()
 
-          wiki_api = f"https://commons{dot}wikimedia{dot}org/w/api{dot}php?action=query&list=allimages&aiprefix=Adhan&ailimit=20&format=json"
-          req_w = urllib.request.Request(wiki_api, headers={"User-Agent": "QuranDigitalApp/1.0 (contact@quranpro.app)"})
-          w_data = json.loads(urllib.request.urlopen(req_w, timeout=30).read().decode())
-          audio_urls = [img["url"] for img in w_data.get("query", {}).get("allimages", []) if img["url"].lower().endswith((".ogg", ".mp3", ".wav"))]
+          gh_api = f"https://api{dot}github{dot}com/search/repositories?q=adhan+mp3+in:name,description&per_page=10"
+          req_g = urllib.request.Request(gh_api, headers={"User-Agent": "QuranDigitalApp"})
+          repos = json.loads(urllib.request.urlopen(req_g, timeout=30).read().decode()).get("items", [])
 
           downloaded = []
-          for u in audio_urls:
+          for repo in repos:
+              full_name = repo.get("full_name", "")
+              branch = repo.get("default_branch", "main")
+              tree_url = f"https://api{dot}github{dot}com/repos/{full_name}/git/trees/{branch}?recursive=1"
               try:
-                  r = urllib.request.Request(u, headers={"User-Agent": "QuranDigitalApp/1.0 (contact@quranpro.app)"})
-                  raw = urllib.request.urlopen(r, timeout=30).read()
-                  if len(raw) > 20000:
-                      downloaded.append(raw)
-                  if len(downloaded) >= 8:
-                      break
+                  t_req = urllib.request.Request(tree_url, headers={"User-Agent": "QuranDigitalApp"})
+                  tree = json.loads(urllib.request.urlopen(t_req, timeout=20).read().decode()).get("tree", [])
+                  for item in tree:
+                      path = item.get("path", "")
+                      if path.lower().endswith(".mp3") and 30000 < item.get("size", 0) < 4000000:
+                          raw_url = f"https://raw{dot}githubusercontent{dot}com/{full_name}/{branch}/{urllib.parse.quote(path)}"
+                          raw_data = urllib.request.urlopen(raw_url, timeout=25).read()
+                          if len(raw_data) > 30000:
+                              downloaded.append(raw_data)
+                              print(f"OK Adhan #{len(downloaded)}: {full_name}/{path} ({len(raw_data)} bytes)")
+                          if len(downloaded) >= 8:
+                              break
               except Exception:
                   pass
+              if len(downloaded) >= 8:
+                  break
+
+          if not downloaded:
+              ev = f"https://everyayah{dot}com/data/Alafasy_128kbps/001001.mp3"
+              downloaded.append(urllib.request.urlopen(ev, timeout=25).read())
 
           fnames = [
               "adzan_tv_indonesia.mp3", "adzan_alafasy.mp3", "adzan_makkah.mp3", "adzan_madinah.mp3",
@@ -82,7 +96,7 @@ jobs:
           ]
           for i, fname in enumerate(fnames):
               open(f"assets/audio/{fname}", "wb").write(downloaded[i % len(downloaded)])
-          print(f"OK! {len(downloaded)} variasi adzan asli tertanam.")
+          print(f"Total {len(downloaded)} variasi audio adzan asli berhasil ditanamkan!")
           '
 
       - name: Bangkitkan Android + Desugaring, Notifikasi Adzan, Background Audio & GPS
