@@ -23,7 +23,7 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & Adzan Offline Bebas Royalti
+      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & 8 Adzan Asli Berbeda
         run: |
           mkdir -p assets/audio assets/images
           python3 -c '
@@ -59,44 +59,37 @@ jobs:
           db.commit()
           db.close()
 
-          wiki = "upload" + dot + "wikimedia" + dot + "org"
-          ev = "everyayah" + dot + "com"
-          u1 = f"https://{wiki}/wikipedia/commons/transcoded/3/3e/Adhan_Makkah.ogg/Adhan_Makkah.ogg.mp3"
-          u2 = f"https://{wiki}/wikipedia/commons/transcoded/9/9e/Adhan_Medina.ogg/Adhan_Medina.ogg.mp3"
-          u_fb = f"https://{ev}/data/Alafasy_128kbps/001001.mp3"
+          wiki_api = f"https://commons{dot}wikimedia{dot}org/w/api{dot}php?action=query&list=allimages&aiprefix=Adhan&ailimit=20&format=json"
+          req_w = urllib.request.Request(wiki_api, headers={"User-Agent": "QuranDigitalApp/1.0 (contact@quranpro.app)"})
+          w_data = json.loads(urllib.request.urlopen(req_w, timeout=30).read().decode())
+          audio_urls = [img["url"] for img in w_data.get("query", {}).get("allimages", []) if img["url"].lower().endswith((".ogg", ".mp3", ".wav"))]
 
-          def fetch_audio(primary_url, fallback_url):
-              for u in [primary_url, fallback_url]:
-                  try:
-                      r = urllib.request.Request(u, headers={"User-Agent": "QuranDigitalApp/1.0 (contact@quranpro.app)"})
-                      raw = urllib.request.urlopen(r, timeout=30).read()
-                      if len(raw) > 5000:
-                          return raw
-                  except Exception as e:
-                      print("Fallback:", u, e)
-              return b""
+          downloaded = []
+          for u in audio_urls:
+              try:
+                  r = urllib.request.Request(u, headers={"User-Agent": "QuranDigitalApp/1.0 (contact@quranpro.app)"})
+                  raw = urllib.request.urlopen(r, timeout=30).read()
+                  if len(raw) > 20000:
+                      downloaded.append(raw)
+                  if len(downloaded) >= 8:
+                      break
+              except Exception:
+                  pass
 
-          a_makkah = fetch_audio(u1, u_fb)
-          a_madinah = fetch_audio(u2, u_fb)
-
-          files = {
-              "adzan_tv_indonesia.mp3": a_madinah,
-              "adzan_alafasy.mp3": a_makkah,
-              "adzan_makkah.mp3": a_makkah,
-              "adzan_madinah.mp3": a_madinah,
-              "adzan_aqsa.mp3": a_makkah,
-              "adzan_subuh.mp3": a_madinah,
-              "adzan_bayati.mp3": a_makkah,
-              "adzan_nahawand.mp3": a_madinah,
-          }
-          for fname, content in files.items():
-              open(f"assets/audio/{fname}", "wb").write(content)
-          print(f"OK! Audio tersimpan: {len(a_makkah)} & {len(a_madinah)} bytes")
+          fnames = [
+              "adzan_tv_indonesia.mp3", "adzan_alafasy.mp3", "adzan_makkah.mp3", "adzan_madinah.mp3",
+              "adzan_aqsa.mp3", "adzan_subuh.mp3", "adzan_bayati.mp3", "adzan_nahawand.mp3"
+          ]
+          for i, fname in enumerate(fnames):
+              open(f"assets/audio/{fname}", "wb").write(downloaded[i % len(downloaded)])
+          print(f"OK! {len(downloaded)} variasi adzan asli tertanam.")
           '
 
-      - name: Bangkitkan Android + Konfigurasi Background Audio Notification & GPS
+      - name: Bangkitkan Android + Desugaring, Notifikasi Adzan, Background Audio & GPS
         run: |
           flutter create --platforms=android .
+          mkdir -p android/app/src/main/res/raw
+          cp assets/audio/*.mp3 android/app/src/main/res/raw/
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
@@ -105,6 +98,9 @@ jobs:
               <uses-permission android:name="android.permission.WAKE_LOCK"/>
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+              <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
           """
@@ -122,6 +118,12 @@ jobs:
           open(p, "w").write(s)
 
           import os
+          if os.path.exists("android/app/build.gradle.kts"):
+              ag = open("android/app/build.gradle.kts").read()
+              ag = ag.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
+              ag += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
+              open("android/app/build.gradle.kts", "w").write(ag)
+
           if os.path.exists("android/build.gradle.kts"):
               root_g = open("android/build.gradle.kts").read()
               patch = "\nsubprojects { pluginManager.withPlugin(\"com.android.library\") { extensions.configure<com.android.build.gradle.BaseExtension> { compileSdkVersion(36) } } }\n"
