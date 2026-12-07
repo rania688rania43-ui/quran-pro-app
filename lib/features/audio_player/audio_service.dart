@@ -106,25 +106,24 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     return (await first.exists()) && (await last.exists());
   }
 
-  Future<void> _downloadAndCache(int surahId, int verseNumber, {bool showBadge = false}) async {
+  Future<void> _downloadAndCache(int surahId, int verseNumber, {bool showBadge = true}) async {
     final file = await _localAudioFile(surahId, verseNumber);
     if (await file.exists() && await file.length() > 1000) return;
     if (showBadge) {
-      downloadStatus.value = 'Mengunduh ${selectedReciter.value.name} • QS.$surahId:$verseNumber';
+      downloadStatus.value = 'Mengunduh otomatis ${selectedReciter.value.name} • QS.$surahId:$verseNumber...';
     }
     try {
-      final client = HttpClient();
+      final client = HttpClient()..autoUncompress = true;
       final req = await client.getUrl(Uri.parse(_buildAudioUrl(surahId, verseNumber)));
       final res = await req.close();
       if (res.statusCode == 200) {
         final bytes = await consolidateHttpClientResponseBytes(res);
-        await file.writeAsBytes(bytes, flush: true);
+        if (bytes.length > 1000) await file.writeAsBytes(bytes, flush: true);
       }
     } finally {
       if (showBadge) downloadStatus.value = null;
     }
   }
-
   Future<void> downloadSurah(int surahId, void Function(int done, int total) onProgress) async {
     final total = surahVerseCounts[surahId - 1];
     for (int v = 1; v <= total; v++) {
