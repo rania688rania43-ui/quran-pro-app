@@ -48,7 +48,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     QuranAudioService.instance.currentSurahId.addListener(_onAudioSurahChanged);
     QuranAudioService.instance.currentVerse.addListener(_onAudioVerseChanged);
   }
-
   void _trackVisibleVerse() {
     if (_isPageMode || _verses.isEmpty) return;
     for (final v in _verses) {
@@ -81,6 +80,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       }
     });
   }
+
   Future<void> _loadVerses(Surah targetSurah, {int targetVerse = 1}) async {
     setState(() => _isLoading = true);
     if (_allSurahs.isEmpty) _allSurahs = await DatabaseHelper.instance.getAllSurahs();
@@ -107,7 +107,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     });
     if (targetVerse > 1) _jumpToFocusedVerse();
   }
-
   Future<void> _onAudioSurahChanged() async {
     final newSurahId = QuranAudioService.instance.currentSurahId.value;
     if (newSurahId != _currentSurah.id && mounted) {
@@ -198,7 +197,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
-
   void _showSpeedDialog() {
     const options = [{'label': 'Lambat (0.75x)', 'val': 0.75}, {'label': 'Normal (1.0x)', 'val': 1.0}, {'label': 'Agak Cepat (1.25x)', 'val': 1.25}, {'label': 'Cepat (1.5x)', 'val': 1.5}];
     showDialog(
@@ -230,6 +228,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
+
   void _showStopLimitSheet() {
     int selectedVerse = _currentSurah.totalVerses;
     showModalBottomSheet(
@@ -255,7 +254,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
-
   void _showVerseActions(Verse verse) {
     final isBookmarked = _bookmarks.contains('${_currentSurah.id}:${verse.verseNumber}');
     showModalBottomSheet(
@@ -344,48 +342,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     );
   }
   @override
-  void dispose() {
-    QuranAudioService.instance.currentSurahId.removeListener(_onAudioSurahChanged);
-    QuranAudioService.instance.currentVerse.removeListener(_onAudioVerseChanged);
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  Widget _buildSurahHeader() {
-    final showBasmalah = _currentSurah.id != 1 && _currentSurah.id != 9;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]), borderRadius: BorderRadius.circular(20)),
-      child: Column(children: [
-        Text(_currentSurah.nameArabic, style: TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize + 8, color: Colors.white, fontWeight: FontWeight.w600)),
-        Text('${_currentSurah.nameLatin} • ${_currentSurah.translationId}', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-        Text('${_currentSurah.revelationPlace.toUpperCase()} • ${_currentSurah.totalVerses} AYAT', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        if (showBasmalah) ...[const Divider(color: Colors.white24, height: 24), Text('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', style: TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize + 2, color: Colors.white, fontWeight: FontWeight.w600))],
-      ]),
-    );
-  }
-
-  String _verseArabicSource(Verse v) {
-    if (_tajwidEnabled && _rasmType == 'uthmani') return v.textTajweed;
-    return _rasmType == 'indopak' ? v.textIndopak : v.textUthmani;
-  }
-
-  Widget _buildMushafPageView(Color primary, Color defaultArabicColor, int activeVerse, bool playing) {
-    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w600, color: defaultArabicColor);
-    final spans = <InlineSpan>[];
-    for (final v in _verses) {
-      final isCurrent = (playing && activeVerse == v.verseNumber) || (!playing && _focusedVerseNumber == v.verseNumber);
-      final verseStyle = isCurrent ? baseStyle.copyWith(backgroundColor: primary.withOpacity(0.16)) : baseStyle;
-      spans.addAll(TajwidHelper.buildTajwidSpans(_verseArabicSource(v), verseStyle, _tajwidEnabled));
-      spans.add(TextSpan(text: TajwidHelper.endOfVerseSymbol(v.verseNumber), style: baseStyle.copyWith(color: primary, fontSize: _arabicFontSize * 0.9)));
-    }
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 120),
-      child: Column(children: [_buildSurahHeader(), const SizedBox(height: 12), RichText(textAlign: TextAlign.justify, textDirection: TextDirection.rtl, text: TextSpan(children: spans))]),
-    );
-  }
-  @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -407,62 +363,59 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
           IconButton(icon: const Icon(Icons.settings_outlined), onPressed: _showReadingSettings),
         ],
       ),
-      body: ValueListenableBuilder<bool>(
-        valueListenable: QuranAudioService.instance.isPlaying,
-        builder: (_, playing, __) {
-          final activeVerse = QuranAudioService.instance.currentVerse.value;
-          if (_isLoading) return const Center(child: CircularProgressIndicator());
-          if (_isPageMode) return _buildMushafPageView(primary, defaultArabicColor, activeVerse, playing);
-          return ListView.builder(
-            controller: _scrollController,
-            padding: const EdgeInsets.only(bottom: 120),
-            itemCount: _verses.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) return _buildSurahHeader();
-              final verse = _verses[index - 1];
-              final isThisVerseActive = QuranAudioService.instance.isPlayerVisible.value && QuranAudioService.instance.currentSurahId.value == _currentSurah.id && activeVerse == verse.verseNumber;
-              final isThisVersePlaying = isThisVerseActive && playing;
-              final isBookmarked = _bookmarks.contains('${_currentSurah.id}:${verse.verseNumber}');
-              final isLastRead = _lastReadSurahId == _currentSurah.id && _lastReadVerseNum == verse.verseNumber;
-              final altBg = verse.verseNumber.isEven ? (isDark ? Colors.white.withOpacity(0.03) : const Color(0xFFF2ECE0)) : Colors.transparent;
-              final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.05, fontWeight: FontWeight.w600, color: defaultArabicColor);
-
-              return InkWell(
-                key: _verseKeys[verse.verseNumber],
-                onTap: () { setState(() => _focusedVerseNumber = verse.verseNumber); _showVerseActions(verse); },
-                onLongPress: () { setState(() => _focusedVerseNumber = verse.verseNumber); _showVerseActions(verse); },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-                  decoration: BoxDecoration(color: isThisVerseActive ? primary.withOpacity(0.16) : altBg, border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.18)))),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(children: [
-                      CircleAvatar(radius: 15, backgroundColor: isThisVerseActive ? primary : primary.withOpacity(0.12), child: Text('${verse.verseNumber}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isThisVerseActive ? Colors.white : primary))),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        icon: Icon(isThisVersePlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_outline_rounded, color: primary, size: 28),
-                        onPressed: () { if (isThisVerseActive) { QuranAudioService.instance.togglePlayPause(); } else { QuranAudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber); } },
-                      ),
-                      const Spacer(),
-                      if (isLastRead) Padding(padding: const EdgeInsets.only(right: 4), child: Icon(Icons.push_pin_rounded, color: primary, size: 20)),
-                      if (isBookmarked) IconButton(icon: const Icon(Icons.bookmark, color: Colors.orange), onPressed: () => _toggleBookmark(verse.verseNumber)),
-                    ]),
-                    const SizedBox(height: 8),
-                    RichText(
-                      textAlign: TextAlign.right,
-                      textDirection: TextDirection.rtl,
-                      text: TextSpan(children: [
-                        ...TajwidHelper.buildTajwidSpans(_verseArabicSource(verse), baseStyle, _tajwidEnabled),
-                        TextSpan(text: TajwidHelper.endOfVerseSymbol(verse.verseNumber), style: baseStyle.copyWith(color: primary, fontSize: _arabicFontSize * 0.92)),
-                      ]),
-                    ),
-                    if (_showLatin && verse.transliteration.isNotEmpty) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 13.5, color: primary, height: 1.45))],
-                    if (_showTranslation) ...[const SizedBox(height: 10), Text(verse.translationId, style: const TextStyle(fontSize: 14, height: 1.5))],
-                  ]),
-                ),
-              );
-            },
-          );
+      body: NotificationListener<OverscrollNotification>(
+        onNotification: (notif) {
+          if (notif.overscroll > 45 && notif.metrics.pixels >= notif.metrics.maxScrollExtent - 10) _goToNextSurah();
+          return false;
         },
+        child: ValueListenableBuilder<bool>(
+          valueListenable: QuranAudioService.instance.isPlaying,
+          builder: (_, playing, __) {
+            final activeVerse = QuranAudioService.instance.currentVerse.value;
+            if (_isLoading) return const Center(child: CircularProgressIndicator());
+            if (_isPageMode) return _buildMushafPageView(primary, defaultArabicColor, activeVerse, playing);
+            return ListView.builder(
+              controller: _scrollController,
+              padding: const EdgeInsets.only(bottom: 120),
+              itemCount: _verses.length + 2,
+              itemBuilder: (context, index) {
+                if (index == 0) return _buildSurahHeader();
+                if (index == _verses.length + 1) return _buildNextSurahFooter(primary);
+                final verse = _verses[index - 1];
+                final isThisVerseActive = QuranAudioService.instance.isPlayerVisible.value && QuranAudioService.instance.currentSurahId.value == _currentSurah.id && activeVerse == verse.verseNumber;
+                final isThisVersePlaying = isThisVerseActive && playing;
+                final isBookmarked = _bookmarks.contains('${_currentSurah.id}:${verse.verseNumber}');
+                final isLastRead = _lastReadSurahId == _currentSurah.id && _lastReadVerseNum == verse.verseNumber;
+                final altBg = verse.verseNumber.isEven ? (isDark ? Colors.white.withOpacity(0.03) : const Color(0xFFF2ECE0)) : Colors.transparent;
+                final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.1, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: [Shadow(color: defaultArabicColor.withOpacity(0.25), blurRadius: 0.4)]);
+
+                return InkWell(
+                  key: _verseKeys[verse.verseNumber],
+                  onTap: () { setState(() => _focusedVerseNumber = verse.verseNumber); _showVerseActions(verse); },
+                  onLongPress: () { setState(() => _focusedVerseNumber = verse.verseNumber); _showVerseActions(verse); },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                    decoration: BoxDecoration(color: isThisVerseActive ? primary.withOpacity(0.16) : altBg, border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.18)))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(children: [
+                        CircleAvatar(radius: 15, backgroundColor: isThisVerseActive ? primary : primary.withOpacity(0.12), child: Text('${verse.verseNumber}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isThisVerseActive ? Colors.white : primary))),
+                        const SizedBox(width: 4),
+                        IconButton(icon: Icon(isThisVersePlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_outline_rounded, color: primary, size: 28), onPressed: () { if (isThisVerseActive) { QuranAudioService.instance.togglePlayPause(); } else { QuranAudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber); } }),
+                        const Spacer(),
+                        if (isLastRead) Padding(padding: const EdgeInsets.only(right: 4), child: Icon(Icons.push_pin_rounded, color: primary, size: 20)),
+                        if (isBookmarked) IconButton(icon: const Icon(Icons.bookmark, color: Colors.orange), onPressed: () => _toggleBookmark(verse.verseNumber)),
+                      ]),
+                      const SizedBox(height: 8),
+                      RichText(textAlign: TextAlign.right, textDirection: TextDirection.rtl, text: TextSpan(children: [...TajwidHelper.buildTajwidSpans(_verseArabicSource(verse), baseStyle, _tajwidEnabled), TextSpan(text: TajwidHelper.endOfVerseSymbol(verse.verseNumber), style: baseStyle.copyWith(color: primary, fontSize: _arabicFontSize * 0.92))])),
+                      if (_showLatin && verse.transliteration.isNotEmpty) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 13.5, color: primary, height: 1.45))],
+                      if (_showTranslation) ...[const SizedBox(height: 10), Text(verse.translationId, style: const TextStyle(fontSize: 14, height: 1.5))],
+                    ]),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
       bottomNavigationBar: ValueListenableBuilder<bool>(
         valueListenable: QuranAudioService.instance.isPlayerVisible,
