@@ -13,7 +13,7 @@ class DatabaseHelper {
 
   Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await _initDB('quran_kemenag_v2.sqlite');
+    _database = await _initDB('quran_kemenag_v3.sqlite');
     return _database!;
   }
 
