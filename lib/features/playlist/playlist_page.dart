@@ -182,31 +182,49 @@ class _PlaylistPageState extends State<PlaylistPage> {
         itemBuilder: (context, index) {
           final pl = all[index];
           final isCustom = index < _customPlaylists.length;
+          final segList = (pl['segments'] as List);
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              leading: CircleAvatar(backgroundColor: primary.withOpacity(0.12), child: Icon(isCustom ? Icons.playlist_add_check_rounded : Icons.queue_music_rounded, color: primary)),
-              title: Text(pl['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-              subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(pl['subtitle'], style: const TextStyle(fontSize: 12))),
-              trailing: IconButton(
-                icon: Icon(Icons.play_circle_filled_rounded, color: primary, size: 38),
-                onPressed: () async {
-                  await _playPlaylist(pl);
-                  if (mounted) setState(() {});
-                },
-              ),
-              onTap: () async {
-                await _playPlaylist(pl);
-                if (mounted) setState(() {});
-              },
-              onLongPress: isCustom ? () async {
-                final prefs = await SharedPreferences.getInstance();
-                _customPlaylists.removeAt(index);
-                await prefs.setStringList('custom_playlists', _customPlaylists.map((e) => jsonEncode(e)).toList());
-                setState(() {});
-              } : null,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  CircleAvatar(backgroundColor: primary.withOpacity(0.12), child: Icon(isCustom ? Icons.playlist_add_check_rounded : Icons.queue_music_rounded, color: primary)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(pl['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    Text(pl['subtitle'], style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+                  ])),
+                  IconButton(
+                    icon: Icon(Icons.play_circle_filled_rounded, color: primary, size: 40),
+                    onPressed: () async {
+                      await _playPlaylist(pl);
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                  if (isCustom)
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                      onPressed: () async {
+                        final prefs = await SharedPreferences.getInstance();
+                        _customPlaylists.removeAt(index);
+                        await prefs.setStringList('custom_playlists', _customPlaylists.map((e) => jsonEncode(e)).toList());
+                        setState(() {});
+                      },
+                    ),
+                ]),
+                const Divider(height: 14),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: segList.map((s) => Chip(
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                    label: Text('${s['surahName']} (${s['start']}-${s['end']}) • ${s['repeat'] ?? 1}x', style: const TextStyle(fontSize: 11)),
+                  )).toList(),
+                ),
+              ]),
             ),
           );
         },
@@ -216,24 +234,48 @@ class _PlaylistPageState extends State<PlaylistPage> {
         builder: (_, visible, __) {
           if (!visible) return const SizedBox.shrink();
           return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, offset: const Offset(0, -2))]),
-            child: SafeArea(child: Row(children: [
-              Expanded(child: ValueListenableBuilder<int>(
+            child: SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ValueListenableBuilder<int>(
                 valueListenable: QuranAudioService.instance.currentVerse,
                 builder: (_, vNum, __) {
                   final sId = QuranAudioService.instance.currentSurahId.value;
                   final sName = _allSurahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surah $sId', translationId: '', revelationPlace: '', totalVerses: 7)).nameLatin;
-                  return Text('Memutar Playlist: QS. $sName : Ayat $vNum', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 13));
+                  return Text('Sedang Dibaca: QS. $sName : Ayat $vNum • ${QuranAudioService.instance.selectedReciter.value.name}', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12));
                 },
-              )),
-              IconButton(icon: const Icon(Icons.skip_previous_rounded), onPressed: QuranAudioService.instance.skipToPrevious),
-              ValueListenableBuilder<bool>(
-                valueListenable: QuranAudioService.instance.isPlaying,
-                builder: (_, playing, __) => IconButton(iconSize: 34, icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded, color: primary), onPressed: QuranAudioService.instance.togglePlayPause),
               ),
-              IconButton(icon: const Icon(Icons.skip_next_rounded), onPressed: QuranAudioService.instance.skipToNext),
-              IconButton(icon: const Icon(Icons.stop_rounded), onPressed: QuranAudioService.instance.stop),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                PopupMenuButton<ReciterOption>(
+                  tooltip: 'Pilih Qari',
+                  onSelected: (r) async { await QuranAudioService.instance.setReciter(r); if (mounted) setState(() {}); },
+                  itemBuilder: (_) => QuranAudioService.reciters.map((r) => PopupMenuItem(value: r, child: Text(r.name))).toList(),
+                  child: Column(children: [const Text('Qari', style: TextStyle(fontSize: 9, color: Colors.grey)), Icon(Icons.record_voice_over_rounded, size: 18, color: primary)]),
+                ),
+                ValueListenableBuilder<double>(
+                  valueListenable: QuranAudioService.instance.playbackSpeed,
+                  builder: (_, spd, __) => PopupMenuButton<double>(
+                    onSelected: (v) async { await QuranAudioService.instance.setSpeed(v); if (mounted) setState(() {}); },
+                    itemBuilder: (_) => [0.75, 1.0, 1.25, 1.5].map((s) => PopupMenuItem(value: s, child: Text('${s}x'))).toList(),
+                    child: Column(children: [const Text('Kecepatan', style: TextStyle(fontSize: 9, color: Colors.grey)), Text('${spd}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
+                  ),
+                ),
+                ValueListenableBuilder<int>(
+                  valueListenable: QuranAudioService.instance.playlistRepeatTarget,
+                  builder: (_, rep, __) => PopupMenuButton<int>(
+                    onSelected: (v) { QuranAudioService.instance.playlistRepeatTarget.value = v; setState(() {}); },
+                    itemBuilder: (_) => [{'l': '1x', 'v': 1}, {'l': '2x', 'v': 2}, {'l': '3x', 'v': 3}, {'l': 'Terus (∞)', 'v': 0}].map((o) => PopupMenuItem(value: o['v'] as int, child: Text(o['l'] as String))).toList(),
+                    child: Column(children: [const Text('Ulang', style: TextStyle(fontSize: 9, color: Colors.grey)), Text(rep == 0 ? 'Terus' : '${rep}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
+                  ),
+                ),
+                IconButton(icon: const Icon(Icons.skip_previous_rounded), onPressed: QuranAudioService.instance.skipToPrevious),
+                ValueListenableBuilder<bool>(
+                  valueListenable: QuranAudioService.instance.isPlaying,
+                  builder: (_, playing, __) => IconButton(iconSize: 34, icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded, color: primary), onPressed: QuranAudioService.instance.togglePlayPause),
+                ),
+                IconButton(icon: const Icon(Icons.skip_next_rounded), onPressed: QuranAudioService.instance.skipToNext),
+                IconButton(icon: const Icon(Icons.stop_rounded), onPressed: QuranAudioService.instance.stop),
+              ]),
             ])),
           );
         },
