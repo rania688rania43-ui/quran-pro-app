@@ -67,16 +67,38 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
 
   void _jumpToFocusedVerse() {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || _verses.isEmpty) return;
-      if (_scrollController.hasClients) {
-        final ratio = ((_focusedVerseNumber - 1) / _verses.length).clamp(0.0, 1.0);
-        _scrollController.jumpTo((_scrollController.position.maxScrollExtent * ratio).clamp(0.0, _scrollController.position.maxScrollExtent));
+      if (!mounted || _verses.isEmpty || !_scrollController.hasClients) return;
+      double low = 0.0;
+      double high = _scrollController.position.maxScrollExtent;
+      double guess = (high * ((_focusedVerseNumber - 1) / _verses.length)).clamp(0.0, high);
+      for (int step = 0; step < 8; step++) {
+        final targetCtx = _verseKeys[_focusedVerseNumber]?.currentContext;
+        if (targetCtx != null) {
+          Scrollable.ensureVisible(targetCtx, duration: const Duration(milliseconds: 200), alignment: 0.05);
+          return;
+        }
+        _scrollController.jumpTo(guess);
+        await Future.delayed(const Duration(milliseconds: 45));
+        if (!mounted || !_scrollController.hasClients) return;
+        high = _scrollController.position.maxScrollExtent;
+        int visibleSample = -1;
+        for (final v in _verses) {
+          if (_verseKeys[v.verseNumber]?.currentContext != null) {
+            visibleSample = v.verseNumber;
+            break;
+          }
+        }
+        if (visibleSample == -1) break;
+        if (visibleSample < _focusedVerseNumber) {
+          low = guess;
+        } else {
+          high = guess;
+        }
+        guess = ((low + high) / 2).clamp(0.0, _scrollController.position.maxScrollExtent);
       }
-      await Future.delayed(const Duration(milliseconds: 80));
-      if (!mounted) return;
-      final ctx = _verseKeys[_focusedVerseNumber]?.currentContext;
-      if (ctx != null) {
-        Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 250), alignment: 0.12);
+      final finalCtx = _verseKeys[_focusedVerseNumber]?.currentContext;
+      if (finalCtx != null) {
+        Scrollable.ensureVisible(finalCtx, duration: const Duration(milliseconds: 200), alignment: 0.05);
       }
     });
   }
@@ -382,11 +404,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     final nextSurah = _allSurahs.firstWhere((s) => s.id == _currentSurah.id + 1, orElse: () => _currentSurah);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
-      child: OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16), side: BorderSide(color: primary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+      child: ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(backgroundColor: primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
         onPressed: _goToNextSurah,
-        icon: Icon(Icons.arrow_forward_rounded, color: primary),
-        label: Text('Geser ke atas atau ketuk untuk lanjut ke QS. ${nextSurah.nameLatin}', style: TextStyle(color: primary, fontWeight: FontWeight.bold, fontSize: 13)),
+        icon: const Icon(Icons.arrow_forward_rounded),
+        label: Text('Lanjutkan ke Surah Berikutnya: ${nextSurah.nameLatin}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
       ),
     );
   }
