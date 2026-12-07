@@ -83,7 +83,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       _prayerTimes = times;
       _qiblaAngle = Qibla(coords).direction;
     });
-    AdhanScheduler.scheduleDailyAdhan(times, _adhanAlerts);
+    AdhanScheduler.scheduleDailyAdhan(times, _adhanAlerts, context: context);
   }
 
   Future<void> _initLocation() async {
@@ -345,7 +345,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       Text(item['time']!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isNext ? primary : null)),
                       const SizedBox(width: 12),
-                      if (hasBell) IconButton(icon: Icon(active ? Icons.alarm_on_rounded : Icons.alarm_off_rounded, color: active ? primary : Colors.grey), onPressed: () async { final prefs = await SharedPreferences.getInstance(); setState(() => _adhanAlerts[name] = !active); await prefs.setBool('adhan_$name', _adhanAlerts[name]!); if (_prayerTimes != null) AdhanScheduler.scheduleDailyAdhan(_prayerTimes!, _adhanAlerts); }),
+                      if (hasBell) IconButton(icon: Icon(active ? Icons.alarm_on_rounded : Icons.alarm_off_rounded, color: active ? primary : Colors.grey), onPressed: () async { final prefs = await SharedPreferences.getInstance(); setState(() => _adhanAlerts[name] = !active); await prefs.setBool('adhan_$name', _adhanAlerts[name]!); if (_prayerTimes != null && mounted) AdhanScheduler.scheduleDailyAdhan(_prayerTimes!, _adhanAlerts, context: context); }),
                     ]),
                   ),
                 );
