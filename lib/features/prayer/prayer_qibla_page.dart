@@ -24,13 +24,17 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   double _qiblaAngle = 295.15;
   final AudioPlayer _adhanPlayer = AudioPlayer();
   bool _isPlayingAdhan = false;
-  String _selectedAdhan = 'adzan_tv.mp3';
+  String _selectedAdhan = 'adzan_tv_indonesia.mp3';
 
   static const List<Map<String, String>> _adhanVoices = [
-    {'id': 'adzan_tv.mp3', 'name': 'Adzan Merdu TV (Mishary Alafasy)'},
+    {'id': 'adzan_tv_indonesia.mp3', 'name': 'Adzan TV Nasional (Irama Hijaz Merdu)'},
+    {'id': 'adzan_alafasy.mp3', 'name': 'Adzan Mishary Rashid Alafasy'},
     {'id': 'adzan_makkah.mp3', 'name': 'Adzan Masjidil Haram (Makkah)'},
     {'id': 'adzan_madinah.mp3', 'name': 'Adzan Masjid Nabawi (Madinah)'},
-    {'id': 'adzan_subuh.mp3', 'name': 'Adzan Subuh Merdu'},
+    {'id': 'adzan_aqsa.mp3', 'name': 'Adzan Masjid Al-Aqsa'},
+    {'id': 'adzan_subuh.mp3', 'name': 'Adzan Subuh Merdu (Ash-Shalatu Khairum)'},
+    {'id': 'adzan_bayati.mp3', 'name': 'Adzan Irama Bayati Klasik'},
+    {'id': 'adzan_nahawand.mp3', 'name': 'Adzan Irama Nahawand Syahdu'},
   ];
 
   static const List<Map<String, dynamic>> _presetCities = [
@@ -96,7 +100,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     for (final k in _adhanAlerts.keys) {
       _adhanAlerts[k] = prefs.getBool('adhan_$k') ?? true;
     }
-    _selectedAdhan = prefs.getString('selected_adhan_voice') ?? 'adzan_tv.mp3';
+    _selectedAdhan = prefs.getString('selected_adhan_voice') ?? 'adzan_tv_indonesia.mp3';
 
     final savedLat = prefs.getDouble('custom_lat');
     final savedLng = prefs.getDouble('custom_lng');
@@ -193,6 +197,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       await _adhanPlayer.stop();
       setState(() => _isPlayingAdhan = false);
     } else {
+      await _adhanPlayer.stop();
       await _adhanPlayer.play(AssetSource('audio/$_selectedAdhan'));
       setState(() => _isPlayingAdhan = true);
     }
@@ -315,12 +320,14 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 value: _selectedAdhan,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Pilih Nada Suara Adzan', border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-                items: _adhanVoices.map((v) => DropdownMenuItem(value: v['id'], child: Text(v['name']!))).toList(),
+                items: _adhanVoices.map((v) => DropdownMenuItem(value: v['id'], child: Text(v['name']!, overflow: TextOverflow.ellipsis))).toList(),
                 onChanged: (val) async {
                   if (val == null) return;
                   final prefs = await SharedPreferences.getInstance();
-                  setState(() => _selectedAdhan = val);
+                  if (_isPlayingAdhan) await _adhanPlayer.stop();
+                  setState(() { _selectedAdhan = val; _isPlayingAdhan = false; });
                   await prefs.setString('selected_adhan_voice', val);
                 },
               ),
