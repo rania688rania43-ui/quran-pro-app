@@ -263,7 +263,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
           value: o['val'] as int,
           groupValue: QuranAudioService.instance.repeatTarget.value,
           onChanged: (v) {
-            if (v != null) QuranAudioService.instance.setRepeatMode(v);
+            if (v != null) QuranAudioService.instance.setAyahRepeatCount(v);
             Navigator.pop(ctx);
             setState(() {});
           },
