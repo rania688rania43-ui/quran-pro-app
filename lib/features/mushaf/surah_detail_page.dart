@@ -341,6 +341,71 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
+
+  @override
+  void dispose() {
+    QuranAudioService.instance.currentSurahId.removeListener(_onAudioSurahChanged);
+    QuranAudioService.instance.currentVerse.removeListener(_onAudioVerseChanged);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _goToNextSurah() {
+    if (_currentSurah.id >= 114 || _allSurahs.isEmpty) return;
+    final nextSurah = _allSurahs.firstWhere((s) => s.id == _currentSurah.id + 1, orElse: () => _currentSurah);
+    _loadVerses(nextSurah, targetVerse: 1);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text('Lanjut ke QS. ${nextSurah.nameLatin}')));
+  }
+
+  Widget _buildSurahHeader() {
+    final showBasmalah = _currentSurah.id != 1 && _currentSurah.id != 9;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]), borderRadius: BorderRadius.circular(20)),
+      child: Column(children: [
+        Text(_currentSurah.nameArabic, style: TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize + 8, color: Colors.white, fontWeight: FontWeight.w500)),
+        Text('${_currentSurah.nameLatin} • ${_currentSurah.translationId}', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+        Text('${_currentSurah.revelationPlace.toUpperCase()} • ${_currentSurah.totalVerses} AYAT', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        if (showBasmalah) ...[const Divider(color: Colors.white24, height: 24), Text('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', style: TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize + 2, color: Colors.white, fontWeight: FontWeight.w400))],
+      ]),
+    );
+  }
+
+  String _verseArabicSource(Verse v) {
+    if (_tajwidEnabled && _rasmType == 'uthmani') return v.textTajweed;
+    return _rasmType == 'indopak' ? v.textIndopak : v.textUthmani;
+  }
+
+  Widget _buildNextSurahFooter(Color primary) {
+    if (_currentSurah.id >= 114 || _allSurahs.isEmpty) return const SizedBox(height: 24);
+    final nextSurah = _allSurahs.firstWhere((s) => s.id == _currentSurah.id + 1, orElse: () => _currentSurah);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16), side: BorderSide(color: primary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+        onPressed: _goToNextSurah,
+        icon: Icon(Icons.arrow_forward_rounded, color: primary),
+        label: Text('Geser ke atas atau ketuk untuk lanjut ke QS. ${nextSurah.nameLatin}', style: TextStyle(color: primary, fontWeight: FontWeight.bold, fontSize: 13)),
+      ),
+    );
+  }
+
+  Widget _buildMushafPageView(Color primary, Color defaultArabicColor, int activeVerse, bool playing) {
+    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: [Shadow(color: defaultArabicColor.withOpacity(0.25), blurRadius: 0.4)]);
+    final spans = <InlineSpan>[];
+    for (final v in _verses) {
+      final isCurrent = (playing && activeVerse == v.verseNumber) || (!playing && _focusedVerseNumber == v.verseNumber);
+      final verseStyle = isCurrent ? baseStyle.copyWith(backgroundColor: primary.withOpacity(0.16)) : baseStyle;
+      spans.addAll(TajwidHelper.buildTajwidSpans(_verseArabicSource(v), verseStyle, _tajwidEnabled));
+      spans.add(TextSpan(text: TajwidHelper.endOfVerseSymbol(v.verseNumber), style: baseStyle.copyWith(color: primary, fontSize: _arabicFontSize * 0.9)));
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 120),
+      child: Column(children: [_buildSurahHeader(), const SizedBox(height: 12), RichText(textAlign: TextAlign.justify, textDirection: TextDirection.rtl, text: TextSpan(children: spans)), _buildNextSurahFooter(primary)]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
