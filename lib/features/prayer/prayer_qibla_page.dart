@@ -25,14 +25,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   double _qiblaAngle = 295.15;
   final AudioPlayer _adhanPlayer = AudioPlayer();
   bool _isPlayingAdhan = false;
-  String _selectedAdhan = 'adzan_alafasy.mp3';
-
-  static const List<Map<String, String>> _adhanVoices = [
-    {'id': 'adzan_alafasy.mp3', 'name': 'Mishary Rashid Alafasy (Studio TV)'},
-    {'id': 'adzan_makkah.mp3', 'name': 'Masjidil Haram Makkah (Studio)'},
-    {'id': 'adzan_madinah.mp3', 'name': 'Masjid Nabawi Madinah (Studio)'},
-    {'id': 'adzan_subuh.mp3', 'name': 'Adzan Subuh Merdu (Studio)'},
-  ];
+  String _playingTrack = '';
 
   static const List<Map<String, dynamic>> _presetCities = [
     {'name': 'Jakarta, Indonesia', 'lat': -6.2088, 'lng': 106.8456},
@@ -53,7 +46,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       android: const AudioContextAndroid(isSpeakerphoneOn: true, stayAwake: true, contentType: AndroidContentType.speech, usageType: AndroidUsageType.media, audioFocus: AndroidAudioFocus.gain),
       iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
     ));
-    _adhanPlayer.onPlayerComplete.listen((_) { if (mounted) setState(() => _isPlayingAdhan = false); });
+    _adhanPlayer.onPlayerComplete.listen((_) { if (mounted) setState(() { _isPlayingAdhan = false; _playingTrack = ''; }); });
     _initLocation();
   }
   Future<String> _resolveCityName(double lat, double lng) async {
@@ -98,7 +91,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     for (final k in _adhanAlerts.keys) {
       _adhanAlerts[k] = prefs.getBool('adhan_$k') ?? true;
     }
-    _selectedAdhan = prefs.getString('selected_adhan_voice') ?? 'adzan_tv_indonesia.mp3';
 
     final savedLat = prefs.getDouble('custom_lat');
     final savedLng = prefs.getDouble('custom_lng');
@@ -190,18 +182,18 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     );
   }
 
-  Future<void> _toggleAdhanSound() async {
-    if (_isPlayingAdhan) {
+  Future<void> _toggleAdhanSound(String fileName) async {
+    if (_isPlayingAdhan && _playingTrack == fileName) {
       await _adhanPlayer.stop();
-      setState(() => _isPlayingAdhan = false);
+      setState(() { _isPlayingAdhan = false; _playingTrack = ''; });
       return;
     }
     try {
       await _adhanPlayer.stop();
       await _adhanPlayer.setReleaseMode(ReleaseMode.stop);
       await _adhanPlayer.setVolume(1.0);
-      await _adhanPlayer.play(AssetSource('audio/$_selectedAdhan'));
-      setState(() => _isPlayingAdhan = true);
+      await _adhanPlayer.play(AssetSource('audio/$fileName'));
+      setState(() { _isPlayingAdhan = true; _playingTrack = fileName; });
     } catch (err) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal memutar adzan: $err')));
     }
@@ -270,6 +262,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       ),
     );
   }
+
   @override
   void dispose() {
     _adhanPlayer.dispose();
@@ -282,7 +275,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     final hijri = HijriCalendar.now();
     final now = DateTime.now();
     final t = _prayerTimes;
-    final activeAdhanName = _adhanVoices.firstWhere((v) => v['id'] == _selectedAdhan, orElse: () => _adhanVoices[0])['name']!;
     final schedule = t == null ? <Map<String, String>>[] : [
       {'name': 'Imsak', 'time': _fmt(t.fajr.subtract(const Duration(minutes: 10)))},
       {'name': 'Subuh', 'time': _fmt(t.fajr)},
@@ -320,33 +312,20 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
                   ElevatedButton.icon(style: ElevatedButton.styleFrom(backgroundColor: Colors.black87, foregroundColor: Colors.white), onPressed: () => _openQiblaDialog(primary), icon: const Icon(Icons.explore, size: 16), label: const Text('QIBLAT')),
                 ]),
               ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _selectedAdhan,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Pilih Nada Suara Adzan', border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-                items: _adhanVoices.map((v) => DropdownMenuItem(value: v['id'], child: Text(v['name']!, overflow: TextOverflow.ellipsis))).toList(),
-                onChanged: (val) async {
-                  if (val == null) return;
-                  final prefs = await SharedPreferences.getInstance();
-                  if (_isPlayingAdhan) await _adhanPlayer.stop();
-                  setState(() { _selectedAdhan = val; _isPlayingAdhan = false; });
-                  await prefs.setString('selected_adhan_voice', val);
-                  if (_prayerTimes != null) AdhanScheduler.scheduleDailyAdhan(_prayerTimes!, _adhanAlerts);
-                },
-              ),
-              Container(
-                margin: const EdgeInsets.only(top: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: primary.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-                child: Row(children: [
-                  Icon(Icons.check_circle_rounded, color: primary, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text('Disetel ke: $activeAdhanName', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: primary))),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(onPressed: _toggleAdhanSound, icon: Icon(_isPlayingAdhan ? Icons.stop_circle_outlined : Icons.volume_up_rounded), label: Text(_isPlayingAdhan ? 'Hentikan Suara Adzan' : 'Dengarkan Nada Adzan')),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: OutlinedButton.icon(
+                  onPressed: () => _toggleAdhanSound('adzan_reguler.mp3'),
+                  icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? Icons.stop_circle_outlined : Icons.volume_up_rounded),
+                  label: Text((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? 'Stop' : 'Tes Adzan'),
+                )),
+                const SizedBox(width: 8),
+                Expanded(child: OutlinedButton.icon(
+                  onPressed: () => _toggleAdhanSound('adzan_subuh.mp3'),
+                  icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_subuh.mp3') ? Icons.stop_circle_outlined : Icons.wb_twilight_rounded),
+                  label: Text((_isPlayingAdhan && _playingTrack == 'adzan_subuh.mp3') ? 'Stop' : 'Tes Adzan Subuh'),
+                )),
+              ]),
               const SizedBox(height: 8),
               ...schedule.map((item) {
                 final name = item['name']!;
