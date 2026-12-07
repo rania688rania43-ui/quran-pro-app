@@ -1,6 +1,5 @@
 import 'package:adhan/adhan.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -22,9 +21,6 @@ class AdhanScheduler {
   static Future<void> scheduleDailyAdhan(PrayerTimes times, Map<String, bool> enabledMap) async {
     await init();
     await _plugin.cancelAll();
-    final prefs = await SharedPreferences.getInstance();
-    final voiceFile = prefs.getString('selected_adhan_voice') ?? 'adzan_tv_indonesia.mp3';
-    final rawSoundName = voiceFile.replaceAll('.mp3', '');
 
     final entries = <int, MapEntry<String, DateTime>>{
       1: MapEntry('Subuh', times.fajr),
@@ -42,16 +38,17 @@ class AdhanScheduler {
       if (!(enabledMap[name] ?? true)) continue;
       if (target.isBefore(now)) target = target.add(const Duration(days: 1));
 
+      final soundName = (name == 'Subuh') ? 'adzan_subuh' : 'adzan_reguler';
       final scheduled = tz.TZDateTime.from(target, tz.local);
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
-          'adhan_channel_$rawSoundName',
-          'Notifikasi Adzan Sholat',
-          channelDescription: 'Pengingat waktu sholat dan suara adzan otomatis',
+          'adhan_channel_$soundName',
+          'Notifikasi Adzan $name',
+          channelDescription: 'Pengingat waktu sholat $name dan suara adzan otomatis',
           importance: Importance.max,
           priority: Priority.high,
           playSound: true,
-          sound: RawResourceAndroidNotificationSound(rawSoundName),
+          sound: RawResourceAndroidNotificationSound(soundName),
           enableVibration: true,
         ),
       );
