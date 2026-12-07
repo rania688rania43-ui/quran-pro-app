@@ -33,6 +33,21 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   String _lastSurahName = 'Al-Fatihah';
   int _lastVerseNumber = 1;
 
+  static const List<String> _vocalizedSurahNames = [
+    'الْفَاتِحَةِ', 'الْبَقَرَةِ', 'اٰلِ عِمْرٰنَ', 'النِّسَاۤءِ', 'الْمَاۤئِدَةِ', 'الْاَنْعَامِ', 'الْاَعْرَافِ', 'الْاَنْفَالِ', 'التَّوْبَةِ', 'يُوْنُسَ',
+    'هُوْدٍ', 'يُوْسُفَ', 'الرَّعْدِ', 'اِبْرٰهِيْمَ', 'الْحِجْرِ', 'النَّحْلِ', 'الْاِسْرَاۤءِ', 'الْكَهْفِ', 'مَرْيَمَ', 'طٰهٰ',
+    'الْاَنْبِيَاۤءِ', 'الْحَجِّ', 'الْمُؤْمِنُوْنَ', 'النُّوْرِ', 'الْفُرْقَانِ', 'الشُّعَرَاۤءِ', 'النَّمْلِ', 'الْقَصَصِ', 'الْعَنْكَبُوْتِ', 'الرُّوْمِ',
+    'لُقْمٰنَ', 'السَّجْدَةِ', 'الْاَحْزَابِ', 'سَبَاٍ', 'فَاطِرٍ', 'يٰسۤ', 'الصّٰۤفّٰتِ', 'صۤ', 'الزُّمَرِ', 'غَافِرٍ',
+    'فُصِّلَتْ', 'الشُّوْرٰى', 'الزُّخْرُفِ', 'الدُّخَانِ', 'الْجَاثِيَةِ', 'الْاَحْقَافِ', 'مُحَمَّدٍ', 'الْفَتْحِ', 'الْحُجُرٰتِ', 'قۤ',
+    'الذّٰرِيٰتِ', 'الطُّوْرِ', 'النَّجْمِ', 'الْقَمَرِ', 'الرَّحْمٰنِ', 'الْوَاقِعَةِ', 'الْحَدِيْدِ', 'الْمُجَادَلَةِ', 'الْحَشْرِ', 'الْمُمْتَحَنَةِ',
+    'الصَّفِّ', 'الْجُمُعَةِ', 'الْمُنٰفِقُوْنَ', 'التَّغَابُنِ', 'الطَّلَاقِ', 'التَّحْرِيْمِ', 'الْمُلْكِ', 'الْقَلَمِ', 'الْحَاۤقَّةِ', 'الْمَعَارِجِ',
+    'نُوْحٍ', 'الْجِنِّ', 'الْمُزَّمِّلِ', 'الْمُدَّثِّرِ', 'الْقِيٰمَةِ', 'الْاِنْسَانِ', 'الْمُرْسَلٰتِ', 'النَّبَاِ', 'النّٰزِعٰتِ', 'عَبَسَ',
+    'التَّكْوِيْرِ', 'الْاِنْفِطَارِ', 'الْمُطَفِّفِيْنَ', 'الْاِنْشِقَاقِ', 'الْبُرُوْجِ', 'الطَّارِقِ', 'الْاَعْلٰى', 'الْغَاشِيَةِ', 'الْفَجْرِ', 'الْبَلَدِ',
+    'الشَّمْسِ', 'الَّيْلِ', 'الضُّحٰى', 'الشَّرْحِ', 'التِّيْنِ', 'الْعَلَقِ', 'الْقَدْرِ', 'الْبَيِّنَةِ', 'الزَّلْزَلَةِ', 'الْعٰدِيٰتِ',
+    'الْقَارِعَةِ', 'التَّكَاثُرِ', 'الْعَصْرِ', 'الْهُمَزَةِ', 'الْفِيْلِ', 'قُرَيْشٍ', 'الْمَاعُوْنِ', 'الْكَوْثَرِ', 'الْكٰفِرُوْنَ', 'النَّصْرِ',
+    'اللَّهَبِ', 'الْاِخْلَاصِ', 'الْفَلَقِ', 'النَّاسِ',
+  ];
+
   static const List<Map<String, dynamic>> _juzList = [
     {'juz': 1, 'surahId': 1, 'surahName': 'Al-Fatihah', 'ayah': 1},
     {'juz': 2, 'surahId': 2, 'surahName': 'Al-Baqarah', 'ayah': 142},
@@ -75,10 +90,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   Future<void> _loadInitialData() async {
     final surahs = await DatabaseHelper.instance.getAllSurahs();
     final prefs = await SharedPreferences.getInstance();
-    final downloaded = <int>{};
-    for (final s in surahs) {
-      if (await QuranAudioService.instance.isSurahDownloaded(s.id)) downloaded.add(s.id);
-    }
+    await QuranAudioService.instance.refreshDownloadedSurahs();
+    final downloaded = QuranAudioService.instance.downloadedSurahIds.value;
     if (!mounted) return;
     setState(() {
       _surahs = surahs;
@@ -313,27 +326,41 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                       itemCount: filteredSurahs.length,
                       separatorBuilder: (_, __) => const Divider(height: 1),
                       itemBuilder: (context, index) {
-                        final surah = filteredSurahs[index];
-                        final isDone = _downloadedSurahs.contains(surah.id);
-                        return ListTile(
-                          contentPadding: const EdgeInsets.only(left: 12, right: 6),
-                          leading: CircleAvatar(backgroundColor: primary.withOpacity(0.1), child: Text('${surah.id}', style: TextStyle(color: primary, fontWeight: FontWeight.bold))),
-                          title: Text(surah.nameLatin, style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text('${surah.revelationPlace.toUpperCase()} • ${surah.totalVerses} AYAT', style: const TextStyle(fontSize: 11)),
-                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Text(surah.nameArabic, style: TextStyle(fontFamily: 'LPMQ', fontSize: 20, fontWeight: FontWeight.bold, color: primary)),
-                            const SizedBox(width: 8),
-                            InkWell(
-                              borderRadius: BorderRadius.circular(20),
-                              onTap: () => _startDownloadSurah(surah),
-                              child: Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: Icon(isDone ? Icons.check_circle_rounded : Icons.download_for_offline_outlined, size: 22, color: isDone ? Colors.green : Colors.grey[600]),
-                              ),
-                            ),
-                          ]),
-                          onTap: () => _openSurahById(surah.id, surah.nameLatin),
-                        );
+                      final surah = filteredSurahs[index];
+                      final vocalizedName = (surah.id >= 1 && surah.id <= 114) ? _vocalizedSurahNames[surah.id - 1] : surah.nameArabic;
+                      return ValueListenableBuilder<Set<int>>(
+                        valueListenable: QuranAudioService.instance.downloadedSurahIds,
+                        builder: (_, doneSet, __) {
+                          final isDone = doneSet.contains(surah.id) || _downloadedSurahs.contains(surah.id);
+                          return ValueListenableBuilder<int?>(
+                            valueListenable: QuranAudioService.instance.downloadingSurahId,
+                            builder: (_, activeDlId, __) {
+                              final isDownloading = activeDlId == surah.id;
+                              return ListTile(
+                                contentPadding: const EdgeInsets.only(left: 12, right: 6),
+                                leading: CircleAvatar(backgroundColor: primary.withOpacity(0.1), child: Text('${surah.id}', style: TextStyle(color: primary, fontWeight: FontWeight.bold))),
+                                title: Text(surah.nameLatin, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                subtitle: Text('${surah.revelationPlace.toUpperCase()} • ${surah.totalVerses} AYAT', style: const TextStyle(fontSize: 11)),
+                                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Text(vocalizedName, style: TextStyle(fontFamily: 'LPMQ', fontSize: 21, fontWeight: FontWeight.w500, color: primary)),
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(20),
+                                    onTap: () => _startDownloadSurah(surah),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(6),
+                                      child: isDownloading
+                                          ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: primary))
+                                          : Icon(isDone ? Icons.check_circle_rounded : Icons.download_for_offline_outlined, size: 22, color: isDone ? Colors.green : Colors.grey[600]),
+                                    ),
+                                  ),
+                                ]),
+                                onTap: () => _openSurahById(surah.id, surah.nameLatin),
+                              );
+                            },
+                          );
+                        },
+                      );
                       },
                     ),
                     ListView.separated(
