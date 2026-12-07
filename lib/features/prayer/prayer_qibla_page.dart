@@ -24,13 +24,13 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   double _qiblaAngle = 295.15;
   final AudioPlayer _adhanPlayer = AudioPlayer();
   bool _isPlayingAdhan = false;
-  String _selectedAdhan = 'adzan_makkah.mp3';
+  String _selectedAdhan = 'adzan_tv.mp3';
 
   static const List<Map<String, String>> _adhanVoices = [
-    {'id': 'adzan_makkah.mp3', 'name': 'Adzan Makkah (Masjidil Haram)'},
-    {'id': 'adzan_madinah.mp3', 'name': 'Adzan Madinah (Masjid Nabawi)'},
-    {'id': 'adzan_aqsa.mp3', 'name': 'Adzan Al-Aqsa'},
-    {'id': 'adzan_subuh.mp3', 'name': 'Adzan Subuh'},
+    {'id': 'adzan_tv.mp3', 'name': 'Adzan Merdu TV (Mishary Alafasy)'},
+    {'id': 'adzan_makkah.mp3', 'name': 'Adzan Masjidil Haram (Makkah)'},
+    {'id': 'adzan_madinah.mp3', 'name': 'Adzan Masjid Nabawi (Madinah)'},
+    {'id': 'adzan_subuh.mp3', 'name': 'Adzan Subuh Merdu'},
   ];
 
   static const List<Map<String, dynamic>> _presetCities = [
@@ -55,7 +55,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     _adhanPlayer.onPlayerComplete.listen((_) { if (mounted) setState(() => _isPlayingAdhan = false); });
     _initLocation();
   }
-
   Future<String> _resolveCityName(double lat, double lng) async {
     try {
       final dot = String.fromCharCode(46);
@@ -76,6 +75,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     } catch (_) {}
     return 'Titik Peta (${lat.toStringAsFixed(2)}, ${lng.toStringAsFixed(2)})';
   }
+
   void _recalculateSchedule(double lat, double lng, String label) {
     final coords = Coordinates(lat, lng);
     final params = CalculationMethod.singapore.getParameters();
@@ -96,7 +96,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     for (final k in _adhanAlerts.keys) {
       _adhanAlerts[k] = prefs.getBool('adhan_$k') ?? true;
     }
-    _selectedAdhan = prefs.getString('selected_adhan_voice') ?? 'adzan_makkah.mp3';
+    _selectedAdhan = prefs.getString('selected_adhan_voice') ?? 'adzan_tv.mp3';
 
     final savedLat = prefs.getDouble('custom_lat');
     final savedLng = prefs.getDouble('custom_lng');
@@ -129,7 +129,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     } catch (_) {}
     _recalculateSchedule(lat, lng, cityLabel);
   }
-
   void _showLocationPicker() {
     double pickLat = _lat;
     double pickLng = _lng;
@@ -188,6 +187,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       ),
     );
   }
+
   Future<void> _toggleAdhanSound() async {
     if (_isPlayingAdhan) {
       await _adhanPlayer.stop();
@@ -199,7 +199,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   }
 
   String _fmt(DateTime dt) => '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-
   void _openQiblaDialog(Color primary) {
     showModalBottomSheet(
       context: context,
@@ -275,6 +274,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     final hijri = HijriCalendar.now();
     final now = DateTime.now();
     final t = _prayerTimes;
+    final activeAdhanName = _adhanVoices.firstWhere((v) => v['id'] == _selectedAdhan, orElse: () => _adhanVoices[0])['name']!;
     final schedule = t == null ? <Map<String, String>>[] : [
       {'name': 'Imsak', 'time': _fmt(t.fajr.subtract(const Duration(minutes: 10)))},
       {'name': 'Subuh', 'time': _fmt(t.fajr)},
@@ -287,6 +287,8 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: const Color(0xFF1E5641),
+        foregroundColor: Colors.white,
         title: InkWell(onTap: _showLocationPicker, child: Row(children: [Flexible(child: Text(_locationName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold))), const Icon(Icons.arrow_drop_down)])),
         actions: [IconButton(icon: const Icon(Icons.map_outlined), tooltip: 'Pilih Lokasi / Peta', onPressed: _showLocationPicker)],
       ),
@@ -321,6 +323,16 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
                   setState(() => _selectedAdhan = val);
                   await prefs.setString('selected_adhan_voice', val);
                 },
+              ),
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: primary.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                child: Row(children: [
+                  Icon(Icons.check_circle_rounded, color: primary, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('Disetel ke: $activeAdhanName', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: primary))),
+                ]),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(onPressed: _toggleAdhanSound, icon: Icon(_isPlayingAdhan ? Icons.stop_circle_outlined : Icons.volume_up_rounded), label: Text(_isPlayingAdhan ? 'Hentikan Suara Adzan' : 'Dengarkan Nada Adzan')),
