@@ -64,7 +64,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     {'juz': 28, 'surahId': 58, 'surahName': 'Al-Mujadalah', 'ayah': 1},
     {'juz': 29, 'surahId': 67, 'surahName': 'Al-Mulk', 'ayah': 1},
     {'juz': 30, 'surahId': 78, 'surahName': 'An-Naba\'', 'ayah': 1},
-  ];  @override
+  ];
+  @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
@@ -171,7 +172,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     _tabController.dispose();
     _filterCtrl.dispose();
     super.dispose();
-  }  @override
+  }
+  @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     final filteredSurahs = _surahQuery.isEmpty
@@ -236,7 +238,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                       ),
                     );
                   },
-                ),                Padding(
+                ),
+                Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(18),
