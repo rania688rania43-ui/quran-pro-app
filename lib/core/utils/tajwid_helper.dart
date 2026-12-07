@@ -35,9 +35,11 @@ class TajwidHelper {
   }
 
   static String _stripTrailingNumber(String text) {
-    return text.replaceAll(RegExp(r'[\s\u06DD\u0660-\u0669\u06F0-\u06F9]+$'), '');
+    return text
+        .replaceAll(RegExp(r'<span class=end>.*?</span>'), '')
+        .replaceAll(RegExp(r'[\s\u06DD\u0660-\u0669\u06F0-\u06F9]+$'), '')
+        .trim();
   }
-
   static Color _colorForRule(String rule, Color defaultColor) {
     switch (rule) {
       case 'ghunnah':
