@@ -68,41 +68,41 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   void _jumpToFocusedVerse() {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || _verses.isEmpty || !_scrollController.hasClients) return;
-      double low = 0.0;
-      double high = _scrollController.position.maxScrollExtent;
-      double guess = (high * ((_focusedVerseNumber - 1) / _verses.length)).clamp(0.0, high);
-      for (int step = 0; step < 8; step++) {
-        final targetCtx = _verseKeys[_focusedVerseNumber]?.currentContext;
-        if (targetCtx != null) {
-          Scrollable.ensureVisible(targetCtx, duration: const Duration(milliseconds: 200), alignment: 0.05);
+      if (_focusedVerseNumber <= 1) {
+        _scrollController.jumpTo(0);
+        return;
+      }
+      final totalChars = _verses.fold<int>(0, (sum, v) => sum + v.textUthmani.length + 120);
+      final targetChars = _verses.take(_focusedVerseNumber - 1).fold<int>(0, (sum, v) => sum + v.textUthmani.length + 120);
+      double targetOffset = (_scrollController.position.maxScrollExtent * (targetChars / totalChars)).clamp(0.0, _scrollController.position.maxScrollExtent);
+
+      for (int attempt = 0; attempt < 10; attempt++) {
+        final ctx = _verseKeys[_focusedVerseNumber]?.currentContext;
+        if (ctx != null) {
+          Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 220), alignment: 0.08);
           return;
         }
-        _scrollController.jumpTo(guess);
-        await Future.delayed(const Duration(milliseconds: 45));
+        _scrollController.jumpTo(targetOffset);
+        await Future.delayed(const Duration(milliseconds: 40));
         if (!mounted || !_scrollController.hasClients) return;
-        high = _scrollController.position.maxScrollExtent;
-        int visibleSample = -1;
+
+        int firstVisible = 999999;
+        int lastVisible = -1;
         for (final v in _verses) {
           if (_verseKeys[v.verseNumber]?.currentContext != null) {
-            visibleSample = v.verseNumber;
-            break;
+            if (v.verseNumber < firstVisible) firstVisible = v.verseNumber;
+            if (v.verseNumber > lastVisible) lastVisible = v.verseNumber;
           }
         }
-        if (visibleSample == -1) break;
-        if (visibleSample < _focusedVerseNumber) {
-          low = guess;
-        } else {
-          high = guess;
+        if (lastVisible == -1) break;
+        if (_focusedVerseNumber > lastVisible) {
+          targetOffset = (targetOffset + 380).clamp(0.0, _scrollController.position.maxScrollExtent);
+        } else if (_focusedVerseNumber < firstVisible) {
+          targetOffset = (targetOffset - 380).clamp(0.0, _scrollController.position.maxScrollExtent);
         }
-        guess = ((low + high) / 2).clamp(0.0, _scrollController.position.maxScrollExtent);
-      }
-      final finalCtx = _verseKeys[_focusedVerseNumber]?.currentContext;
-      if (finalCtx != null) {
-        Scrollable.ensureVisible(finalCtx, duration: const Duration(milliseconds: 200), alignment: 0.05);
       }
     });
   }
-
   Future<void> _loadVerses(Surah targetSurah, {int targetVerse = 1}) async {
     setState(() => _isLoading = true);
     if (_allSurahs.isEmpty) _allSurahs = await DatabaseHelper.instance.getAllSurahs();
@@ -143,7 +143,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     setState(() => _focusedVerseNumber = verseNum);
     if (QuranAudioService.instance.isPlaying.value && _verseKeys[verseNum]?.currentContext != null) {
       Scrollable.ensureVisible(_verseKeys[verseNum]!.currentContext!, duration: const Duration(milliseconds: 450), alignment: 0.15);
-      _saveLastRead(verseNum, notify: false);
     }
   }
 
