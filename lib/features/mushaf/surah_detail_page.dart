@@ -35,6 +35,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   int _focusedVerseNumber = 1;
   int? _blinkVerseNumber;
   bool _blinkOn = false;
+  bool _isJumping = false;
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
 
@@ -53,7 +54,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     QuranAudioService.instance.currentVerse.addListener(_onAudioVerseChanged);
   }
   void _trackVisibleVerse() {
-    if (_isPageMode || _verses.isEmpty) return;
+    if (_isJumping || _isPageMode || _verses.isEmpty) return;
     for (final v in _verses) {
       final ctx = _verseKeys[v.verseNumber]?.currentContext;
       if (ctx != null) {
@@ -70,26 +71,34 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   }
 
   void _jumpToFocusedVerse() {
+    final targetVerse = _focusedVerseNumber;
+    _isJumping = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || _verses.isEmpty || !_scrollController.hasClients) return;
-      if (_focusedVerseNumber <= 1) {
+      if (!mounted || _verses.isEmpty || !_scrollController.hasClients) {
+        _isJumping = false;
+        return;
+      }
+      if (targetVerse <= 1) {
         _scrollController.jumpTo(0);
+        _isJumping = false;
+        _triggerVerseBlink(targetVerse);
         return;
       }
       final totalChars = _verses.fold<int>(0, (sum, v) => sum + v.textUthmani.length + 120);
-      final targetChars = _verses.take(_focusedVerseNumber - 1).fold<int>(0, (sum, v) => sum + v.textUthmani.length + 120);
+      final targetChars = _verses.take(targetVerse - 1).fold<int>(0, (sum, v) => sum + v.textUthmani.length + 120);
       double targetOffset = (_scrollController.position.maxScrollExtent * (targetChars / totalChars)).clamp(0.0, _scrollController.position.maxScrollExtent);
 
-      for (int attempt = 0; attempt < 10; attempt++) {
-        final ctx = _verseKeys[_focusedVerseNumber]?.currentContext;
+      for (int attempt = 0; attempt < 12; attempt++) {
+        final ctx = _verseKeys[targetVerse]?.currentContext;
         if (ctx != null) {
           Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 220), alignment: 0.42);
-          _triggerVerseBlink(_focusedVerseNumber);
+          _isJumping = false;
+          _triggerVerseBlink(targetVerse);
           return;
         }
         _scrollController.jumpTo(targetOffset);
-        await Future.delayed(const Duration(milliseconds: 40));
-        if (!mounted || !_scrollController.hasClients) return;
+        await Future.delayed(const Duration(milliseconds: 45));
+        if (!mounted || !_scrollController.hasClients) break;
 
         int firstVisible = 999999;
         int lastVisible = -1;
@@ -100,12 +109,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
           }
         }
         if (lastVisible == -1) break;
-        if (_focusedVerseNumber > lastVisible) {
-          targetOffset = (targetOffset + 380).clamp(0.0, _scrollController.position.maxScrollExtent);
-        } else if (_focusedVerseNumber < firstVisible) {
-          targetOffset = (targetOffset - 380).clamp(0.0, _scrollController.position.maxScrollExtent);
+        if (targetVerse > lastVisible) {
+          targetOffset = (targetOffset + 360).clamp(0.0, _scrollController.position.maxScrollExtent);
+        } else if (targetVerse < firstVisible) {
+          targetOffset = (targetOffset - 360).clamp(0.0, _scrollController.position.maxScrollExtent);
         }
       }
+      _isJumping = false;
+      _triggerVerseBlink(targetVerse);
     });
   }
 
