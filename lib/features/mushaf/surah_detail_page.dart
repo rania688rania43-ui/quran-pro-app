@@ -33,6 +33,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   int _lastReadSurahId = 1;
   int _lastReadVerseNum = 1;
   int _focusedVerseNumber = 1;
+  int? _blinkVerseNumber;
+  bool _blinkOn = false;
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
 
@@ -81,7 +83,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       for (int attempt = 0; attempt < 10; attempt++) {
         final ctx = _verseKeys[_focusedVerseNumber]?.currentContext;
         if (ctx != null) {
-          Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 220), alignment: 0.08);
+          Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 220), alignment: 0.42);
+          _triggerVerseBlink(_focusedVerseNumber);
           return;
         }
         _scrollController.jumpTo(targetOffset);
@@ -104,6 +107,18 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
         }
       }
     });
+  }
+
+  Future<void> _triggerVerseBlink(int verseNum) async {
+    for (int i = 0; i < 6; i++) {
+      await Future.delayed(const Duration(milliseconds: 320));
+      if (!mounted) return;
+      setState(() {
+        _blinkVerseNumber = verseNum;
+        _blinkOn = i.isEven;
+      });
+    }
+    if (mounted) setState(() { _blinkVerseNumber = null; _blinkOn = false; });
   }
   Future<void> _loadVerses(Surah targetSurah, {int targetVerse = 1}) async {
     setState(() => _isLoading = true);
@@ -490,16 +505,19 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                 final isThisVersePlaying = isThisVerseActive && playing;
                 final isBookmarked = _bookmarks.contains('${_currentSurah.id}:${verse.verseNumber}');
                 final isLastRead = _lastReadSurahId == _currentSurah.id && _lastReadVerseNum == verse.verseNumber;
+                final isBlinking = _blinkVerseNumber == verse.verseNumber && _blinkOn;
                 final altBg = verse.verseNumber.isEven ? (isDark ? Colors.white.withOpacity(0.03) : const Color(0xFFF2ECE0)) : Colors.transparent;
+                final rowBg = isBlinking ? Colors.amber.withOpacity(0.35) : (isThisVerseActive ? primary.withOpacity(0.16) : altBg);
                 final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.1, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: [Shadow(color: defaultArabicColor.withOpacity(0.25), blurRadius: 0.4)]);
 
                 return InkWell(
                   key: _verseKeys[verse.verseNumber],
                   onTap: () { setState(() => _focusedVerseNumber = verse.verseNumber); _showVerseActions(verse); },
                   onLongPress: () { setState(() => _focusedVerseNumber = verse.verseNumber); _showVerseActions(verse); },
-                  child: Container(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-                    decoration: BoxDecoration(color: isThisVerseActive ? primary.withOpacity(0.16) : altBg, border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.18)))),
+                    decoration: BoxDecoration(color: rowBg, border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.18)))),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Row(children: [
                         CircleAvatar(radius: 15, backgroundColor: isThisVerseActive ? primary : primary.withOpacity(0.12), child: Text('${verse.verseNumber}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isThisVerseActive ? Colors.white : primary))),
