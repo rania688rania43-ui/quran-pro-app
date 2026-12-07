@@ -74,16 +74,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     final targetVerse = _focusedVerseNumber;
     _isJumping = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || _verses.isEmpty || !_scrollController.hasClients) {
-        _isJumping = false;
-        return;
+      await Future.delayed(const Duration(milliseconds: 120));
+      if (!mounted) return;
+      final ctx = _verseKeys[targetVerse]?.currentContext;
+      if (ctx != null) {
+        await Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 280), alignment: 0.42);
       }
-      if (targetVerse <= 1) {
-        _scrollController.jumpTo(0);
-        _isJumping = false;
-        _triggerVerseBlink(targetVerse);
-        return;
-      }
+      _isJumping = false;
+      _triggerVerseBlink(targetVerse);
+    });
+  }
       final totalChars = _verses.fold<int>(0, (sum, v) => sum + v.textUthmani.length + 120);
       final targetChars = _verses.take(targetVerse - 1).fold<int>(0, (sum, v) => sum + v.textUthmani.length + 120);
       double targetOffset = (_scrollController.position.maxScrollExtent * (targetChars / totalChars)).clamp(0.0, _scrollController.position.maxScrollExtent);
@@ -504,14 +504,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
             final activeVerse = QuranAudioService.instance.currentVerse.value;
             if (_isLoading) return const Center(child: CircularProgressIndicator());
             if (_isPageMode) return _buildMushafPageView(primary, defaultArabicColor, activeVerse, playing);
-            return ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.only(bottom: 120),
-              itemCount: _verses.length + 2,
-              itemBuilder: (context, index) {
-                if (index == 0) return _buildSurahHeader();
-                if (index == _verses.length + 1) return _buildNextSurahFooter(primary);
-                final verse = _verses[index - 1];
+              return SingleChildScrollView(
+                controller: _scrollController,
+                padding: const EdgeInsets.only(bottom: 120),
+                child: Column(
+                  children: [
+                    _buildSurahHeader(),
+                    ..._verses.map((verse) {
                 final isThisVerseActive = QuranAudioService.instance.isPlayerVisible.value && QuranAudioService.instance.currentSurahId.value == _currentSurah.id && activeVerse == verse.verseNumber;
                 final isThisVersePlaying = isThisVerseActive && playing;
                 final isBookmarked = _bookmarks.contains('${_currentSurah.id}:${verse.verseNumber}');
@@ -545,9 +544,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                     ]),
                   ),
                 );
-              },
-            );
-          },
+                    }).toList(),
+                    _buildNextSurahFooter(primary),
+                  ],
+                ),
+              );
+            },
         ),
       ),
       bottomNavigationBar: ValueListenableBuilder<bool>(
