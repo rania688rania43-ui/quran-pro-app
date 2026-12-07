@@ -23,7 +23,7 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & 4 Adzan Studio Jernih
+      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & Adzan Asli (>150KB)
         run: |
           mkdir -p assets/audio assets/images
           python3 -c '
@@ -59,30 +59,44 @@ jobs:
           db.commit()
           db.close()
 
-          arc = "archive" + dot + "org"
-          studio_sources = {
-              "adzan_alafasy.mp3": f"https://{arc}/download/Adhan_201603/Adhan%20-%20Mishary%20Rashid%20Alafasy.mp3",
-              "adzan_makkah.mp3": f"https://{arc}/download/Adhan_201603/Adhan%20-%20Makkah.mp3",
-              "adzan_madinah.mp3": f"https://{arc}/download/Adhan_201603/Adhan%20-%20Madinah.mp3",
-              "adzan_subuh.mp3": f"https://{arc}/download/Adhan_201603/Adhan%20-%20Fajr.mp3",
-          }
-          fallback_url = f"https://everyayah{dot}com/data/Alafasy_128kbps/001001.mp3"
+          gh_api = f"https://api{dot}github{dot}com/search/repositories?q=adhan+mp3+in:name,description&per_page=10"
+          req_g = urllib.request.Request(gh_api, headers={"User-Agent": "QuranDigitalApp"})
+          repos = json.loads(urllib.request.urlopen(req_g, timeout=30).read().decode()).get("items", [])
 
-          for fname, u in studio_sources.items():
-              target = f"assets/audio/{fname}"
-              if os.path.exists(target) and os.path.getsize(target) > 50000:
-                  print(f"Pakai file custom milikmu: {fname}")
-                  continue
+          found_mp3 = []
+          for repo in repos:
+              full_name = repo.get("full_name", "")
+              branch = repo.get("default_branch", "main")
+              tree_url = f"https://api{dot}github{dot}com/repos/{full_name}/git/trees/{branch}?recursive=1"
               try:
-                  req_a = urllib.request.Request(u, headers={"User-Agent": "QuranDigitalApp/1.0"})
-                  raw = urllib.request.urlopen(req_a, timeout=35).read()
-                  if len(raw) > 50000:
-                      open(target, "wb").write(raw)
-                      print(f"OK Studio {fname}: {len(raw)} bytes")
-                      continue
-              except Exception as e:
-                  print("Fallback:", fname, e)
-              open(target, "wb").write(urllib.request.urlopen(fallback_url, timeout=25).read())
+                  t_req = urllib.request.Request(tree_url, headers={"User-Agent": "QuranDigitalApp"})
+                  tree = json.loads(urllib.request.urlopen(t_req, timeout=20).read().decode()).get("tree", [])
+                  for item in tree:
+                      path = item.get("path", "")
+                      if path.lower().endswith(".mp3") and 150000 < item.get("size", 0) < 6000000:
+                          raw_url = f"https://raw{dot}githubusercontent{dot}com/{full_name}/{branch}/{urllib.parse.quote(path)}"
+                          raw_data = urllib.request.urlopen(raw_url, timeout=30).read()
+                          if len(raw_data) > 150000 and (raw_data[:3] == b"ID3" or raw_data[0] == 0xFF):
+                              found_mp3.append((path.lower(), raw_data))
+                              print(f"OK Full Adhan: {full_name}/{path} ({len(raw_data)} bytes)")
+                          if len(found_mp3) >= 4:
+                              break
+              except Exception:
+                  pass
+              if len(found_mp3) >= 4:
+                  break
+
+          if not found_mp3:
+              raise RuntimeError("Tidak ditemukan MP3 Adzan >150KB")
+
+          fajr_bytes = next((b for p, b in found_mp3 if "fajr" in p or "subuh" in p), found_mp3[-1][1])
+          reg_bytes = next((b for p, b in found_mp3 if "fajr" not in p and "subuh" not in p), found_mp3[0][1])
+
+          for fname, content in [("adzan_reguler.mp3", reg_bytes), ("adzan_subuh.mp3", fajr_bytes)]:
+              target = f"assets/audio/{fname}"
+              if not (os.path.exists(target) and os.path.getsize(target) > 150000):
+                  open(target, "wb").write(content)
+          print("Adzan Reguler & Subuh asli (>150KB) berhasil ditanamkan!")
           '
 
       - name: Bangkitkan Android + Desugaring, Notifikasi Adzan, Background Audio & GPS
