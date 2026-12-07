@@ -25,17 +25,13 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   double _qiblaAngle = 295.15;
   final AudioPlayer _adhanPlayer = AudioPlayer();
   bool _isPlayingAdhan = false;
-  String _selectedAdhan = 'adzan_tv_indonesia.mp3';
+  String _selectedAdhan = 'adzan_alafasy.mp3';
 
   static const List<Map<String, String>> _adhanVoices = [
-    {'id': 'adzan_tv_indonesia.mp3', 'name': 'Adzan TV Nasional (Irama Hijaz Merdu)'},
-    {'id': 'adzan_alafasy.mp3', 'name': 'Adzan Mishary Rashid Alafasy'},
-    {'id': 'adzan_makkah.mp3', 'name': 'Adzan Masjidil Haram (Makkah)'},
-    {'id': 'adzan_madinah.mp3', 'name': 'Adzan Masjid Nabawi (Madinah)'},
-    {'id': 'adzan_aqsa.mp3', 'name': 'Adzan Masjid Al-Aqsa'},
-    {'id': 'adzan_subuh.mp3', 'name': 'Adzan Subuh Merdu (Ash-Shalatu Khairum)'},
-    {'id': 'adzan_bayati.mp3', 'name': 'Adzan Irama Bayati Klasik'},
-    {'id': 'adzan_nahawand.mp3', 'name': 'Adzan Irama Nahawand Syahdu'},
+    {'id': 'adzan_alafasy.mp3', 'name': 'Mishary Rashid Alafasy (Studio TV)'},
+    {'id': 'adzan_makkah.mp3', 'name': 'Masjidil Haram Makkah (Studio)'},
+    {'id': 'adzan_madinah.mp3', 'name': 'Masjid Nabawi Madinah (Studio)'},
+    {'id': 'adzan_subuh.mp3', 'name': 'Adzan Subuh Merdu (Studio)'},
   ];
 
   static const List<Map<String, dynamic>> _presetCities = [
