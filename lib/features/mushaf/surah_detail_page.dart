@@ -541,18 +541,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                       RichText(textAlign: TextAlign.right, textDirection: TextDirection.rtl, text: TextSpan(children: [...TajwidHelper.buildTajwidSpans(_verseArabicSource(verse), baseStyle, _tajwidEnabled), TextSpan(text: TajwidHelper.endOfVerseSymbol(verse.verseNumber), style: baseStyle.copyWith(color: primary, fontSize: _arabicFontSize * 0.92))])),
                       if (_showLatin && verse.transliteration.isNotEmpty) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 13.5, color: primary, height: 1.45))],
                       if (_showTranslation) ...[const SizedBox(height: 10), Text(verse.translationId, style: const TextStyle(fontSize: 14, height: 1.5))],
-                    ]),
-                  ),
-                );
-                    }).toList(),
-                    _buildNextSurahFooter(primary),
-                  ],
-                ),
-              );
-            },
+              ]),
+            ),
+            }).toList(),
+            _buildNextSurahFooter(primary),
+          ],
         ),
       ),
-      bottomNavigationBar: ValueListenableBuilder<bool>(
+    },
+  ),
+bottomNavigationBar: ValueListenableBuilder<bool>(
         valueListenable: QuranAudioService.instance.isPlayerVisible,
         builder: (_, visible, __) {
           if (!visible) return const SizedBox.shrink();
