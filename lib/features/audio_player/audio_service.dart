@@ -38,6 +38,7 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   final ValueNotifier<ReciterOption> selectedReciter = ValueNotifier<ReciterOption>(reciters[0]);
 
   int _currentRepeatCount = 0;
+  bool _playingBasmalahIntro = false;
 
   static const List<int> surahVerseCounts = [
     7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128,
@@ -127,6 +128,17 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     ));
   }
 
+  Future<void> _playAudioTrack(int trackSurahId, int trackVerseNumber) async {
+    await _player.setPlaybackRate(playbackSpeed.value);
+    final localFile = await _localAudioFile(trackSurahId, trackVerseNumber);
+    if (await localFile.exists() && await localFile.length() > 1000) {
+      await _player.play(DeviceFileSource(localFile.path));
+    } else {
+      await _player.play(UrlSource(_buildAudioUrl(trackSurahId, trackVerseNumber)));
+      _downloadAndCache(trackSurahId, trackVerseNumber);
+    }
+  }
+
   Future<void> playSurahFromVerse(int surahId, int verseNumber) async {
     _currentRepeatCount = 1;
     await _playSingle(surahId, verseNumber);
@@ -139,19 +151,27 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     isPlaying.value = true;
     isPlayerVisible.value = true;
     _updateMediaNotification(surahId, verseNumber, true);
-    await _player.setPlaybackRate(playbackSpeed.value);
-    final localFile = await _localAudioFile(surahId, verseNumber);
-    if (await localFile.exists() && await localFile.length() > 1000) {
-      await _player.play(DeviceFileSource(localFile.path));
-    } else {
-      await _player.play(UrlSource(_buildAudioUrl(surahId, verseNumber)));
-      _downloadAndCache(surahId, verseNumber);
+
+    if (verseNumber == 1 && surahId != 1 && surahId != 9 && _currentRepeatCount == 1) {
+      _playingBasmalahIntro = true;
+      await _playAudioTrack(1, 1);
+      return;
     }
+
+    _playingBasmalahIntro = false;
+    await _playAudioTrack(surahId, verseNumber);
   }
   Future<void> _handleVerseFinished() async {
     if (!isPlaying.value) return;
     final sId = currentSurahId.value;
     final vNum = currentVerse.value;
+
+    if (_playingBasmalahIntro) {
+      _playingBasmalahIntro = false;
+      await _playAudioTrack(sId, vNum);
+      return;
+    }
+
     final maxInSurah = surahVerseCounts[sId - 1];
     final targetRep = repeatTarget.value;
     if (targetRep == 0 || _currentRepeatCount < targetRep) {
@@ -240,6 +260,7 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     await _player.stop();
     isPlaying.value = false;
     isPlayerVisible.value = false;
+    _playingBasmalahIntro = false;
     _currentRepeatCount = 0;
     playbackState.add(playbackState.value.copyWith(playing: false, processingState: AudioProcessingState.idle));
   }
