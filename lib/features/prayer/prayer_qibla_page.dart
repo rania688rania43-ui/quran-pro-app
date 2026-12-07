@@ -18,35 +18,42 @@ class PrayerQiblaPage extends StatefulWidget {
 
 class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   String _locationName = 'Mendeteksi lokasi GPS...';
+  double _lat = -6.2446;
+  double _lng = 106.7835;
   PrayerTimes? _prayerTimes;
   double _qiblaAngle = 295.15;
   final AudioPlayer _adhanPlayer = AudioPlayer();
   bool _isPlayingAdhan = false;
-  Map<String, bool> _adhanAlerts = {
-    'Subuh': true,
-    'Dzuhur': true,
-    'Ashar': true,
-    'Maghrib': true,
-    'Isya': true,
-  };
+  String _selectedAdhan = 'adzan_makkah.mp3';
+
+  static const List<Map<String, String>> _adhanVoices = [
+    {'id': 'adzan_makkah.mp3', 'name': 'Adzan Makkah (Masjidil Haram)'},
+    {'id': 'adzan_madinah.mp3', 'name': 'Adzan Madinah (Masjid Nabawi)'},
+    {'id': 'adzan_aqsa.mp3', 'name': 'Adzan Al-Aqsa'},
+    {'id': 'adzan_subuh.mp3', 'name': 'Adzan Subuh'},
+  ];
+
+  static const List<Map<String, dynamic>> _presetCities = [
+    {'name': 'Jakarta, Indonesia', 'lat': -6.2088, 'lng': 106.8456},
+    {'name': 'Bandung, Jawa Barat', 'lat': -6.9175, 'lng': 107.6191},
+    {'name': 'Surabaya, Jawa Timur', 'lat': -7.2575, 'lng': 112.7521},
+    {'name': 'Yogyakarta, DIY', 'lat': -7.7956, 'lng': 110.3695},
+    {'name': 'Medan, Sumatera Utara', 'lat': 3.5952, 'lng': 98.6722},
+    {'name': 'Makassar, Sulawesi Selatan', 'lat': -5.1477, 'lng': 119.4327},
+    {'name': 'Makkah, Arab Saudi', 'lat': 21.4225, 'lng': 39.8262},
+  ];
+
+  Map<String, bool> _adhanAlerts = {'Subuh': true, 'Dzuhur': true, 'Ashar': true, 'Maghrib': true, 'Isya': true};
 
   @override
   void initState() {
     super.initState();
     _adhanPlayer.setAudioContext(AudioContext(
-      android: const AudioContextAndroid(
-        isSpeakerphoneOn: true,
-        stayAwake: true,
-        contentType: AndroidContentType.speech,
-        usageType: AndroidUsageType.media,
-        audioFocus: AndroidAudioFocus.gain,
-      ),
+      android: const AudioContextAndroid(isSpeakerphoneOn: true, stayAwake: true, contentType: AndroidContentType.speech, usageType: AndroidUsageType.media, audioFocus: AndroidAudioFocus.gain),
       iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
     ));
-    _adhanPlayer.onPlayerComplete.listen((_) {
-      if (mounted) setState(() => _isPlayingAdhan = false);
-    });
-    _loadPrefsAndLocation();
+    _adhanPlayer.onPlayerComplete.listen((_) { if (mounted) setState(() => _isPlayingAdhan = false); });
+    _initLocation();
   }
 
   Future<String> _resolveCityName(double lat, double lng) async {
@@ -59,32 +66,60 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       req.headers.set('User-Agent', 'QuranDigitalApp/1.0');
       final res = await req.close();
       if (res.statusCode == 200) {
-        final body = await res.transform(utf8.decoder).join();
-        final data = jsonDecode(body);
+        final data = jsonDecode(await res.transform(utf8.decoder).join());
         final addr = data['address'] ?? {};
         final sub = addr['suburb'] ?? addr['village'] ?? addr['town'] ?? addr['city_district'] ?? '';
-        final city = addr['city'] ?? addr['county'] ?? addr['state'] ?? 'Indonesia';
+        final city = addr['city'] ?? addr['county'] ?? addr['state'] ?? '';
         final label = '$sub, $city'.replaceAll(RegExp(r'^,\s*'), '').trim();
         if (label.isNotEmpty) return label;
       }
     } catch (_) {}
-    return 'Lokasi GPS (${lat.toStringAsFixed(2)}, ${lng.toStringAsFixed(2)})';
+    return 'Titik Peta (${lat.toStringAsFixed(2)}, ${lng.toStringAsFixed(2)})';
   }
-  Future<void> _loadPrefsAndLocation() async {
+  void _recalculateSchedule(double lat, double lng, String label) {
+    final coords = Coordinates(lat, lng);
+    final params = CalculationMethod.singapore.getParameters();
+    params.madhab = Madhab.shafi;
+    final times = PrayerTimes.today(coords, params);
+    if (!mounted) return;
+    setState(() {
+      _lat = lat;
+      _lng = lng;
+      _locationName = label;
+      _prayerTimes = times;
+      _qiblaAngle = Qibla(coords).direction;
+    });
+  }
+
+  Future<void> _initLocation() async {
     final prefs = await SharedPreferences.getInstance();
     for (final k in _adhanAlerts.keys) {
       _adhanAlerts[k] = prefs.getBool('adhan_$k') ?? true;
     }
+    _selectedAdhan = prefs.getString('selected_adhan_voice') ?? 'adzan_makkah.mp3';
+
+    final savedLat = prefs.getDouble('custom_lat');
+    final savedLng = prefs.getDouble('custom_lng');
+    final savedName = prefs.getString('custom_loc_name');
+    if (savedLat != null && savedLng != null && savedName != null) {
+      _recalculateSchedule(savedLat, savedLng, savedName);
+      return;
+    }
+    await _useCurrentGps();
+  }
+
+  Future<void> _useCurrentGps() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('custom_lat');
+    await prefs.remove('custom_lng');
+    await prefs.remove('custom_loc_name');
 
     double lat = -6.2446;
     double lng = 106.7835;
     String cityLabel = 'Jakarta Selatan, Indonesia';
-
     try {
       LocationPermission perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
-      }
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
       if (perm == LocationPermission.whileInUse || perm == LocationPermission.always) {
         final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.medium);
         lat = pos.latitude;
@@ -92,26 +127,73 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
         cityLabel = await _resolveCityName(lat, lng);
       }
     } catch (_) {}
-
-    final coords = Coordinates(lat, lng);
-    final params = CalculationMethod.singapore.getParameters();
-    params.madhab = Madhab.shafi;
-    final times = PrayerTimes.today(coords, params);
-
-    if (!mounted) return;
-    setState(() {
-      _locationName = cityLabel;
-      _prayerTimes = times;
-      _qiblaAngle = Qibla(coords).direction;
-    });
+    _recalculateSchedule(lat, lng, cityLabel);
   }
 
+  void _showLocationPicker() {
+    double pickLat = _lat;
+    double pickLng = _lng;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Pilih Lokasi Jadwal Sholat', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.my_location_rounded, color: Colors.green),
+                title: const Text('Gunakan Lokasi GPS Anda Saat Ini', style: TextStyle(fontWeight: FontWeight.bold)),
+                onTap: () { Navigator.pop(ctx); _useCurrentGps(); },
+              ),
+              const Divider(),
+              const Text('Pilih Kota atau Geser Koordinat Peta:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              DropdownButton<String>(
+                isExpanded: true,
+                hint: const Text('Pilih Kota Populer...'),
+                items: _presetCities.map((c) => DropdownMenuItem<String>(value: c['name'], child: Text(c['name']))).toList(),
+                onChanged: (val) async {
+                  final city = _presetCities.firstWhere((c) => c['name'] == val);
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setDouble('custom_lat', city['lat']);
+                  await prefs.setDouble('custom_lng', city['lng']);
+                  await prefs.setString('custom_loc_name', city['name']);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  _recalculateSchedule(city['lat'], city['lng'], city['name']);
+                },
+              ),
+              const SizedBox(height: 8),
+              Text('Peta Koordinat Manual: Lat ${pickLat.toStringAsFixed(2)}, Lng ${pickLng.toStringAsFixed(2)}', style: const TextStyle(fontSize: 12)),
+              Slider(value: pickLat.clamp(-11.0, 6.0), min: -11.0, max: 6.0, label: 'Lintang', onChanged: (v) => setModalState(() => pickLat = v)),
+              Slider(value: pickLng.clamp(95.0, 141.0), min: 95.0, max: 141.0, label: 'Bujur', onChanged: (v) => setModalState(() => pickLng = v)),
+              ElevatedButton(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  final name = await _resolveCityName(pickLat, pickLng);
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setDouble('custom_lat', pickLat);
+                  await prefs.setDouble('custom_lng', pickLng);
+                  await prefs.setString('custom_loc_name', name);
+                  _recalculateSchedule(pickLat, pickLng, name);
+                },
+                child: const Text('Terapkan Titik Peta'),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
   Future<void> _toggleAdhanSound() async {
     if (_isPlayingAdhan) {
       await _adhanPlayer.stop();
       setState(() => _isPlayingAdhan = false);
     } else {
-      await _adhanPlayer.play(AssetSource('audio/adzan.mp3'));
+      await _adhanPlayer.play(AssetSource('audio/$_selectedAdhan'));
       setState(() => _isPlayingAdhan = true);
     }
   }
@@ -125,90 +207,62 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => Padding(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Kompas Arah Kiblat', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Text('Arah Ka\'bah: ${_qiblaAngle.toStringAsFixed(1)}° dari Utara', style: const TextStyle(color: Colors.grey, fontSize: 13)),
-            const SizedBox(height: 16),
-            StreamBuilder<CompassEvent>(
-              stream: FlutterCompass.events,
-              builder: (_, snapshot) {
-                final heading = snapshot.data?.heading;
-                final accuracy = snapshot.data?.accuracy;
-                final needsCalibration = heading == null || (accuracy != null && accuracy < 15);
-                final currentHeading = heading ?? 0;
-                final diff = ((_qiblaAngle - currentHeading + 540) % 360) - 180;
-                final isAligned = heading != null && diff.abs() <= 5;
-                final angleRad = (_qiblaAngle - currentHeading) * (math.pi / 180);
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Kompas Arah Kiblat', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text('Arah Ka\'bah: ${_qiblaAngle.toStringAsFixed(1)}° dari Utara', style: const TextStyle(color: Colors.grey, fontSize: 13)),
+          const SizedBox(height: 16),
+          StreamBuilder<CompassEvent>(
+            stream: FlutterCompass.events,
+            builder: (_, snapshot) {
+              final heading = snapshot.data?.heading;
+              final accuracy = snapshot.data?.accuracy;
+              final needsCalibration = heading == null || (accuracy != null && accuracy < 15);
+              final currentHeading = heading ?? 0;
+              final diff = ((_qiblaAngle - currentHeading + 540) % 360) - 180;
+              final isAligned = heading != null && diff.abs() <= 5;
+              final angleRad = (_qiblaAngle - currentHeading) * (math.pi / 180);
 
-                return Column(
-                  children: [
-                    if (needsCalibration)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: Colors.orange.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
-                        child: Row(
-                          children: const [
-                            Icon(Icons.all_inclusive_rounded, color: Colors.orange, size: 28),
-                            SizedBox(width: 10),
-                            Expanded(
-                              child: Text('Sensor belum sinkron. Gerakkan HP membentuk angka 8 (∞) beberapa kali untuk kalibrasi.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      decoration: BoxDecoration(color: isAligned ? Colors.green.withOpacity(0.15) : primary.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
-                      child: Text(isAligned ? '✓ Sudah Menghadap Kiblat' : 'Putar HP hingga ikon Ka\'bah lurus ke atas', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isAligned ? Colors.green[800] : primary)),
+              return Column(children: [
+                if (needsCalibration)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: Colors.orange.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
+                    child: Row(children: const [
+                      Icon(Icons.all_inclusive_rounded, color: Colors.orange, size: 28),
+                      SizedBox(width: 10),
+                      Expanded(child: Text('Sensor belum sinkron. Gerakkan HP membentuk angka 8 (∞) beberapa kali untuk kalibrasi.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                    ]),
+                  ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(color: isAligned ? Colors.green.withOpacity(0.15) : primary.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
+                  child: Text(isAligned ? '✓ Sudah Menghadap Kiblat' : 'Putar HP hingga ikon Ka\'bah lurus ke atas', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isAligned ? Colors.green[800] : primary)),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: 195,
+                  height: 195,
+                  child: Stack(alignment: Alignment.center, children: [
+                    Container(width: 180, height: 180, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: isAligned ? Colors.green : primary, width: 4), color: primary.withOpacity(0.05))),
+                    const Positioned(top: 0, child: Icon(Icons.arrow_drop_up_rounded, size: 36, color: Colors.red)),
+                    Transform.rotate(
+                      angle: angleRad,
+                      child: SizedBox(width: 180, height: 180, child: Stack(alignment: Alignment.center, children: [
+                        Positioned(top: 12, child: Container(padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.amber, width: 1.5)), child: const Icon(Icons.mosque, color: Colors.amber, size: 20))),
+                        Icon(Icons.navigation_rounded, size: 58, color: isAligned ? Colors.green : primary),
+                      ])),
                     ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: 200,
-                      height: 200,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Container(width: 185, height: 185, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: isAligned ? Colors.green : primary, width: 4), color: primary.withOpacity(0.05))),
-                          const Positioned(top: 0, child: Icon(Icons.arrow_drop_up_rounded, size: 36, color: Colors.red)),
-                          Transform.rotate(
-                            angle: angleRad,
-                            child: SizedBox(
-                              width: 185,
-                              height: 185,
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Positioned(
-                                    top: 12,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.amber, width: 1.5)),
-                                      child: const Icon(Icons.mosque, color: Colors.amber, size: 20),
-                                    ),
-                                  ),
-                                  Icon(Icons.navigation_rounded, size: 60, color: isAligned ? Colors.green : primary),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            const Text('Tips: Gerakkan HP membentuk angka 8 (∞) jika jarum kompas belum sinkron.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.grey)),
-          ],
-        ),
+                  ]),
+                ),
+              ]);
+            },
+          ),
+        ]),
       ),
     );
   }
+
   @override
   void dispose() {
     _adhanPlayer.dispose();
@@ -221,102 +275,70 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     final hijri = HijriCalendar.now();
     final now = DateTime.now();
     final t = _prayerTimes;
-
-    final schedule = t == null
-        ? <Map<String, String>>[]
-        : [
-            {'name': 'Imsak', 'time': _fmt(t.fajr.subtract(const Duration(minutes: 10)))},
-            {'name': 'Subuh', 'time': _fmt(t.fajr)},
-            {'name': 'Terbit', 'time': _fmt(t.sunrise)},
-            {'name': 'Dzuhur', 'time': _fmt(t.dhuhr)},
-            {'name': 'Ashar', 'time': _fmt(t.asr)},
-            {'name': 'Maghrib', 'time': _fmt(t.maghrib)},
-            {'name': 'Isya', 'time': _fmt(t.isha)},
-          ];
+    final schedule = t == null ? <Map<String, String>>[] : [
+      {'name': 'Imsak', 'time': _fmt(t.fajr.subtract(const Duration(minutes: 10)))},
+      {'name': 'Subuh', 'time': _fmt(t.fajr)},
+      {'name': 'Terbit', 'time': _fmt(t.sunrise)},
+      {'name': 'Dzuhur', 'time': _fmt(t.dhuhr)},
+      {'name': 'Ashar', 'time': _fmt(t.asr)},
+      {'name': 'Maghrib', 'time': _fmt(t.maghrib)},
+      {'name': 'Isya', 'time': _fmt(t.isha)},
+    ];
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_locationName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        actions: [
-          IconButton(icon: const Icon(Icons.my_location_rounded), tooltip: 'Perbarui GPS', onPressed: _loadPrefsAndLocation),
-        ],
+        title: InkWell(onTap: _showLocationPicker, child: Row(children: [Flexible(child: Text(_locationName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold))), const Icon(Icons.arrow_drop_down)])),
+        actions: [IconButton(icon: const Icon(Icons.map_outlined), tooltip: 'Pilih Lokasi / Peta', onPressed: _showLocationPicker)],
       ),
       body: t == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('${hijri.hDay} ${hijri.longMonthName} ${hijri.hYear} H', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    Text('${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.grey, fontSize: 14)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Sholat Berikutnya: ${t.nextPrayer().name.toUpperCase()}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-                            const SizedBox(height: 4),
-                            Text(_locationName, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.black87, foregroundColor: Colors.white),
-                        onPressed: () => _openQiblaDialog(primary),
-                        icon: const Icon(Icons.explore, size: 16),
-                        label: const Text('QIBLAT'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _toggleAdhanSound,
-                  icon: Icon(_isPlayingAdhan ? Icons.stop_circle_outlined : Icons.volume_up_rounded),
-                  label: Text(_isPlayingAdhan ? 'Hentikan Suara Adzan' : 'Dengarkan Suara Adzan'),
-                ),
-                const SizedBox(height: 8),
-                ...schedule.map((item) {
-                  final name = item['name']!;
-                  final hasBell = _adhanAlerts.containsKey(name);
-                  final active = _adhanAlerts[name] ?? false;
-                  return Card(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    child: ListTile(
-                      title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(item['time']!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                          const SizedBox(width: 12),
-                          if (hasBell)
-                            IconButton(
-                              icon: Icon(active ? Icons.alarm_on_rounded : Icons.alarm_off_rounded, color: active ? primary : Colors.grey),
-                              onPressed: () async {
-                                final prefs = await SharedPreferences.getInstance();
-                                setState(() => _adhanAlerts[name] = !active);
-                                await prefs.setBool('adhan_$name', _adhanAlerts[name]!);
-                              },
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
-              ],
-            ),
+          : ListView(padding: const EdgeInsets.all(16), children: [
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Text('${hijri.hDay} ${hijri.longMonthName} ${hijri.hYear} H', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Text('${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.grey, fontSize: 14)),
+              ]),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]), borderRadius: BorderRadius.circular(18)),
+                child: Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Sholat Berikutnya: ${t.nextPrayer().name.toUpperCase()}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                    const SizedBox(height: 4),
+                    Text(_locationName, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  ])),
+                  ElevatedButton.icon(style: ElevatedButton.styleFrom(backgroundColor: Colors.black87, foregroundColor: Colors.white), onPressed: () => _openQiblaDialog(primary), icon: const Icon(Icons.explore, size: 16), label: const Text('QIBLAT')),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _selectedAdhan,
+                decoration: const InputDecoration(labelText: 'Pilih Nada Suara Adzan', border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+                items: _adhanVoices.map((v) => DropdownMenuItem(value: v['id'], child: Text(v['name']!))).toList(),
+                onChanged: (val) async {
+                  if (val == null) return;
+                  final prefs = await SharedPreferences.getInstance();
+                  setState(() => _selectedAdhan = val);
+                  await prefs.setString('selected_adhan_voice', val);
+                },
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(onPressed: _toggleAdhanSound, icon: Icon(_isPlayingAdhan ? Icons.stop_circle_outlined : Icons.volume_up_rounded), label: Text(_isPlayingAdhan ? 'Hentikan Suara Adzan' : 'Dengarkan Nada Adzan')),
+              const SizedBox(height: 8),
+              ...schedule.map((item) {
+                final name = item['name']!;
+                final hasBell = _adhanAlerts.containsKey(name);
+                final active = _adhanAlerts[name] ?? false;
+                return Card(margin: const EdgeInsets.symmetric(vertical: 4), child: ListTile(
+                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(item['time']!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    const SizedBox(width: 12),
+                    if (hasBell) IconButton(icon: Icon(active ? Icons.alarm_on_rounded : Icons.alarm_off_rounded, color: active ? primary : Colors.grey), onPressed: () async { final prefs = await SharedPreferences.getInstance(); setState(() => _adhanAlerts[name] = !active); await prefs.setBool('adhan_$name', _adhanAlerts[name]!); }),
+                  ]),
+                ));
+              }),
+            ]),
     );
   }
 }
