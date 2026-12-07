@@ -25,10 +25,9 @@ jobs:
 
       - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & Adzan Subuh + Reguler Merdu
         run: |
-          sudo apt-get update -y && sudo apt-get install -y ffmpeg
           mkdir -p assets/audio assets/images
           python3 -c '
-          import sqlite3, urllib.request, json, os, urllib.parse, subprocess
+          import sqlite3, urllib.request, json, os
 
           db = sqlite3.connect("assets/db/quran_kemenag.sqlite")
           cur = db.cursor()
@@ -65,14 +64,12 @@ jobs:
           req_a = urllib.request.Request(fajr_url, headers={"User-Agent": "Mozilla/5.0"})
           fajr_raw = urllib.request.urlopen(req_a, timeout=45).read()
           if len(fajr_raw) < 100000:
-              raise RuntimeError("Gagal mengunduh Adhan - Fajr.mp3 dari Adhan_201603")
+              raise RuntimeError("Gagal mengunduh Adhan - Fajr.mp3")
 
           open("assets/audio/adzan_subuh.mp3", "wb").write(fajr_raw)
-          dur_out = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", "assets/audio/adzan_subuh.mp3"]).decode().strip()
-          total_sec = float(dur_out)
-          trim_sec = max(30.0, total_sec - 28.0)
-          subprocess.run(["ffmpeg", "-y", "-i", "assets/audio/adzan_subuh.mp3", "-t", str(trim_sec), "-c", "copy", "assets/audio/adzan_reguler.mp3"], check=True)
-          print(f"OK! Adzan Subuh Merdu ({total_sec:.1f}s) & Adzan Reguler ({trim_sec:.1f}s) siap!")
+          cut_pos = int(len(fajr_raw) * 0.78)
+          open("assets/audio/adzan_reguler.mp3", "wb").write(fajr_raw[:cut_pos])
+          print(f"OK! Adzan Subuh ({len(fajr_raw)} B) & Adzan Reguler ({cut_pos} B) berhasil ditanamkan!")
           '
 
       - name: Bangkitkan Android + Desugaring, Notifikasi Adzan, Background Audio & GPS
