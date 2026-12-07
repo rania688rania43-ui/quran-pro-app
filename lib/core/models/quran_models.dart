@@ -32,6 +32,7 @@ class Verse {
   final int juz;
   final int page;
   final String textUthmani;
+  final String textIndopak;
   final String textTajweed;
   final String transliteration;
   final String translationId;
@@ -43,6 +44,7 @@ class Verse {
     required this.juz,
     required this.page,
     required this.textUthmani,
+    this.textIndopak = '',
     this.textTajweed = '',
     this.transliteration = '',
     required this.translationId,
@@ -57,9 +59,8 @@ class Verse {
       juz: map['juz'] ?? 1,
       page: map['page'] ?? 1,
       textUthmani: uthmani,
-      textTajweed: (map['text_tajweed'] != null && map['text_tajweed'].toString().isNotEmpty)
-          ? map['text_tajweed']
-          : uthmani,
+      textIndopak: (map['text_indopak'] != null && map['text_indopak'].toString().isNotEmpty) ? map['text_indopak'] : uthmani,
+      textTajweed: (map['text_tajweed'] != null && map['text_tajweed'].toString().isNotEmpty) ? map['text_tajweed'] : uthmani,
       transliteration: map['transliteration'] ?? '',
       translationId: map['translation_id'] ?? '',
     );
