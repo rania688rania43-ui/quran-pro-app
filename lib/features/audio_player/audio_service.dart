@@ -226,7 +226,7 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     if (isPlaying.value) await _player.setPlaybackRate(newSpeed);
   }
 
-  void setRepeatMode(int target) {
+  void setAyahRepeatCount(int target) {
     repeatTarget.value = target;
   }
 
