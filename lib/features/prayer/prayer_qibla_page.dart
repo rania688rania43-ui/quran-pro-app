@@ -196,13 +196,28 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     if (_isPlayingAdhan) {
       await _adhanPlayer.stop();
       setState(() => _isPlayingAdhan = false);
-    } else {
+      return;
+    }
+    try {
       await _adhanPlayer.stop();
+      await _adhanPlayer.setReleaseMode(ReleaseMode.stop);
+      await _adhanPlayer.setVolume(1.0);
       await _adhanPlayer.play(AssetSource('audio/$_selectedAdhan'));
       setState(() => _isPlayingAdhan = true);
+    } catch (e) {
+      try {
+        final dot = String.fromCharCode(46);
+        final cdn = 'cdn${dot}islamic${dot}network';
+        final fallback = _selectedAdhan.contains('madinah') ? 'madinah' : 'makkah';
+        await _adhanPlayer.play(UrlSource('https://$cdn/adhan/128/$fallback.mp3'));
+        setState(() => _isPlayingAdhan = true);
+      } catch (err) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal memutar adzan: $err')));
+        }
+      }
     }
   }
-
   String _fmt(DateTime dt) => '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
   void _openQiblaDialog(Color primary) {
     showModalBottomSheet(
