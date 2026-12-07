@@ -46,6 +46,8 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   final ValueNotifier<int?> stopTargetVerse = ValueNotifier<int?>(null);
   final ValueNotifier<ReciterOption> selectedReciter = ValueNotifier<ReciterOption>(reciters[0]);
   final ValueNotifier<String?> downloadStatus = ValueNotifier<String?>(null);
+  final ValueNotifier<Set<int>> downloadedSurahIds = ValueNotifier<Set<int>>({});
+  final ValueNotifier<int?> downloadingSurahId = ValueNotifier<int?>(null);
 
   int _currentRepeatCount = 0;
   bool _playingBasmalahIntro = false;
@@ -106,11 +108,20 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     return (await first.exists()) && (await last.exists());
   }
 
+  Future<void> refreshDownloadedSurahs() async {
+    final done = <int>{};
+    for (int s = 1; s <= 114; s++) {
+      if (await isSurahDownloaded(s)) done.add(s);
+    }
+    downloadedSurahIds.value = done;
+  }
+
   Future<void> _downloadAndCache(int surahId, int verseNumber, {bool showBadge = true}) async {
     final file = await _localAudioFile(surahId, verseNumber);
     if (await file.exists() && await file.length() > 1000) return;
     if (showBadge) {
-      downloadStatus.value = 'Mengunduh otomatis ${selectedReciter.value.name} • QS.$surahId:$verseNumber...';
+      downloadingSurahId.value = surahId;
+      downloadStatus.value = 'Mengunduh ${selectedReciter.value.name} • QS.$surahId:$verseNumber...';
     }
     try {
       final client = HttpClient()..autoUncompress = true;
@@ -118,19 +129,31 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
       final res = await req.close();
       if (res.statusCode == 200) {
         final bytes = await consolidateHttpClientResponseBytes(res);
-        if (bytes.length > 1000) await file.writeAsBytes(bytes, flush: true);
+        if (bytes.length > 1000) {
+          await file.writeAsBytes(bytes, flush: true);
+          if (await isSurahDownloaded(surahId)) {
+            downloadedSurahIds.value = {...downloadedSurahIds.value, surahId};
+          }
+        }
       }
     } finally {
-      if (showBadge) downloadStatus.value = null;
+      if (showBadge) {
+        downloadingSurahId.value = null;
+        downloadStatus.value = null;
+      }
     }
   }
+
   Future<void> downloadSurah(int surahId, void Function(int done, int total) onProgress) async {
+    downloadingSurahId.value = surahId;
     final total = surahVerseCounts[surahId - 1];
     for (int v = 1; v <= total; v++) {
       downloadStatus.value = 'Mengunduh ${selectedReciter.value.name} ($v/$total ayat)';
-      await _downloadAndCache(surahId, v);
+      await _downloadAndCache(surahId, v, showBadge: false);
       onProgress(v, total);
     }
+    downloadedSurahIds.value = {...downloadedSurahIds.value, surahId};
+    downloadingSurahId.value = null;
     downloadStatus.value = null;
   }
 
