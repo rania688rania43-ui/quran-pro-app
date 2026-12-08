@@ -120,7 +120,12 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(radius: 13, child: Text('${i + 1}', style: const TextStyle(fontSize: 11))),
                     title: Text(s['surahName'], style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('Ayat ${s['start']} s/d ${s['end']} • Ulang ${s['repeat'] ?? 1}x'),
+                    subtitle: Text('Ayat ${s['start']} s/d ${s['end']} • Ulang ${s['repeat'] ?? 1}x • Ketuk untuk putar dari sini'),
+                    trailing: const Icon(Icons.play_arrow_rounded, color: Color(0xFF1E5641)),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _playPlaylist({'title': pl['title'], 'segments': segList.sublist(i)});
+                    },
                   );
                 },
               ),
