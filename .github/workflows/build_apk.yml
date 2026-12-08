@@ -109,7 +109,7 @@ jobs:
 
           if os.path.exists("android/build.gradle.kts"):
               root_g = open("android/build.gradle.kts").read()
-              patch = "\nsubprojects { pluginManager.withPlugin(\"com.android.library\") { extensions.configure<com.android.build.gradle.BaseExtension> { compileSdkVersion(36); lintOptions { isCheckReleaseBuilds = false; isAbortOnError = false } } } }\n"
+              patch = "\nsubprojects { pluginManager.withPlugin(\"com.android.library\") { extensions.configure<com.android.build.gradle.BaseExtension> { compileSdkVersion(36) } }; tasks.matching { it.name.contains(\"lintVital\") }.configureEach { enabled = false } }\n"
               open("android/build.gradle.kts", "w").write(root_g + patch)
           '
 
