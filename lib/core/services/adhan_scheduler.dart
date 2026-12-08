@@ -91,7 +91,6 @@ class AdhanScheduler {
           isSpeakerphoneOn: true,
           stayAwake: true,
           contentType: AndroidContentType.sonification,
-          usageType: AndroidAudioUsageType.alarm,
           audioFocus: AndroidAudioFocus.gainTransient,
         ),
         iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
