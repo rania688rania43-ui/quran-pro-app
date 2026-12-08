@@ -86,16 +86,6 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
       'ref': '(QS. Al-\'Alaq: 1)',
       'globalAyah': 6107,
     },
-    {
-      'key': 'mad_thabii',
-      'title': 'Mad Thabi\'i & Mad Jaiz (2–5 Harakat)',
-      'color': Color(0xFF5E35B1),
-      'desc': 'Bacaan panjang 2 harakat (Mad Asli) atau 2, 4, hingga 5 harakat saat bertemu Hamzah di lain kata (Mad Jaiz Munfashil).',
-      'parts': ['وَمَ', 'آ', ' اُنْزِلَ مِنْ قَبْلِكَ'],
-      'ref': '(QS. Al-Baqarah: 4)',
-      'globalAyah': 11,
-    },
-  ];
   @override
   void initState() {
     super.initState();
