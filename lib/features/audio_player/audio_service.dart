@@ -117,6 +117,10 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     downloadedSurahIds.value = done;
   }
 
+  static final HttpClient _sharedClient = HttpClient()
+    ..autoUncompress = true
+    ..maxConnectionsPerHost = 12;
+
   Future<void> _downloadAndCache(int surahId, int verseNumber, {bool showBadge = true}) async {
     final file = await _localAudioFile(surahId, verseNumber);
     if (await file.exists() && await file.length() > 1000) return;
@@ -125,19 +129,15 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
       downloadStatus.value = 'Mengunduh ${selectedReciter.value.name} • QS.$surahId:$verseNumber...';
     }
     try {
-      final client = HttpClient()..autoUncompress = true;
-      final req = await client.getUrl(Uri.parse(_buildAudioUrl(surahId, verseNumber)));
+      final req = await _sharedClient.getUrl(Uri.parse(_buildAudioUrl(surahId, verseNumber)));
       final res = await req.close();
       if (res.statusCode == 200) {
         final bytes = await consolidateHttpClientResponseBytes(res);
         if (bytes.length > 1000) {
           await file.writeAsBytes(bytes, flush: true);
-          if (await isSurahDownloaded(surahId)) {
-            downloadedSurahIds.value = {...downloadedSurahIds.value, surahId};
-          }
         }
       }
-    } finally {
+    } catch (_) {} finally {
       if (showBadge) {
         downloadingSurahId.value = null;
         downloadStatus.value = null;
@@ -148,11 +148,23 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   Future<void> downloadSurah(int surahId, void Function(int done, int total) onProgress) async {
     downloadingSurahId.value = surahId;
     final total = surahVerseCounts[surahId - 1];
-    for (int v = 1; v <= total; v++) {
-      downloadStatus.value = 'Mengunduh ${selectedReciter.value.name} ($v/$total ayat)';
-      await _downloadAndCache(surahId, v, showBadge: false);
-      onProgress(v, total);
+    int completed = 0;
+    const batchSize = 12;
+
+    for (int start = 1; start <= total; start += batchSize) {
+      final end = (start + batchSize - 1 > total) ? total : start + batchSize - 1;
+      final futures = <Future<void>>[];
+      for (int v = start; v <= end; v++) {
+        futures.add(_downloadAndCache(surahId, v, showBadge: false).then((_) {
+          completed++;
+          final pct = ((completed / total) * 100).round();
+          downloadStatus.value = 'Mengunduh ${selectedReciter.value.name} • $pct% ($completed/$total ayat)';
+          onProgress(completed, total);
+        }));
+      }
+      await Future.wait(futures);
     }
+
     downloadedSurahIds.value = {...downloadedSurahIds.value, surahId};
     downloadingSurahId.value = null;
     downloadStatus.value = null;
