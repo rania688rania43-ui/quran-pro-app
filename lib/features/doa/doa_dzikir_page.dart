@@ -61,9 +61,10 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
         foregroundColor: Colors.white,
         title: const Text('Arah Kiblat', style: TextStyle(fontWeight: FontWeight.bold)),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 42),
+          children: [
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -231,7 +232,8 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
           ),
         ],
       ),
-    );
+    ),
+  );
   }
 }
 
