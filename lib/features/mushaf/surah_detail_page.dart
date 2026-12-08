@@ -520,7 +520,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                           Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3), decoration: BoxDecoration(color: primary.withOpacity(0.12), borderRadius: BorderRadius.circular(10)), child: Text('${_currentSurah.id}:${verse.verseNumber}', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))),
                           if (isLastRead) ...[const SizedBox(width: 6), Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: Colors.amber.withOpacity(0.25), borderRadius: BorderRadius.circular(8)), child: const Text('Terakhir Dibaca', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)))],
                           const Spacer(),
-                          IconButton(icon: Icon(isThisVerseActive && playing ? Icons.pause_circle_filled : Icons.play_circle_outline, color: primary, size: 22), onPressed: () => isThisVerseActive && playing ? AudioService.instance.pause() : AudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber)),
+                          IconButton(icon: Icon(isThisVerseActive && playing ? Icons.pause_circle_filled : Icons.play_circle_outline, color: primary, size: 22), onPressed: () => isThisVerseActive && playing ? QuranAudioService.instance.pause() : QuranAudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber)),
                           IconButton(icon: Icon(isBookmarked ? Icons.bookmark : Icons.bookmark_border, color: isBookmarked ? primary : Colors.grey, size: 20), onPressed: () => _toggleBookmark(verse.verseNumber)),
                         ]),
                         const SizedBox(height: 8),
@@ -528,9 +528,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                         if (_showLatin && verse.transliteration.isNotEmpty) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 14, color: primary, height: 1.45))],
                         if (_showTranslation) ...[const SizedBox(height: 10), Text(_cleanTranslation(verse.translationId), style: const TextStyle(fontSize: 15.5, height: 1.55))],
                       ]),
-                    ),
-
-                ),
               );
             }).toList(),
             _buildNextSurahFooter(primary),
