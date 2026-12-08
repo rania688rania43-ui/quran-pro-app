@@ -245,38 +245,35 @@ class _PlaylistPageState extends State<PlaylistPage> {
         title: const Text('Playlist Murottal & Hafalan', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [IconButton(icon: const Icon(Icons.add_circle_outline_rounded), tooltip: 'Buat Playlist Baru', onPressed: () => _openPlaylistEditor())],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
+      body: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         itemCount: all.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final pl = all[index];
           final isCustom = index < _customPlaylists.length;
-          return Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              leading: CircleAvatar(backgroundColor: primary.withOpacity(0.12), child: Icon(isCustom ? Icons.playlist_add_check_rounded : Icons.queue_music_rounded, color: primary)),
-              title: Text(pl['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-              subtitle: Text(pl['subtitle'], style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              onTap: () => _showPlaylistDetailsPopup(pl, isCustom ? index : null),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (isCustom) ...[
-                  IconButton(icon: const Icon(Icons.edit_outlined, size: 20, color: Colors.blue), tooltip: 'Edit', onPressed: () => _openPlaylistEditor(editIndex: index)),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
-                    tooltip: 'Hapus Playlist',
-                    onPressed: () async {
-                      final prefs = await SharedPreferences.getInstance();
-                      _customPlaylists.removeAt(index);
-                      await prefs.setStringList('custom_playlists', _customPlaylists.map((e) => jsonEncode(e)).toList());
-                      setState(() {});
-                    },
-                  ),
-                ],
-                IconButton(icon: Icon(Icons.play_circle_filled_rounded, color: primary, size: 38), onPressed: () => _playPlaylist(pl)),
-              ]),
-            ),
+          return ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            leading: CircleAvatar(backgroundColor: primary.withOpacity(0.12), child: Icon(isCustom ? Icons.playlist_add_check_rounded : Icons.queue_music_rounded, color: primary)),
+            title: Text(pl['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            subtitle: Text(pl['subtitle'], style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            onTap: () => _showPlaylistDetailsPopup(pl, isCustom ? index : null),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (isCustom) ...[
+                IconButton(icon: const Icon(Icons.edit_outlined, size: 20, color: Colors.blue), tooltip: 'Edit', onPressed: () => _openPlaylistEditor(editIndex: index)),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
+                  tooltip: 'Hapus Playlist',
+                  onPressed: () async {
+                    final prefs = await SharedPreferences.getInstance();
+                    _customPlaylists.removeAt(index);
+                    await prefs.setStringList('custom_playlists', _customPlaylists.map((e) => jsonEncode(e)).toList());
+                    setState(() {});
+                  },
+                ),
+              ],
+              IconButton(icon: Icon(Icons.play_circle_filled_rounded, color: primary, size: 38), onPressed: () => _playPlaylist(pl)),
+            ]),
           );
         },
       ),
