@@ -183,9 +183,15 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
       processingState: AudioProcessingState.ready,
     ));
   }
-  Future<void> _autoDownloadFullSurahInBackground(int surahId) async {
-    if (downloadingSurahId.value == surahId || await isSurahDownloaded(surahId)) return;
-    await downloadSurah(surahId, (_, __) {});
+  Future<void> _autoCacheCurrentAndUpcoming(int surahId, int verseNumber) async {
+    final maxV = surahVerseCounts[surahId - 1];
+    final endV = (verseNumber + 3 > maxV) ? maxV : verseNumber + 3;
+    for (int v = verseNumber; v <= endV; v++) {
+      await _downloadAndCache(surahId, v, showBadge: v == verseNumber);
+    }
+    if (await isSurahDownloaded(surahId)) {
+      downloadedSurahIds.value = {...downloadedSurahIds.value, surahId};
+    }
   }
 
   Future<void> _playAudioTrack(int trackSurahId, int trackVerseNumber) async {
@@ -195,8 +201,8 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
       await _player.play(DeviceFileSource(localFile.path));
     } else {
       await _player.play(UrlSource(_buildAudioUrl(trackSurahId, trackVerseNumber)));
-      _autoDownloadFullSurahInBackground(trackSurahId);
     }
+    _autoCacheCurrentAndUpcoming(trackSurahId, trackVerseNumber);
   }
 
   Future<void> playSurahFromVerse(int surahId, int verseNumber) async {
