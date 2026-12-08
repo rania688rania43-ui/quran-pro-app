@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/models/quran_models.dart';
+import '../../core/services/adhan_scheduler.dart';
 import '../audio_player/audio_service.dart';
 import '../doa/doa_dzikir_page.dart';
 import '../info/app_info_page.dart';
@@ -85,6 +86,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _loadInitialData();
+    AdhanScheduler.syncLocationAndSchedule(context: context);
   }
 
   Future<void> _loadInitialData() async {
@@ -278,8 +280,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     _QuickActionItem(icon: Icons.history_edu_rounded, label: 'Lanjut Baca', color: primary, onTap: _openLastRead),
                     _QuickActionItem(icon: Icons.queue_music_rounded, label: 'Playlist', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlaylistPage()))),
-                    _QuickActionItem(icon: Icons.mosque_rounded, label: 'Adzan & Kiblat', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrayerQiblaPage()))),
-                    _QuickActionItem(icon: Icons.volunteer_activism_rounded, label: 'Doa & Dzikir', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DoaDzikirPage()))),
+                    _QuickActionItem(icon: Icons.mosque_rounded, label: 'Adzan', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrayerQiblaPage()))),
+                    _QuickActionItem(icon: Icons.explore_rounded, label: 'Arah Kiblat', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DoaDzikirPage()))),
                   ]),
                 ),
                 TabBar(
