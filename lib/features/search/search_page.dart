@@ -81,7 +81,7 @@ class _SearchPageState extends State<SearchPage> {
       }
     }
 
-    final nameVerseMatch = RegExp(r'^([a-zA-Z\-\s\']+)\s*[:\s]\s*(\d{1,3})$').firstMatch(q);
+    final nameVerseMatch = RegExp(r"^([a-zA-Z\-\s']+)\s*[:\s]\s*(\d{1,3})$").firstMatch(q);
     if (found.isEmpty && nameVerseMatch != null) {
       final sNorm = _norm(nameVerseMatch.group(1)!);
       final vNum = int.tryParse(nameVerseMatch.group(2)!) ?? 0;
