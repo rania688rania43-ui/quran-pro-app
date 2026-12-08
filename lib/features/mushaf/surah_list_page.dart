@@ -182,6 +182,19 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     if (shouldExit == true) SystemNavigator.pop();
   }
 
+  String _normQuery(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  bool _matchesSmartSurah(Surah s, String rawQuery) {
+    final q = rawQuery.trim();
+    if (q.isEmpty) return true;
+    if ('${s.id}' == q) return true;
+    final nq = _normQuery(q);
+    if (nq.isEmpty) return true;
+    final nameNorm = _normQuery(s.nameLatin);
+    final transNorm = _normQuery(s.translationId);
+    return nameNorm.contains(nq) || transNorm.contains(nq);
+  }
+
   @override
   void dispose() {
     _tabController.dispose();
@@ -193,7 +206,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     final primary = Theme.of(context).primaryColor;
     final filteredSurahs = _surahQuery.isEmpty
         ? _surahs
-        : _surahs.where((s) => s.nameLatin.toLowerCase().contains(_surahQuery.toLowerCase()) || '${s.id}' == _surahQuery.trim()).toList();
+        : _surahs.where((s) => _matchesSmartSurah(s, _surahQuery)).toList();
 
     return PopScope(
       canPop: false,
@@ -254,36 +267,38 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     );
                   },
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: _openLastRead,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]), borderRadius: BorderRadius.circular(18)),
-                      child: Row(children: [
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const Text('Terakhir Dibaca • Ketuk untuk lanjut', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                          const SizedBox(height: 6),
-                          Text(_lastSurahName, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                          Text('Ayat No. $_lastVerseNumber', style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                        ])),
-                        const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 18),
-                      ]),
+                if (!_showSurahFilter) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: _openLastRead,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]), borderRadius: BorderRadius.circular(18)),
+                        child: Row(children: [
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            const Text('Terakhir Dibaca • Ketuk untuk lanjut', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                            const SizedBox(height: 6),
+                            Text(_lastSurahName, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                            Text('Ayat No. $_lastVerseNumber', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                          ])),
+                          const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 18),
+                        ]),
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    _QuickActionItem(icon: Icons.history_edu_rounded, label: 'Lanjut Baca', color: primary, onTap: _openLastRead),
-                    _QuickActionItem(icon: Icons.queue_music_rounded, label: 'Playlist', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlaylistPage()))),
-                    _QuickActionItem(icon: Icons.mosque_rounded, label: 'Adzan', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrayerQiblaPage()))),
-                    _QuickActionItem(icon: Icons.explore_rounded, label: 'Arah Kiblat', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DoaDzikirPage()))),
-                  ]),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      _QuickActionItem(icon: Icons.history_edu_rounded, label: 'Lanjut Baca', color: primary, onTap: _openLastRead),
+                      _QuickActionItem(icon: Icons.queue_music_rounded, label: 'Playlist', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlaylistPage()))),
+                      _QuickActionItem(icon: Icons.mosque_rounded, label: 'Adzan', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrayerQiblaPage()))),
+                      _QuickActionItem(icon: Icons.explore_rounded, label: 'Arah Kiblat', color: primary, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DoaDzikirPage()))),
+                    ]),
+                  ),
+                ],
                 TabBar(
                   controller: _tabController,
                   indicatorColor: primary,
