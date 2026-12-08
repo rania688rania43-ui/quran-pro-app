@@ -184,50 +184,59 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
             ),
           ]),
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: primary.withOpacity(0.06),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Column(children: [
-              Text(dz['arab']!, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'LPMQ', fontSize: 23, fontWeight: FontWeight.w500, color: primary)),
-              const SizedBox(height: 6),
-              Text(dz['latin']!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, fontStyle: FontStyle.italic)),
-              const SizedBox(height: 4),
-              Text(dz['arti']!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              const SizedBox(height: 14),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                OutlinedButton(
-                  onPressed: () => setState(() => _tasbihTarget = _tasbihTarget == 33 ? 100 : 33),
-                  child: Text('Target: $_tasbihTarget'),
-                ),
-                const SizedBox(width: 12),
-                InkWell(
-                  borderRadius: BorderRadius.circular(40),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _tasbihCount = (_tasbihCount + 1) > _tasbihTarget ? 1 : _tasbihCount + 1);
-                  },
-                  child: Container(
-                    width: 76,
-                    height: 76,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]),
-                      boxShadow: [BoxShadow(color: primary.withOpacity(0.25), blurRadius: 8, offset: const Offset(0, 3))],
+            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(dz['arab']!, textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'LPMQ', fontSize: 20, fontWeight: FontWeight.w500, color: primary)),
+                  const SizedBox(height: 4),
+                  Text(dz['latin']!, style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, fontWeight: FontWeight.w600)),
+                  Text(dz['arti']!, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(color: primary.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
+                      child: Text('Hitungan: $_tasbihCount / $_tasbihTarget', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: primary)),
                     ),
-                    child: Center(
-                      child: Text('$_tasbihCount', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: () => setState(() => _tasbihTarget = _tasbihTarget == 33 ? 100 : 33),
+                      child: Text('Ubah Target', style: TextStyle(fontSize: 11, color: primary, decoration: TextDecoration.underline)),
                     ),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: () => setState(() => _tasbihCount = 0),
+                      child: const Icon(Icons.refresh_rounded, size: 17, color: Colors.grey),
+                    ),
+                  ]),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              InkWell(
+                borderRadius: BorderRadius.circular(42),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _tasbihCount = (_tasbihCount + 1) > _tasbihTarget ? 1 : _tasbihCount + 1);
+                },
+                child: Container(
+                  width: 78,
+                  height: 78,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]),
+                    boxShadow: [BoxShadow(color: primary.withOpacity(0.25), blurRadius: 8, offset: const Offset(0, 3))],
                   ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text('$_tasbihCount', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                    const Text('TEKAN', style: TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 1)),
+                  ]),
                 ),
-                const SizedBox(width: 12),
-                IconButton(
-                  tooltip: 'Reset',
-                  onPressed: () => setState(() => _tasbihCount = 0),
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
-              ]),
+              ),
             ]),
           ),
         ],
