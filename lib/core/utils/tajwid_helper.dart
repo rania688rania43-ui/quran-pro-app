@@ -51,8 +51,10 @@ class TajwidHelper {
   static String _stripTrailingNumber(String text) {
     return text
         .replaceAll(RegExp(r'<[^>]*>'), '')
-        .replaceAll('\u06E2', '')
-        .replaceAll('\u06ED', '')
+        .replaceAll('\u0649\u0654', '\u0626')
+        .replaceAll('\u0648\u0654', '\u0624')
+        .replaceAll('\u0627\u0654', '\u0623')
+        .replaceAll(RegExp(r'[\u06D6-\u06ED]'), '')
         .replaceAll(RegExp(r'[\s\u06DD\u0660-\u0669\u06F0-\u06F9]+$'), '')
         .trim();
   }
@@ -93,6 +95,7 @@ class TajwidHelper {
         }
       }
     }
+
     final spans = <TextSpan>[];
     int segStart = 0;
     Color? currentCol = charColors[0];
