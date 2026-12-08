@@ -2,6 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class TajwidHelper {
+  static const Map<String, Color> ruleColors = {
+    'ghunnah': Color(0xFFD81B60),
+    'idgham_ghunnah': Color(0xFF8E24AA),
+    'idgham_wo_ghunnah': Color(0xFF546E7A),
+    'idgham_shafawi': Color(0xFF689F38),
+    'iqlab': Color(0xFF0288D1),
+    'ikhfa': Color(0xFFE53935),
+    'ikhfa_shafawi': Color(0xFFEC407A),
+    'qalqalah': Color(0xFF2E7D32),
+    'mad_thabii': Color(0xFFEF6C00),
+    'mad_wajib': Color(0xFFC62828),
+  };
+
   static Map<String, bool> activeRules = {
     'ghunnah': true,
     'idgham_ghunnah': true,
@@ -28,6 +41,11 @@ class TajwidHelper {
     await prefs.setBool('tajwid_rule_$key', val);
   }
 
+  static Color getRuleColor(String key, Color fallback) {
+    if (!(activeRules[key] ?? true)) return fallback;
+    return ruleColors[key] ?? fallback;
+  }
+
   static String endOfVerseSymbol(int verseNumber) {
     const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
     final digits = verseNumber.toString().split('').map((c) => arabicDigits[int.parse(c)]).join();
@@ -36,68 +54,57 @@ class TajwidHelper {
 
   static String _stripTrailingNumber(String text) {
     return text
-        .replaceAll(RegExp(r'<span class=end>.*?</span>'), '')
+        .replaceAll(RegExp(r'<[^>]*>'), '')
         .replaceAll(RegExp(r'[\s\u06DD\u0660-\u0669\u06F0-\u06F9]+$'), '')
         .trim();
   }
-  static Color _colorForRule(String rule, Color defaultColor) {
-    switch (rule) {
-      case 'ghunnah':
-        return (activeRules['ghunnah'] ?? true) ? const Color(0xFFD97724) : defaultColor;
-      case 'idgham_ghunnah':
-        return (activeRules['idgham_ghunnah'] ?? true) ? const Color(0xFF9C27B0) : defaultColor;
-      case 'idgham_wo_ghunnah':
-      case 'ham_wasl':
-      case 'laam_shamsiyah':
-      case 'silent':
-        return (activeRules['idgham_wo_ghunnah'] ?? true) ? const Color(0xFF757575) : defaultColor;
-      case 'idgham_shafawi':
-        return (activeRules['idgham_shafawi'] ?? true) ? const Color(0xFF7CB342) : defaultColor;
-      case 'iqlab':
-        return (activeRules['iqlab'] ?? true) ? const Color(0xFF039BE5) : defaultColor;
-      case 'ikhfa':
-        return (activeRules['ikhfa'] ?? true) ? const Color(0xFFE53935) : defaultColor;
-      case 'ikhfa_shafawi':
-        return (activeRules['ikhfa_shafawi'] ?? true) ? const Color(0xFFEC407A) : defaultColor;
-      case 'qalqalah':
-        return (activeRules['qalqalah'] ?? true) ? const Color(0xFF2E7D32) : defaultColor;
-      case 'madda_normal':
-      case 'madda_permissible':
-        return (activeRules['mad_thabii'] ?? true) ? const Color(0xFF5E35B1) : defaultColor;
-      case 'madda_obligatory':
-      case 'madda_necessary':
-        return (activeRules['mad_wajib'] ?? true) ? const Color(0xFFB71C1C) : defaultColor;
-      default:
-        return defaultColor;
-    }
-  }
 
-  static List<TextSpan> buildTajwidSpans(String taggedOrPlainText, TextStyle baseStyle, bool enabled) {
+  static List<TextSpan> buildTajwidSpans(String plainKemenagText, TextStyle baseStyle, bool enabled) {
     final defaultColor = baseStyle.color ?? Colors.black;
-    final cleanedSource = _stripTrailingNumber(taggedOrPlainText);
+    final text = _stripTrailingNumber(plainKemenagText);
+    if (!enabled || text.isEmpty) {
+      return [TextSpan(text: text, style: baseStyle)];
+    }
+    final rules = <Map<String, dynamic>>[
+      {'key': 'mad_wajib', 're': RegExp(r'[\u0621-\u064A][\u064B-\u065F\u0670]*\u0653[\u0621-\u064A]?[\u0651]?')},
+      {'key': 'mad_thabii', 're': RegExp(r'[\u0621-\u064A][\u064E\u064F\u0650]?\u0670|[\u0621-\u064A]\u064E\u0627(?![\u064B-\u065F])|[\u0621-\u064A]\u0650\u064Aْ|[\u0621-\u064A]\u064F\u0648ْ')},
+      {'key': 'ghunnah', 're': RegExp(r'[نم]\u0651[\u064B-\u0650\u0670]?')},
+      {'key': 'iqlab', 're': RegExp(r'(?:ن\u0652?|[\u0621-\u064A][\u064B\u064C\u064D])\s*\u06E2?\s*ب[\u064B-\u0655\u0670]?')},
+      {'key': 'idgham_ghunnah', 're': RegExp(r'(?:ن\u0652?|[\u0621-\u064A][\u064B\u064C\u064D]\u0627?)\s+[ينمو]\u0651?[\u064B-\u0650\u0670]?')},
+      {'key': 'idgham_wo_ghunnah', 're': RegExp(r'(?:ن\u0652?|[\u0621-\u064A][\u064B\u064C\u064D]\u0627?)\s+[لر]\u0651?[\u064B-\u0650\u0670]?')},
+      {'key': 'idgham_shafawi', 're': RegExp(r'م\u0652?\s+م\u0651[\u064B-\u0650\u0670]?')},
+      {'key': 'ikhfa_shafawi', 're': RegExp(r'م\u0652?\s+ب[\u064B-\u0655\u0670]?')},
+      {'key': 'ikhfa', 're': RegExp(r'(?:ن\u0652?|[\u0621-\u064A][\u064B\u064C\u064D]\u0627?)\s*[تثجدذزسشصضطظفقك][\u064B-\u0655\u0670]?')},
+      {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:\u0652|\u0651(?=$|\s|[\u06D6-\u06DC]))')},
+    ];
 
-    if (!enabled || !cleanedSource.contains('<tajweed')) {
-      final clean = _stripTrailingNumber(cleanedSource.replaceAll(RegExp(r'<[^>]*>'), ''));
-      return [TextSpan(text: clean, style: baseStyle)];
+    final charColors = List<Color?>.filled(text.length, null);
+    for (final r in rules) {
+      final key = r['key'] as String;
+      if (!(activeRules[key] ?? true)) continue;
+      final col = ruleColors[key]!;
+      final re = r['re'] as RegExp;
+      for (final m in re.allMatches(text)) {
+        for (int i = m.start; i < m.end; i++) {
+          charColors[i] ??= col;
+        }
+      }
     }
 
     final spans = <TextSpan>[];
-    final tagRegex = RegExp(r'<tajweed class=([a-z_]+)>(.*?)</tajweed>');
-    int lastIndex = 0;
-
-    for (final match in tagRegex.allMatches(cleanedSource)) {
-      if (match.start > lastIndex) {
-        final plainPart = cleanedSource.substring(lastIndex, match.start).replaceAll(RegExp(r'<[^>]*>'), '');
-        if (plainPart.isNotEmpty) spans.add(TextSpan(text: plainPart, style: baseStyle));
+    int segStart = 0;
+    Color? currentCol = charColors[0];
+    for (int i = 1; i <= text.length; i++) {
+      final nextCol = (i < text.length) ? charColors[i] : null;
+      if (i == text.length || nextCol != currentCol) {
+        final slice = text.substring(segStart, i);
+        spans.add(TextSpan(
+          text: slice,
+          style: currentCol == null ? baseStyle : baseStyle.copyWith(color: currentCol),
+        ));
+        segStart = i;
+        currentCol = nextCol;
       }
-      final color = _colorForRule(match.group(1) ?? '', defaultColor);
-      spans.add(TextSpan(text: match.group(2) ?? '', style: baseStyle.copyWith(color: color)));
-      lastIndex = match.end;
-    }
-
-    if (lastIndex < cleanedSource.length) {
-      final remaining = _stripTrailingNumber(cleanedSource.substring(lastIndex).replaceAll(RegExp(r'<[^>]*>'), ''));
-      if (remaining.isNotEmpty) spans.add(TextSpan(text: remaining, style: baseStyle));
     }
     return spans;
   }
