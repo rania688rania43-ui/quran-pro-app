@@ -528,7 +528,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                         if (_showLatin && verse.transliteration.isNotEmpty) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 14, color: primary, height: 1.45))],
                         if (_showTranslation) ...[const SizedBox(height: 10), Text(_cleanTranslation(verse.translationId), style: const TextStyle(fontSize: 15.5, height: 1.55))],
                       ]),
-              );
+                    ),
+                  );
             }).toList(),
             _buildNextSurahFooter(primary),
           ],
