@@ -371,14 +371,37 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text('Lanjut ke QS. ${nextSurah.nameLatin}')));
   }
 
+  static const List<String> _vocalizedSurahNames = [
+    'الْفَاتِحَةِ', 'الْبَقَرَةِ', 'اٰلِ عِمْرٰنَ', 'النِّسَاۤءِ', 'الْمَاۤئِدَةِ', 'الْاَنْعَامِ', 'الْاَعْرَافِ', 'الْاَنْفَالِ', 'التَّوْبَةِ', 'يُوْنُسَ',
+    'هُوْدٍ', 'يُوْسُفَ', 'الرَّعْدِ', 'اِبْرٰهِيْمَ', 'الْحِجْرِ', 'النَّحْلِ', 'الْاِسْرَاۤءِ', 'الْكَهْفِ', 'مَرْيَمَ', 'طٰهٰ',
+    'الْاَنْبِيَاۤءِ', 'الْحَجِّ', 'الْمُؤْمِنُوْنَ', 'النُّوْرِ', 'الْفُرْقَانِ', 'الشُّعَرَاۤءِ', 'النَّمْلِ', 'الْقَصَصِ', 'الْعَنْكَبُوْتِ', 'الرُّوْمِ',
+    'لُقْمٰنَ', 'السَّجْدَةِ', 'الْاَحْزَابِ', 'سَبَاٍ', 'فَاطِرٍ', 'يٰسۤ', 'الصّٰۤفّٰتِ', 'صۤ', 'الزُّمَرِ', 'غَافِرٍ',
+    'فُصِّلَتْ', 'الشُّوْرٰى', 'الزُّخْرُفِ', 'الدُّخَانِ', 'الْجَاثِيَةِ', 'الْاَحْقَافِ', 'مُحَمَّدٍ', 'الْفَتْحِ', 'الْحُجُرٰتِ', 'قۤ',
+    'الذّٰرِيٰتِ', 'الطُّوْرِ', 'النَّجْمِ', 'الْقَمَرِ', 'الرَّحْمٰنِ', 'الْوَاقِعَةِ', 'الْحَدِيْدِ', 'الْمُجَادَلَةِ', 'الْحَشْرِ', 'الْمُمْتَحَنَةِ',
+    'الصَّفِّ', 'الْجُمُعَةِ', 'الْمُنٰفِقُوْنَ', 'التَّغَابُنِ', 'الطَّلَاقِ', 'التَّحْرِيْمِ', 'الْمُلْكِ', 'الْقَلَمِ', 'الْحَاۤقَّةِ', 'الْمَعَارِجِ',
+    'نُوْحٍ', 'الْجِنِّ', 'الْمُزَّمِّلِ', 'الْمُدَّثِّرِ', 'الْقِيٰمَةِ', 'الْاِنْسَانِ', 'الْمُرْسَلٰتِ', 'النَّبَاِ', 'النّٰزِعٰتِ', 'عَبَسَ',
+    'التَّكْوِيْرِ', 'الْاِنْفِطَارِ', 'الْمُطَفِّفِيْنَ', 'الْاِنْشِقَاقِ', 'الْبُرُوْجِ', 'الطَّارِقِ', 'الْاَعْلٰى', 'الْغَاشِيَةِ', 'الْفَجْرِ', 'الْبَلَدِ',
+    'الشَّمْسِ', 'الَّيْلِ', 'الضُّحٰى', 'الشَّرْحِ', 'التِّيْنِ', 'الْعَلَقِ', 'الْقَدْرِ', 'الْبَيِّنَةِ', 'الزَّلْزَلَةِ', 'الْعٰدِيٰتِ',
+    'الْقَارِعَةِ', 'التَّكَاثُرِ', 'الْعَصْرِ', 'الْهُمَزَةِ', 'الْفِيْلِ', 'قُرَيْشٍ', 'الْمَاعُوْنِ', 'الْكَوْثَرِ', 'الْكٰفِرُوْنَ', 'النَّصْرِ',
+    'اللَّهَبِ', 'الْاِخْلَاصِ', 'الْفَلَقِ', 'النَّاسِ',
+  ];
+
+  String _cleanTranslation(String text) {
+    return text
+        .replaceAll(RegExp(r'(?<=[a-zA-Z\)\!\?\.,”"])\d+\)?'), '')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+  }
+
   Widget _buildSurahHeader() {
     final showBasmalah = _currentSurah.id != 1 && _currentSurah.id != 9;
+    final vocalizedTitle = (_currentSurah.id >= 1 && _currentSurah.id <= 114) ? _vocalizedSurahNames[_currentSurah.id - 1] : _currentSurah.nameArabic;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]), borderRadius: BorderRadius.circular(20)),
       child: Column(children: [
-        Text(_currentSurah.nameArabic, style: TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize + 8, color: Colors.white, fontWeight: FontWeight.w500)),
+        Text(vocalizedTitle, style: TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize + 8, color: Colors.white, fontWeight: FontWeight.w500)),
         Text('${_currentSurah.nameLatin} • ${_currentSurah.translationId}', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
         Text('${_currentSurah.revelationPlace.toUpperCase()} • ${_currentSurah.totalVerses} AYAT', style: const TextStyle(color: Colors.white70, fontSize: 12)),
         if (showBasmalah) ...[const Divider(color: Colors.white24, height: 24), Text('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', style: TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize + 2, color: Colors.white, fontWeight: FontWeight.w400))],
@@ -503,9 +526,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                       ]),
                       const SizedBox(height: 8),
                       RichText(textAlign: TextAlign.right, textDirection: TextDirection.rtl, text: TextSpan(children: [...TajwidHelper.buildTajwidSpans(_verseArabicSource(verse), baseStyle, _tajwidEnabled), TextSpan(text: TajwidHelper.endOfVerseSymbol(verse.verseNumber), style: baseStyle.copyWith(color: primary, fontSize: _arabicFontSize * 0.92))])),
-                      if (_showLatin && verse.transliteration.isNotEmpty) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 13.5, color: primary, height: 1.45))],
-                      if (_showTranslation) ...[const SizedBox(height: 10), Text(verse.translationId, style: const TextStyle(fontSize: 14, height: 1.5))],
-                  ]),
+                      if (_showLatin && verse.transliteration.isNotEmpty) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 14, color: primary, height: 1.45))],
+                      if (_showTranslation) ...[const SizedBox(height: 10), Text(_cleanTranslation(verse.translationId), style: const TextStyle(fontSize: 15.5, height: 1.55))],
                 ),
               );
             }).toList(),
