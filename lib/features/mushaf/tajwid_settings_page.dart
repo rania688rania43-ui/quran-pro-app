@@ -148,7 +148,7 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
         itemBuilder: (context, index) {
           final item = _rules[index];
           final key = item['key'] as String;
-          final color = item['color'] as Color;
+          final color = TajwidHelper.ruleColors[key] ?? (item['color'] as Color);
           final parts = item['parts'] as List<String>;
           final isOn = TajwidHelper.activeRules[key] ?? true;
           final isPlaying = _playingKey == key;
