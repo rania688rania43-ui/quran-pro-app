@@ -1,8 +1,6 @@
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -45,15 +43,6 @@ class AdhanScheduler {
     return notifOk;
   }
 
-  static Future<bool> _assetExists(String assetPath) async {
-    try {
-      await rootBundle.load(assetPath);
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
   static Future<void> scheduleDailyAdhan(PrayerTimes times, Map<String, bool> enabledMap, {BuildContext? context}) async {
     if (context != null) {
       await ensurePermissionsWithPrompt(context);
@@ -61,8 +50,6 @@ class AdhanScheduler {
       await init();
     }
     await _plugin.cancelAll();
-    final prefs = await SharedPreferences.getInstance();
-    final baseVoice = prefs.getString('selected_adhan_base') ?? '';
 
     final entries = <int, MapEntry<String, DateTime>>{
       1: MapEntry('Subuh', times.fajr),
@@ -80,19 +67,17 @@ class AdhanScheduler {
       if (!(enabledMap[name] ?? true)) continue;
       if (target.isBefore(now)) target = target.add(const Duration(days: 1));
 
-      final rawName = baseVoice.isEmpty ? '' : '${baseVoice}_${name == 'Subuh' ? 'subuh' : 'reguler'}';
-      final hasCustomSound = rawName.isNotEmpty && await _assetExists('assets/audio/$rawName.mp3');
+      final rawName = (name == 'Subuh') ? 'adzan_subuh' : 'adzan_reguler';
       final scheduled = tz.TZDateTime.from(target, tz.local);
-
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
-          hasCustomSound ? 'adhan_channel_$rawName' : 'adhan_channel_default',
+          'adhan_channel_$rawName',
           'Notifikasi Adzan $name',
-          channelDescription: 'Pengingat waktu sholat $name',
+          channelDescription: 'Pengingat waktu sholat $name dan suara adzan otomatis',
           importance: Importance.max,
           priority: Priority.high,
           playSound: true,
-          sound: hasCustomSound ? RawResourceAndroidNotificationSound(rawName) : null,
+          sound: RawResourceAndroidNotificationSound(rawName),
           enableVibration: true,
         ),
       );
