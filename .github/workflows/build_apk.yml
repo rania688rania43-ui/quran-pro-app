@@ -23,11 +23,13 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Tanamkan 6.236 Ayat & Proses File Adzan Subuh Custom dari assets/audio
+      - name: Tanamkan 6.236 Ayat & Rapikan File Audio Adzan
         run: |
           mkdir -p assets/audio assets/images
+          [ -f assets/audio/adzan_subuh.mp3.mpeg ] && mv assets/audio/adzan_subuh.mp3.mpeg assets/audio/adzan_subuh.mp3 || true
+          [ -f assets/audio/adzan_reguler.mp3.mpeg ] && mv assets/audio/adzan_reguler.mp3.mpeg assets/audio/adzan_reguler.mp3 || true
           python3 -c '
-          import sqlite3, urllib.request, json, os, glob
+          import sqlite3, urllib.request, json
 
           db = sqlite3.connect("assets/db/quran_kemenag.sqlite")
           cur = db.cursor()
@@ -58,30 +60,13 @@ jobs:
 
           db.commit()
           db.close()
-
-          def strip_tatswib(raw_bytes):
-              n = len(raw_bytes)
-              return raw_bytes[:int(n * 0.64)] + raw_bytes[int(n * 0.83):]
-
-          subuh_files = sorted([f for f in glob.glob("assets/audio/*_subuh.mp3") if os.path.getsize(f) > 30000])
-          manifest = []
-          for sf in subuh_files:
-              base = os.path.basename(sf).replace("_subuh.mp3", "")
-              rf = f"assets/audio/{base}_reguler.mp3"
-              raw_s = open(sf, "rb").read()
-              open(rf, "wb").write(strip_tatswib(raw_s))
-              manifest.append(base)
-              print(f"OK Pasangan Adzan [{base}]: {base}_subuh.mp3 & {base}_reguler.mp3")
-
-          open("assets/audio/adhan_list.json", "w").write(json.dumps(manifest))
-          print(f"Total {len(manifest)} muadzin custom terdaftar di adhan_list.json")
           '
 
       - name: Bangkitkan Android + Desugaring, Notifikasi Adzan, Background Audio & GPS
         run: |
           flutter create --platforms=android .
           mkdir -p android/app/src/main/res/raw
-          cp assets/audio/*.mp3 android/app/src/main/res/raw/ 2>/dev/null || true
+          cp assets/audio/*.mp3 android/app/src/main/res/raw/
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
