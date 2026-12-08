@@ -95,15 +95,6 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
       'ref': '(QS. Al-Baqarah: 4)',
       'globalAyah': 11,
     },
-    {
-      'key': 'mad_wajib',
-      'title': 'Mad Wajib & Mad Lazim (4–6 Harakat)',
-      'color': Color(0xFFB71C1C),
-      'desc': 'Bacaan panjang wajib 4–5 harakat dalam satu kata (Mad Wajib Muttashil) atau 6 harakat penuh (Mad Lazim).',
-      'parts': ['وَلَا الضَّ', 'آلِّ', 'يْنَ'],
-      'ref': '(QS. Al-Fatihah: 7)',
-      'globalAyah': 7,
-    },
   ];
   @override
   void initState() {
