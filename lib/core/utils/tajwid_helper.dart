@@ -63,13 +63,16 @@ class TajwidHelper {
       return [TextSpan(text: text, style: baseStyle)];
     }
 
+    const nunOrTanwin = r'(?:ن[\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649]?)';
+    const nextVowel = r'(?:[\u0651]?[\u064B-\u0650\u0670](?![\u0652\u06E1]))?';
+
     final rules = <Map<String, dynamic>>[
-      {'key': 'iqlab', 're': RegExp(r'(?:ن[\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2])\s*ب[\u064B-\u0655\u0670]?')},
-      {'key': 'idgham_ghunnah', 're': RegExp(r'(?:ن[\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2]\u0627?)\s+[ينمو]\u0651?[\u064B-\u0650\u0670]?')},
-      {'key': 'idgham_wo_ghunnah', 're': RegExp(r'(?:ن[\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2]\u0627?)\s+[لر]\u0651?[\u064B-\u0650\u0670]?')},
-      {'key': 'idgham_shafawi', 're': RegExp(r'م[\u0652\u06E1]?\s+م\u0651[\u064B-\u0650\u0670]?')},
-      {'key': 'ikhfa_shafawi', 're': RegExp(r'م[\u0652\u06E1]?\s+ب[\u064B-\u0655\u0670]?')},
-      {'key': 'ikhfa', 're': RegExp(r'(?:ن[\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2]\u0627?)\s*[تثجدذزسشصضطظفقك][\u064B-\u0655\u0670]?')},
+      {'key': 'iqlab', 're': RegExp('$nunOrTanwin\\s*ب$nextVowel')},
+      {'key': 'idgham_ghunnah', 're': RegExp('$nunOrTanwin\\s+[ينمو]$nextVowel')},
+      {'key': 'idgham_wo_ghunnah', 're': RegExp('$nunOrTanwin\\s+[لر]$nextVowel')},
+      {'key': 'idgham_shafawi', 're': RegExp('م[\\u0652\\u06E1]?\\s+م\\u0651[\\u064B-\\u0650\\u0670]?')},
+      {'key': 'ikhfa_shafawi', 're': RegExp('م[\\u0652\\u06E1]?\\s+ب$nextVowel')},
+      {'key': 'ikhfa', 're': RegExp('$nunOrTanwin\\s*[تثجدذزسشصضطظفقك]$nextVowel')},
       {'key': 'ghunnah', 're': RegExp(r'[نم]\u0651[\u064B-\u0650\u0670]?')},
       {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|\u0651(?=$|\s|[\u06D6-\u06DC]))')},
     ];
@@ -81,12 +84,15 @@ class TajwidHelper {
       final col = ruleColors[key]!;
       final re = r['re'] as RegExp;
       for (final m in re.allMatches(text)) {
+        final matchedStr = text.substring(m.start, m.end);
+        if (key == 'idgham_ghunnah' && RegExp(r'(?:دنيا|بنيان|قنوان|صنوان)').hasMatch(matchedStr.replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06E1]'), ''))) {
+          continue;
+        }
         for (int i = m.start; i < m.end; i++) {
           charColors[i] ??= col;
         }
       }
     }
-
     final spans = <TextSpan>[];
     int segStart = 0;
     Color? currentCol = charColors[0];
