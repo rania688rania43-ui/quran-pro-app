@@ -1,4 +1,10 @@
+import 'dart:math' as math;
+import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_compass/flutter_compass.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class DoaDzikirPage extends StatefulWidget {
   const DoaDzikirPage({super.key});
@@ -8,216 +14,279 @@ class DoaDzikirPage extends StatefulWidget {
 }
 
 class _DoaDzikirPageState extends State<DoaDzikirPage> {
+  String _cityName = 'Jakarta Selatan, Indonesia';
+  double _qiblaAngle = 295.15;
+  double _distanceKm = 7920;
+  bool _wasAligned = false;
+
   int _tasbihCount = 0;
-  String _selectedCat = 'Semua';
-  String _query = '';
+  int _tasbihTarget = 33;
+  int _dzikirIdx = 0;
 
-  static const List<String> _categories = [
-    'Semua',
-    'Doa Para Nabi',
-    'Doa Khatam',
-    'Dzikir Pagi & Petang',
-    'Doa Harian',
+  static const List<Map<String, String>> _shortDzikir = [
+    {'arab': 'سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ', 'latin': 'Subhanallahi wa bihamdihi', 'arti': 'Mahasuci Allah dan segala puji bagi-Nya.'},
+    {'arab': 'اَسْتَغْفِرُ اللّٰهَ الْعَظِيْمَ', 'latin': 'Astaghfirullahal \'adzim', 'arti': 'Aku memohon ampun kepada Allah Yang Mahaagung.'},
+    {'arab': 'لَا حَوْلَ وَلَا قُوَّةَ اِلَّا بِاللّٰهِ', 'latin': 'La haula wa la quwwata illa billah', 'arti': 'Tiada daya dan upaya melainkan dengan pertolongan Allah.'},
   ];
 
-  static const List<Map<String, String>> _items = [
-    {
-      'cat': 'Doa Para Nabi',
-      'title': 'Doa Nabi Ayub AS (Mohon Kesembuhan Penyakit)',
-      'source': 'QS. Al-Anbiya\' : 83',
-      'arabic': 'اَنِّيْ مَسَّنِيَ الضُّرُّ وَاَنْتَ اَرْحَمُ الرّٰحِمِيْنَ',
-      'latin': 'Anni massaniyadh-dhurru wa anta arhamur-rahimin.',
-      'meaning': '(Ya Tuhanku), sesungguhnya aku telah ditimpa penyakit dan Engkau adalah Tuhan Yang Maha Penyayang di antara semua penyayang.',
-    },
-    {
-      'cat': 'Doa Para Nabi',
-      'title': 'Doa Nabi Yunus AS (Saat Menghadapi Kesulitan Berat)',
-      'source': 'QS. Al-Anbiya\' : 87',
-      'arabic': 'لَآ اِلٰهَ اِلَّآ اَنْتَ سُبْحٰنَكَ اِنِّيْ كُنْتُ مِنَ الظّٰلِمِيْنَ',
-      'latin': 'La ilaha illa anta subhanaka inni kuntu minazh-zhalimin.',
-      'meaning': 'Tidak ada Tuhan selain Engkau. Maha Suci Engkau, sesungguhnya aku adalah termasuk orang-orang yang zalim.',
-    },
-    {
-      'cat': 'Doa Para Nabi',
-      'title': 'Doa Nabi Musa AS (Lapang Dada & Dimudahkan Urusan)',
-      'source': 'QS. Taha : 25-28',
-      'arabic': 'رَبِّ اشْرَحْ لِيْ صَدْرِيْ ۙ وَيَسِّرْ لِيْٓ اَمْرِيْ ۙ وَاحْلُلْ عُقْدَةً مِّنْ لِّسَانِيْ ۙ يَفْقَهُوْا قَوْلِيْ',
-      'latin': 'Rabbisyrah li shadri, wa yassir li amri, wahlul \'uqdatam-mil-lisani, yafqahu qauli.',
-      'meaning': 'Ya Tuhanku, lapangkanlah untukku dadaku, dan mudahkanlah untukku urusanku, dan lepaskanlah kekakuan dari lidahku, supaya mereka mengerti perkataanku.',
-    },
-    {
-      'cat': 'Doa Para Nabi',
-      'title': 'Doa Nabi Ibrahim AS (Penegak Sholat & Keluarga Sholeh)',
-      'source': 'QS. Ibrahim : 40-41',
-      'arabic': 'رَبِّ اجْعَلْنِيْ مُقِيْمَ الصَّلٰوةِ وَمِنْ ذُرِّيَّتِيْۖ رَبَّنَا وَتَقَبَّلْ دُعَاۤءِ ۝ رَبَّنَا اغْفِرْ لِيْ وَلِوَالِدَيَّ وَلِلْمُؤْمِنِيْنَ يَوْمَ يَقُوْمُ الْحِسَابُ',
-      'latin': 'Rabbij\'alni muqimash-shalati wa min dzurriyyati, rabbana wa taqabbal du\'a. Rabbanaghfir li wa liwalidayya wa lil-mu\'minina yauma yaqumul-hisab.',
-      'meaning': 'Ya Tuhanku, jadikanlah aku dan anak cucuku orang-orang yang tetap mendirikan sholat, ya Tuhan kami perkenankanlah doaku. Ya Tuhan kami, beri ampunlah aku dan kedua ibu bapakku dan sekalian orang mukmin pada hari terjadinya hisab.',
-    },
-    {
-      'cat': 'Doa Para Nabi',
-      'title': 'Doa Nabi Sulaiman AS (Syukur Nikmat & Amal Sholeh)',
-      'source': 'QS. An-Naml : 19',
-      'arabic': 'رَبِّ اَوْزِعْنِيْٓ اَنْ اَشْكُرَ نِعْمَتَكَ الَّتِيْٓ اَنْعَمْتَ عَلَيَّ وَعَلٰى وَالِدَيَّ وَاَنْ اَعْمَلَ صَالِحًا تَرْضٰىهُ',
-      'latin': 'Rabbi auzi\'ni an asykura ni\'matakal-lati an\'amta \'alayya wa \'ala walidayya wa an a\'mala shalihan tardhah.',
-      'meaning': 'Ya Tuhanku berilah aku ilham untuk tetap mensyukuri nikmat-Mu yang telah Engkau anugerahkan kepadaku dan kepada dua orang ibu bapakku dan untuk mengerjakan amal saleh yang Engkau ridhai.',
-    },
-    {
-      'cat': 'Doa Para Nabi',
-      'title': 'Doa Nabi Adam AS (Mohon Ampunan & Rahmat)',
-      'source': 'QS. Al-A\'raf : 23',
-      'arabic': 'رَبَّنَا ظَلَمْنَآ اَنْفُسَنَا وَاِنْ لَّمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُوْنَنَّ مِنَ الْخٰسِرِيْنَ',
-      'latin': 'Rabbana zhalamna anfusana wa il-lam taghfir lana wa tarhamna lanakunanna minal-khasirin.',
-      'meaning': 'Ya Tuhan kami, kami telah menganiaya diri kami sendiri, dan jika Engkau tidak mengampuni kami dan memberi rahmat kepada kami, niscaya pastilah kami termasuk orang-orang yang merugi.',
-    },
-  ];
-  static const List<Map<String, String>> _moreItems = [
-    {
-      'cat': 'Doa Para Nabi',
-      'title': 'Doa Nabi Zakariya AS (Mohon Keturunan yang Baik)',
-      'source': 'QS. Ali \'Imran : 38',
-      'arabic': 'رَبِّ هَبْ لِيْ مِنْ لَّدُنْكَ ذُرِّيَّةً طَيِّبَةً ۚ اِنَّكَ سَمِيْعُ الدُّعَاۤءِ',
-      'latin': 'Rabbi hab li mil-ladunka dzurriyyatan thayyibah, innaka sami\'ud-du\'a.',
-      'meaning': 'Ya Tuhanku, berilah aku dari sisi Engkau seorang anak yang baik. Sesungguhnya Engkau Maha Pendengar doa.',
-    },
-    {
-      'cat': 'Doa Para Nabi',
-      'title': 'Doa Nabi Yusuf AS (Wafat dalam Islam & Bersama Orang Sholeh)',
-      'source': 'QS. Yusuf : 101',
-      'arabic': 'تَوَفَّنِيْ مُسْلِمًا وَّاَلْحِقْنِيْ بِالصّٰلِحِيْنَ',
-      'latin': 'Tawaffani muslimaw-wa alhiqni bish-shalihin.',
-      'meaning': 'Wafatkanlah aku dalam keadaan Islam dan gabungkanlah aku dengan orang-orang yang saleh.',
-    },
-    {
-      'cat': 'Doa Khatam',
-      'title': 'Doa Setelah Membaca / Khatam Al-Qur\'an',
-      'source': 'Doa Khatamul Qur\'an',
-      'arabic': 'اَللّٰهُمَّ ارْحَمْنِيْ بِالْقُرْاٰنِ وَاجْعَلْهُ لِيْ اِمَامًا وَّنُوْرًا وَّهُدًى وَّرَحْمَةً',
-      'latin': 'Allahummarhamni bil-Qur\'an, waj\'alhu li imaman wa nuran wa hudan wa rahmah.',
-      'meaning': 'Ya Allah, rahmatilah aku dengan Al-Qur\'an, jadikanlah ia bagiku pemimpin, cahaya, petunjuk, dan rahmat.',
-    },
-    {
-      'cat': 'Dzikir Pagi & Petang',
-      'title': 'Sayyidul Istighfar (Penghulu Istighfar)',
-      'source': 'HR. Bukhari',
-      'arabic': 'اَللّٰهُمَّ اَنْتَ رَبِّيْ لَا اِلٰهَ اِلَّا اَنْتَ خَلَقْتَنِيْ وَاَنَا عَبْدُكَ وَاَنَا عَلٰى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ',
-      'latin': 'Allahumma anta rabbi la ilaha illa anta khalaqtani wa ana \'abduka wa ana \'ala \'ahdika wa wa\'dika mastatha\'tu.',
-      'meaning': 'Ya Allah, Engkau adalah Tuhanku, tidak ada Tuhan selain Engkau. Engkau telah menciptakanku dan aku adalah hamba-Mu, dan aku berada di atas perjanjian-Mu semampuku.',
-    },
-    {
-      'cat': 'Dzikir Pagi & Petang',
-      'title': 'Dzikir Perlindungan Pagi & Sore (3x)',
-      'source': 'HR. Abu Dawud & Tirmidzi',
-      'arabic': 'بِسْمِ اللّٰهِ الَّذِيْ لَا يَضُرُّ مَعَ اسْمِهٖ شَيْءٌ فِى الْاَرْضِ وَلَا فِى السَّمَاۤءِ وَهُوَ السَّمِيْعُ الْعَلِيْمُ',
-      'latin': 'Bismillahil-ladzi la yadhurru ma\'asmihi syai\'un fil-ardhi wa la fis-sama\'i wa huwas-sami\'ul-\'alim.',
-      'meaning': 'Dengan nama Allah yang tidak ada sesuatu pun di bumi maupun di langit dapat membahayakan bersama nama-Nya, dan Dia Maha Mendengar lagi Maha Mengetahui.',
-    },
-    {
-      'cat': 'Doa Harian',
-      'title': 'Doa Sapu Jagat (Kebaikan Dunia & Akhirat)',
-      'source': 'QS. Al-Baqarah : 201',
-      'arabic': 'رَبَّنَآ اٰتِنَا فِى الدُّنْيَا حَسَنَةً وَّفِى الْاٰخِرَةِ حَسَنَةً وَّقِنَا عَذَابَ النَّارِ',
-      'latin': 'Rabbana atina fid-dunya hasanatan wa fil-akhirati hasanatan wa qina \'adzaban-nar.',
-      'meaning': 'Ya Tuhan kami, berilah kami kebaikan di dunia dan kebaikan di akhirat, dan lindungilah kami dari azab neraka.',
-    },
-    {
-      'cat': 'Doa Harian',
-      'title': 'Doa Memohon Pasangan & Keturunan Penyejuk Hati',
-      'source': 'QS. Al-Furqan : 74',
-      'arabic': 'رَبَّنَا هَبْ لَنَا مِنْ اَزْوَاجِنَا وَذُرِّيّٰتِنَا قُرَّةَ اَعْيُنٍ وَّاجْعَلْنَا لِلْمُتَّقِيْنَ اِمَامًا',
-      'latin': 'Rabbana hab lana min azwajina wa dzurriyyatina qurrata a\'yuniw-waj\'alna lil-muttaqina imama.',
-      'meaning': 'Ya Tuhan kami, anugerahkanlah kepada kami pasangan kami dan keturunan kami sebagai penyenang hati (kami), dan jadikanlah kami pemimpin bagi orang-orang yang bertakwa.',
-    },
-    {
-      'cat': 'Doa Harian',
-      'title': 'Doa Mohon Ilmu Bermanfaat & Rezeki Halal',
-      'source': 'HR. Ibnu Majah',
-      'arabic': 'اَللّٰهُمَّ اِنِّيْ اَسْأَلُكَ عِلْمًا نَافِعًا وَّرِزْقًا طَيِّبًا وَّعَمَلًا مُتَقَبَّلًا',
-      'latin': 'Allahumma inni as\'aluka \'ilman nafi\'an wa rizqan thayyiban wa \'amalan mutaqabbala.',
-      'meaning': 'Ya Allah, sesungguhnya aku memohon kepada-Mu ilmu yang bermanfaat, rezeki yang baik (halal), dan amal yang diterima.',
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedCoordinates();
+  }
+
+  Future<void> _loadSavedCoordinates() async {
+    final prefs = await SharedPreferences.getInstance();
+    final lat = prefs.getDouble('saved_lat') ?? -6.2446;
+    final lng = prefs.getDouble('saved_lng') ?? 106.7835;
+    final name = prefs.getString('saved_city_name') ?? 'Jakarta Selatan, Indonesia';
+    final coords = Coordinates(lat, lng);
+    final distMeters = Geolocator.distanceBetween(lat, lng, 21.4225, 39.8262);
+    if (!mounted) return;
+    setState(() {
+      _cityName = name;
+      _qiblaAngle = Qibla(coords).direction;
+      _distanceKm = distMeters / 1000.0;
+    });
+  }
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
-    final combined = [..._items, ..._moreItems];
-    final filtered = combined.where((item) {
-      final matchCat = _selectedCat == 'Semua' || item['cat'] == _selectedCat;
-      final matchQ = _query.isEmpty ||
-          item['title']!.toLowerCase().contains(_query.toLowerCase()) ||
-          item['meaning']!.toLowerCase().contains(_query.toLowerCase()) ||
-          item['source']!.toLowerCase().contains(_query.toLowerCase());
-      return matchCat && matchQ;
-    }).toList();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dz = _shortDzikir[_dzikirIdx];
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E5641),
         foregroundColor: Colors.white,
-        title: const Text('Doa Para Nabi & Dzikir', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Arah Kiblat', style: TextStyle(fontWeight: FontWeight.bold)),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         children: [
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]), borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
             child: Row(children: [
+              const Icon(Icons.explore_outlined, color: Color(0xFFD4AF37), size: 32),
+              const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Tasbih Digital Ringan', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                Text('$_tasbihCount / 33', style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
+                Text(_cityName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                const SizedBox(height: 3),
+                Text('Sudut Ka\'bah ${_qiblaAngle.toStringAsFixed(1)}° • Jarak ${_distanceKm.toStringAsFixed(0)} km', style: const TextStyle(color: Colors.white70, fontSize: 12)),
               ])),
-              IconButton(icon: const Icon(Icons.refresh_rounded, color: Colors.white70), onPressed: () => setState(() => _tasbihCount = 0)),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF1E5641), shape: const CircleBorder(), padding: const EdgeInsets.all(18)),
-                onPressed: () => setState(() => _tasbihCount++),
-                child: const Text('+1', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              ),
             ]),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            decoration: const InputDecoration(hintText: 'Cari doa (mis. Ayub, Yunus, rezeki, sembuh)...', prefixIcon: Icon(Icons.search), isDense: true, border: OutlineInputBorder()),
-            onChanged: (v) => setState(() => _query = v),
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _categories.map((c) => Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(c),
-                  selected: _selectedCat == c,
-                  selectedColor: primary.withOpacity(0.2),
-                  onSelected: (_) => setState(() => _selectedCat = c),
+          const SizedBox(height: 18),
+          StreamBuilder<CompassEvent>(
+            stream: FlutterCompass.events,
+            builder: (_, snapshot) {
+              final heading = snapshot.data?.heading;
+              final accuracy = snapshot.data?.accuracy;
+              final needsCal = heading == null || (accuracy != null && accuracy < 15);
+              final currentHeading = heading ?? 0;
+              final diff = ((_qiblaAngle - currentHeading + 540) % 360) - 180;
+              final isAligned = heading != null && diff.abs() <= 4;
+
+              if (isAligned && !_wasAligned) {
+                HapticFeedback.lightImpact();
+              }
+              _wasAligned = isAligned;
+              final angleRad = (_qiblaAngle - currentHeading) * (math.pi / 180);
+
+              return Column(children: [
+                if (needsCal)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(color: primary.withOpacity(0.08), borderRadius: BorderRadius.circular(12)),
+                    child: Row(children: [
+                      Icon(Icons.all_inclusive_rounded, color: primary, size: 22),
+                      const SizedBox(width: 10),
+                      const Expanded(child: Text('Gerakkan HP membentuk angka 8 (∞) perlahan untuk menyelaraskan sensor kompas.', style: TextStyle(fontSize: 12))),
+                    ]),
+                  ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: isAligned ? const Color(0xFF1E5641) : primary.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    isAligned ? '✓ Menghadap Arah Ka\'bah' : 'Putar HP hingga panah emas lurus ke atas (${diff.abs().toStringAsFixed(0)}°)',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: isAligned ? Colors.white : primary),
+                  ),
                 ),
-              )).toList(),
-            ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: 260,
+                  height: 260,
+                  child: Stack(alignment: Alignment.center, children: [
+                    CustomPaint(
+                      size: const Size(250, 250),
+                      painter: _QiblaDialPainter(
+                        ringColor: isAligned ? const Color(0xFF2E7D5B) : primary.withOpacity(0.35),
+                        tickColor: isDark ? Colors.white38 : Colors.black26,
+                      ),
+                    ),
+                    const Positioned(top: 0, child: Icon(Icons.arrow_drop_down_rounded, size: 34, color: Color(0xFFD4AF37))),
+                    Transform.rotate(
+                      angle: angleRad,
+                      child: SizedBox(
+                        width: 220,
+                        height: 220,
+                        child: Stack(alignment: Alignment.center, children: [
+                          Positioned(
+                            top: 12,
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1A1A1A),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFFD4AF37), width: 1.6),
+                              ),
+                              child: const Icon(Icons.mosque_rounded, color: Color(0xFFD4AF37), size: 18),
+                            ),
+                          ),
+                          CustomPaint(
+                            size: const Size(44, 150),
+                            painter: _QiblaNeedlePainter(active: isAligned),
+                          ),
+                        ]),
+                      ),
+                    ),
+                    Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFFD4AF37),
+                        border: Border.all(color: Colors.white, width: 2.5),
+                      ),
+                    ),
+                  ]),
+                ),
+              ]);
+            },
           ),
-          const SizedBox(height: 12),
-          ...filtered.map((item) => Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Text(item['cat']!.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: primary)),
-                  Text(item['source']!, style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600)),
-                ]),
-                const SizedBox(height: 4),
-                Text(item['title']!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                const Divider(height: 18),
-                Text(item['arabic']!, textAlign: TextAlign.right, textDirection: TextDirection.rtl, style: const TextStyle(fontFamily: 'LPMQ', fontSize: 24, height: 2.0)),
-                const SizedBox(height: 8),
-                Text(item['latin']!, style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: primary)),
-                const SizedBox(height: 6),
-                Text(item['meaning']!, style: const TextStyle(fontSize: 13.5, height: 1.45)),
-              ]),
+          const SizedBox(height: 22),
+          const Divider(),
+          const SizedBox(height: 8),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text('Tasbih & Dzikir Singkat', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            TextButton(
+              onPressed: () => setState(() => _dzikirIdx = (_dzikirIdx + 1) % _shortDzikir.length),
+              child: const Text('Ganti Bacaan ↻', style: TextStyle(fontSize: 12)),
             ),
-          )),
+          ]),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: primary.withOpacity(0.06),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(children: [
+              Text(dz['arab']!, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'LPMQ', fontSize: 23, fontWeight: FontWeight.w500, color: primary)),
+              const SizedBox(height: 6),
+              Text(dz['latin']!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, fontStyle: FontStyle.italic)),
+              const SizedBox(height: 4),
+              Text(dz['arti']!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              const SizedBox(height: 14),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                OutlinedButton(
+                  onPressed: () => setState(() => _tasbihTarget = _tasbihTarget == 33 ? 100 : 33),
+                  child: Text('Target: $_tasbihTarget'),
+                ),
+                const SizedBox(width: 12),
+                InkWell(
+                  borderRadius: BorderRadius.circular(40),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _tasbihCount = (_tasbihCount + 1) > _tasbihTarget ? 1 : _tasbihCount + 1);
+                  },
+                  child: Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]),
+                      boxShadow: [BoxShadow(color: primary.withOpacity(0.25), blurRadius: 8, offset: const Offset(0, 3))],
+                    ),
+                    child: Center(
+                      child: Text('$_tasbihCount', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                IconButton(
+                  tooltip: 'Reset',
+                  onPressed: () => setState(() => _tasbihCount = 0),
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ]),
+            ]),
+          ),
         ],
       ),
     );
   }
+}
+
+class _QiblaDialPainter extends CustomPainter {
+  final Color ringColor;
+  final Color tickColor;
+  _QiblaDialPainter({required this.ringColor, required this.tickColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 6;
+
+    final outerPaint = Paint()..color = ringColor..style = PaintingStyle.stroke..strokeWidth = 3;
+    final innerPaint = Paint()..color = ringColor.withOpacity(0.45)..style = PaintingStyle.stroke..strokeWidth = 1.2;
+    canvas.drawCircle(center, radius, outerPaint);
+    canvas.drawCircle(center, radius - 14, innerPaint);
+
+    for (int deg = 0; deg < 360; deg += 15) {
+      final rad = (deg - 90) * math.pi / 180;
+      final isMajor = deg % 90 == 0;
+      final p1 = Offset(center.dx + (radius - (isMajor ? 12 : 7)) * math.cos(rad), center.dy + (radius - (isMajor ? 12 : 7)) * math.sin(rad));
+      final p2 = Offset(center.dx + (radius - 2) * math.cos(rad), center.dy + (radius - 2) * math.sin(rad));
+      canvas.drawLine(p1, p2, Paint()..color = isMajor ? const Color(0xFFD4AF37) : tickColor..strokeWidth = isMajor ? 2.2 : 1.1);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _QiblaDialPainter oldDelegate) => oldDelegate.ringColor != ringColor;
+}
+
+class _QiblaNeedlePainter extends CustomPainter {
+  final bool active;
+  _QiblaNeedlePainter({required this.active});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+
+    final northPath = Path()
+      ..moveTo(cx, 16)
+      ..lineTo(cx - 10, cy)
+      ..lineTo(cx + 10, cy)
+      ..close();
+    canvas.drawPath(northPath, Paint()..color = active ? const Color(0xFF1E5641) : const Color(0xFFD4AF37));
+
+    final southPath = Path()
+      ..moveTo(cx, size.height - 16)
+      ..lineTo(cx - 8, cy)
+      ..lineTo(cx + 8, cy)
+      ..close();
+    canvas.drawPath(southPath, Paint()..color = Colors.grey.withOpacity(0.45));
+  }
+
+  @override
+  bool shouldRepaint(covariant _QiblaNeedlePainter oldDelegate) => oldDelegate.active != active;
 }
