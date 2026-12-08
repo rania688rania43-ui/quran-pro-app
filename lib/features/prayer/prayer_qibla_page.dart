@@ -347,19 +347,19 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
                   },
                 ),
                 const SizedBox(height: 8),
-                Row(children: [
-                  Expanded(child: OutlinedButton.icon(
-                    onPressed: () => _toggleAdhanSound('${_selectedBase}_reguler.mp3'),
-                    icon: Icon((_isPlayingAdhan && _playingTrack == '${_selectedBase}_reguler.mp3') ? Icons.stop_circle_outlined : Icons.volume_up_rounded),
-                    label: Text((_isPlayingAdhan && _playingTrack == '${_selectedBase}_reguler.mp3') ? 'Stop' : 'Tes Adzan'),
-                  )),
-                  const SizedBox(width: 8),
-                  Expanded(child: OutlinedButton.icon(
-                    onPressed: () => _toggleAdhanSound('${_selectedBase}_subuh.mp3'),
-                    icon: Icon((_isPlayingAdhan && _playingTrack == '${_selectedBase}_subuh.mp3') ? Icons.stop_circle_outlined : Icons.wb_twilight_rounded),
-                    label: Text((_isPlayingAdhan && _playingTrack == '${_selectedBase}_subuh.mp3') ? 'Stop' : 'Tes Subuh'),
-                  )),
-                ]),
+              Row(children: [
+                Expanded(child: OutlinedButton.icon(
+                  onPressed: () => _toggleAdhanSound('adzan_reguler.mp3'),
+                  icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? Icons.stop_circle_outlined : Icons.volume_up_rounded),
+                  label: Text((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? 'Stop' : 'Tes Adzan'),
+                )),
+                const SizedBox(width: 8),
+                Expanded(child: OutlinedButton.icon(
+                  onPressed: () => _toggleAdhanSound('adzan_subuh.mp3'),
+                  icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_subuh.mp3') ? Icons.stop_circle_outlined : Icons.wb_twilight_rounded),
+                  label: Text((_isPlayingAdhan && _playingTrack == 'adzan_subuh.mp3') ? 'Stop' : 'Tes Subuh'),
+                )),
+              ]),
               ],
               const SizedBox(height: 8),
               ...schedule.map((item) {
