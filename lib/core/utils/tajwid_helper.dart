@@ -51,25 +51,27 @@ class TajwidHelper {
   static String _stripTrailingNumber(String text) {
     return text
         .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll('\u06E2', '')
+        .replaceAll('\u06ED', '')
         .replaceAll(RegExp(r'[\s\u06DD\u0660-\u0669\u06F0-\u06F9]+$'), '')
         .trim();
   }
 
   static List<TextSpan> buildTajwidSpans(String plainKemenagText, TextStyle baseStyle, bool enabled) {
-    final defaultColor = baseStyle.color ?? Colors.black;
     final text = _stripTrailingNumber(plainKemenagText);
     if (!enabled || text.isEmpty) {
       return [TextSpan(text: text, style: baseStyle)];
     }
+
     final rules = <Map<String, dynamic>>[
-      {'key': 'iqlab', 're': RegExp(r'(?:ن\u0652?|[\u0621-\u064A][\u064B\u064C\u064D])\s*\u06E2?\s*ب[\u064B-\u0655\u0670]?')},
-      {'key': 'idgham_ghunnah', 're': RegExp(r'(?:ن\u0652?|[\u0621-\u064A][\u064B\u064C\u064D]\u0627?)\s+[ينمو]\u0651?[\u064B-\u0650\u0670]?')},
-      {'key': 'idgham_wo_ghunnah', 're': RegExp(r'(?:ن\u0652?|[\u0621-\u064A][\u064B\u064C\u064D]\u0627?)\s+[لر]\u0651?[\u064B-\u0650\u0670]?')},
-      {'key': 'idgham_shafawi', 're': RegExp(r'م\u0652?\s+م\u0651[\u064B-\u0650\u0670]?')},
-      {'key': 'ikhfa_shafawi', 're': RegExp(r'م\u0652?\s+ب[\u064B-\u0655\u0670]?')},
-      {'key': 'ikhfa', 're': RegExp(r'(?:ن\u0652?|[\u0621-\u064A][\u064B\u064C\u064D]\u0627?)\s*[تثجدذزسشصضطظفقك][\u064B-\u0655\u0670]?')},
+      {'key': 'iqlab', 're': RegExp(r'(?:ن[\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2])\s*ب[\u064B-\u0655\u0670]?')},
+      {'key': 'idgham_ghunnah', 're': RegExp(r'(?:ن[\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2]\u0627?)\s+[ينمو]\u0651?[\u064B-\u0650\u0670]?')},
+      {'key': 'idgham_wo_ghunnah', 're': RegExp(r'(?:ن[\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2]\u0627?)\s+[لر]\u0651?[\u064B-\u0650\u0670]?')},
+      {'key': 'idgham_shafawi', 're': RegExp(r'م[\u0652\u06E1]?\s+م\u0651[\u064B-\u0650\u0670]?')},
+      {'key': 'ikhfa_shafawi', 're': RegExp(r'م[\u0652\u06E1]?\s+ب[\u064B-\u0655\u0670]?')},
+      {'key': 'ikhfa', 're': RegExp(r'(?:ن[\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2]\u0627?)\s*[تثجدذزسشصضطظفقك][\u064B-\u0655\u0670]?')},
       {'key': 'ghunnah', 're': RegExp(r'[نم]\u0651[\u064B-\u0650\u0670]?')},
-      {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:\u0652|\u0651(?=$|\s|[\u06D6-\u06DC]))')},
+      {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|\u0651(?=$|\s|[\u06D6-\u06DC]))')},
     ];
 
     final charColors = List<Color?>.filled(text.length, null);
