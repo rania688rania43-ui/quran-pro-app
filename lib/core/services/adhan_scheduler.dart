@@ -1,6 +1,8 @@
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -22,9 +24,7 @@ class AdhanScheduler {
     if (androidImpl == null) return true;
 
     bool notifOk = await androidImpl.areNotificationsEnabled() ?? false;
-    if (!notifOk) {
-      notifOk = await androidImpl.requestNotificationsPermission() ?? false;
-    }
+    if (!notifOk) notifOk = await androidImpl.requestNotificationsPermission() ?? false;
 
     bool alarmOk = await androidImpl.canScheduleExactNotifications() ?? false;
     if (!alarmOk && context.mounted) {
@@ -40,12 +40,18 @@ class AdhanScheduler {
           ],
         ),
       );
-      if (goSettings == true) {
-        await androidImpl.requestExactAlarmsPermission();
-        alarmOk = await androidImpl.canScheduleExactNotifications() ?? false;
-      }
+      if (goSettings == true) await androidImpl.requestExactAlarmsPermission();
     }
     return notifOk;
+  }
+
+  static Future<bool> _assetExists(String assetPath) async {
+    try {
+      await rootBundle.load(assetPath);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<void> scheduleDailyAdhan(PrayerTimes times, Map<String, bool> enabledMap, {BuildContext? context}) async {
@@ -55,6 +61,8 @@ class AdhanScheduler {
       await init();
     }
     await _plugin.cancelAll();
+    final prefs = await SharedPreferences.getInstance();
+    final baseVoice = prefs.getString('selected_adhan_base') ?? '';
 
     final entries = <int, MapEntry<String, DateTime>>{
       1: MapEntry('Subuh', times.fajr),
@@ -72,17 +80,19 @@ class AdhanScheduler {
       if (!(enabledMap[name] ?? true)) continue;
       if (target.isBefore(now)) target = target.add(const Duration(days: 1));
 
-      final soundName = (name == 'Subuh') ? 'adzan_subuh' : 'adzan_reguler';
+      final rawName = baseVoice.isEmpty ? '' : '${baseVoice}_${name == 'Subuh' ? 'subuh' : 'reguler'}';
+      final hasCustomSound = rawName.isNotEmpty && await _assetExists('assets/audio/$rawName.mp3');
       final scheduled = tz.TZDateTime.from(target, tz.local);
+
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
-          'adhan_channel_$soundName',
+          hasCustomSound ? 'adhan_channel_$rawName' : 'adhan_channel_default',
           'Notifikasi Adzan $name',
-          channelDescription: 'Pengingat waktu sholat $name dan suara adzan otomatis',
+          channelDescription: 'Pengingat waktu sholat $name',
           importance: Importance.max,
           priority: Priority.high,
           playSound: true,
-          sound: RawResourceAndroidNotificationSound(soundName),
+          sound: hasCustomSound ? RawResourceAndroidNotificationSound(rawName) : null,
           enableVibration: true,
         ),
       );
