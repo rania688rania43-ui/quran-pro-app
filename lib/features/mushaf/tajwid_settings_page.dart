@@ -86,6 +86,8 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
       'ref': '(QS. Al-\'Alaq: 1)',
       'globalAyah': 6107,
     },
+  ];
+
   @override
   void initState() {
     super.initState();
