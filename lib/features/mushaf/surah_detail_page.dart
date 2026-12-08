@@ -387,8 +387,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   }
 
   String _verseArabicSource(Verse v) {
-    if (_tajwidEnabled && _rasmType == 'uthmani') return v.textTajweed;
-    return _rasmType == 'indopak' ? v.textIndopak : v.textUthmani;
+    return _rasmType == 'indopak' && v.textIndopak.isNotEmpty ? v.textIndopak : v.textUthmani;
   }
 
   Widget _buildNextSurahFooter(Color primary) {
@@ -407,7 +406,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
 
   Widget _buildMushafPageView(Color primary, Color defaultArabicColor, int activeVerse, bool playing) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.1, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: [Shadow(color: defaultArabicColor.withOpacity(0.25), blurRadius: 0.4)]);
+    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w600, color: defaultArabicColor, shadows: [Shadow(color: defaultArabicColor.withOpacity(0.35), blurRadius: 0.5)]);
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 120),
       itemCount: _verses.length + 2,
@@ -479,11 +478,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                 final isThisVerseActive = QuranAudioService.instance.isPlayerVisible.value && QuranAudioService.instance.currentSurahId.value == _currentSurah.id && activeVerse == verse.verseNumber;
                 final isThisVersePlaying = isThisVerseActive && playing;
                 final isBookmarked = _bookmarks.contains('${_currentSurah.id}:${verse.verseNumber}');
-                final isLastRead = _lastReadSurahId == _currentSurah.id && _lastReadVerseNum == verse.verseNumber;
+                               final isLastRead = _lastReadSurahId == _currentSurah.id && _lastReadVerseNum == verse.verseNumber;
                 final isBlinking = _blinkVerseNumber == verse.verseNumber && _blinkOn;
                 final altBg = verse.verseNumber.isEven ? (isDark ? Colors.white.withOpacity(0.03) : const Color(0xFFF2ECE0)) : Colors.transparent;
-                final rowBg = isBlinking ? Colors.amber.withOpacity(0.35) : (isThisVerseActive ? primary.withOpacity(0.16) : altBg);
-                final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.1, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: [Shadow(color: defaultArabicColor.withOpacity(0.25), blurRadius: 0.4)]);
+                final rowBg = isBlinking ? primary.withOpacity(0.25) : (isThisVerseActive ? primary.withOpacity(0.16) : altBg);
+                final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w600, color: defaultArabicColor, shadows: [Shadow(color: defaultArabicColor.withOpacity(0.35), blurRadius: 0.5)]);
 
                 return InkWell(
                   key: _verseKeys[verse.verseNumber],
