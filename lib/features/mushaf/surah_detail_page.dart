@@ -406,7 +406,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
 
   Widget _buildMushafPageView(Color primary, Color defaultArabicColor, int activeVerse, bool playing) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w600, color: defaultArabicColor, shadows: [Shadow(color: defaultArabicColor.withOpacity(0.35), blurRadius: 0.5)]);
+    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 120),
       itemCount: _verses.length + 2,
@@ -482,7 +482,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                 final isBlinking = _blinkVerseNumber == verse.verseNumber && _blinkOn;
                 final altBg = verse.verseNumber.isEven ? (isDark ? Colors.white.withOpacity(0.03) : const Color(0xFFF2ECE0)) : Colors.transparent;
                 final rowBg = isBlinking ? primary.withOpacity(0.25) : (isThisVerseActive ? primary.withOpacity(0.16) : altBg);
-                final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w600, color: defaultArabicColor, shadows: [Shadow(color: defaultArabicColor.withOpacity(0.35), blurRadius: 0.5)]);
+                final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
 
                 return InkWell(
                   key: _verseKeys[verse.verseNumber],
