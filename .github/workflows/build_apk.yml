@@ -23,11 +23,11 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & Audio Adzan Pilihan
+      - name: Tanamkan 6.236 Ayat IndoPak, Tajwid, Latin, & Pemotong Adzan Subuh Otomatis
         run: |
           mkdir -p assets/audio assets/images
           python3 -c '
-          import sqlite3, urllib.request, json, os, urllib.parse
+          import sqlite3, urllib.request, json, os, glob, urllib.parse
 
           db = sqlite3.connect("assets/db/quran_kemenag.sqlite")
           cur = db.cursor()
@@ -59,19 +59,17 @@ jobs:
           db.commit()
           db.close()
 
-          subuh_path = "assets/audio/adzan_subuh.mp3"
-          reg_path = "assets/audio/adzan_reguler.mp3"
+          def strip_tatswib(raw_bytes):
+              n = len(raw_bytes)
+              part_before = raw_bytes[:int(n * 0.64)]
+              part_ending = raw_bytes[int(n * 0.83):]
+              return part_before + part_ending
 
-          if os.path.exists(subuh_path) and os.path.getsize(subuh_path) > 50000:
-              print("Memakai file adzan_subuh.mp3 custom milikmu!")
-              if not (os.path.exists(reg_path) and os.path.getsize(reg_path) > 50000):
-                  raw_custom = open(subuh_path, "rb").read()
-                  open(reg_path, "wb").write(raw_custom[:int(len(raw_custom) * 0.78)])
-          else:
+          subuh_files = [f for f in glob.glob("assets/audio/*_subuh.mp3") if os.path.getsize(f) > 50000]
+          if not subuh_files:
               gh_api = f"https://api{dot}github{dot}com/search/repositories?q=mishary+adhan+mp3&per_page=10"
               req_g = urllib.request.Request(gh_api, headers={"User-Agent": "QuranDigitalApp"})
               repos = json.loads(urllib.request.urlopen(req_g, timeout=25).read().decode()).get("items", [])
-              fajr_raw = None
               for repo in repos:
                   full_name = repo.get("full_name", "")
                   branch = repo.get("default_branch", "main")
@@ -85,15 +83,24 @@ jobs:
                               raw_url = f"https://raw{dot}githubusercontent{dot}com/{full_name}/{branch}/{urllib.parse.quote(path)}"
                               raw_data = urllib.request.urlopen(raw_url, timeout=25).read()
                               if len(raw_data) > 150000 and (raw_data[:3] == b"ID3" or raw_data[0] == 0xFF):
-                                  fajr_raw = raw_data
-                                  print(f"OK Mishary Adhan: {full_name}/{path} ({len(raw_data)} bytes)")
+                                  open("assets/audio/adzan_subuh.mp3", "wb").write(raw_data)
+                                  subuh_files = ["assets/audio/adzan_subuh.mp3"]
                                   break
                   except Exception:
                       pass
-                  if fajr_raw:
+                  if subuh_files:
                       break
-              open(subuh_path, "wb").write(fajr_raw)
-              open(reg_path, "wb").write(fajr_raw[:int(len(fajr_raw) * 0.78)])
+
+          manifest = []
+          for sf in sorted(subuh_files):
+              base = os.path.basename(sf).replace("_subuh.mp3", "")
+              rf = f"assets/audio/{base}_reguler.mp3"
+              raw_s = open(sf, "rb").read()
+              open(rf, "wb").write(strip_tatswib(raw_s))
+              manifest.append(base)
+              print(f"OK Pasangan Adzan [{base}]: {base}_subuh.mp3 & {base}_reguler.mp3 (tanpa Ash-Shalatu Khairum)")
+
+          open("assets/audio/adhan_list.json", "w").write(json.dumps(manifest))
           '
 
       - name: Bangkitkan Android + Desugaring, Notifikasi Adzan, Background Audio & GPS
