@@ -16,6 +16,7 @@ dependencies:
   audioplayers: ^6.1.0
   audio_service: ^0.18.15
   flutter_local_notifications: ^18.0.1
+  android_alarm_manager_plus: ^4.0.7
   timezone: ^0.9.4
   web: ^1.1.0
   shared_preferences: ^2.2.2
