@@ -87,7 +87,6 @@ jobs:
           """
           s = s.replace(">", ">" + perms, 1)
           s = s.replace(".MainActivity", "com.ryanheise.audioservice.AudioServiceActivity")
-          s = s.replace("android:name=\"com.ryanheise.audioservice.AudioServiceActivity\"", "android:name=\"com.ryanheise.audioservice.AudioServiceActivity\" android:launchMode=\"singleTop\"")
           svc = """
               <service android:name="com.ryanheise.audioservice.AudioService" android:foregroundServiceType="mediaPlayback" android:exported="true">
                   <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>
