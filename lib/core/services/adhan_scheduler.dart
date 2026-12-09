@@ -194,8 +194,8 @@ class AdhanScheduler {
     final isSilent = mode == 'silent';
     final rawSound = (prayerName == 'Subuh') ? 'adzan_subuh' : 'adzan_reguler';
     final channelId = isSilent
-        ? 'prayer_alert_silent_v4'
-        : (isAdzan ? 'prayer_alert_${rawSound}_v4' : 'prayer_alert_alarm_v4');
+        ? 'prayer_alert_silent_v5'
+        : (isAdzan ? 'prayer_alert_${rawSound}_v5' : 'prayer_alert_alarm_v5');
     return NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
@@ -207,15 +207,21 @@ class AdhanScheduler {
         sound: isAdzan ? RawResourceAndroidNotificationSound(rawSound) : null,
         audioAttributesUsage: AudioAttributesUsage.alarm,
         enableVibration: true,
-        fullScreenIntent: true,
-        category: AndroidNotificationCategory.alarm,
+        visibility: NotificationVisibility.public,
       ),
     );
+  }
+
+  static Future<AndroidScheduleMode> _bestScheduleMode() async {
+    final androidImpl = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final canExact = await androidImpl?.canScheduleExactNotifications() ?? false;
+    return canExact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle;
   }
 
   static Future<void> scheduleTestAdhanIn5Seconds() async {
     await init();
     tz.initializeTimeZones();
+    final mode = await _bestScheduleMode();
     final target = tz.TZDateTime.from(DateTime.now().add(const Duration(seconds: 5)).toUtc(), tz.UTC);
     await _plugin.zonedSchedule(
       999,
@@ -223,14 +229,24 @@ class AdhanScheduler {
       'Suara adzan otomatis siap berbunyi tepat pada waktu sholat.',
       target,
       _buildNotificationDetails('Dzuhur', 'adzan'),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidScheduleMode: mode,
       uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
     );
+    Future.delayed(const Duration(seconds: 5), () async {
+      await _plugin.show(
+        998,
+        'Waktu Sholat Dzuhur Telah Tiba (Tes)',
+        'Mari tunaikan sholat tepat waktu.',
+        _buildNotificationDetails('Dzuhur', 'adzan'),
+      );
+      await playBackgroundAdhan('audio/adzan_reguler.mp3');
+    });
   }
 
   static Future<void> scheduleAllPrayers(PrayerTimes times) async {
     await init();
     tz.initializeTimeZones();
+    final schedMode = await _bestScheduleMode();
     final prefs = await SharedPreferences.getInstance();
     final entries = <int, MapEntry<String, DateTime>>{
       1: MapEntry('Subuh', times.fajr),
@@ -255,7 +271,7 @@ class AdhanScheduler {
           'Mari tunaikan sholat ${e.value.key} tepat waktu.',
           tzTarget,
           _buildNotificationDetails(e.value.key, mode),
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          androidScheduleMode: schedMode,
           uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
           matchDateTimeComponents: DateTimeComponents.time,
         );
@@ -265,7 +281,7 @@ class AdhanScheduler {
           target,
           e.key,
           adhanAlarmCallback,
-          exact: true,
+          exact: schedMode == AndroidScheduleMode.exactAllowWhileIdle,
           wakeup: true,
           rescheduleOnReboot: true,
         );
