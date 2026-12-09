@@ -183,14 +183,42 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
       processingState: AudioProcessingState.ready,
     ));
   }
-  Future<void> _autoCacheCurrentAndUpcoming(int surahId, int verseNumber) async {
-    final maxV = surahVerseCounts[surahId - 1];
-    final endV = (verseNumber + 3 > maxV) ? maxV : verseNumber + 3;
-    for (int v = verseNumber; v <= endV; v++) {
-      await _downloadAndCache(surahId, v, showBadge: v == verseNumber);
-    }
-    if (await isSurahDownloaded(surahId)) {
-      downloadedSurahIds.value = {...downloadedSurahIds.value, surahId};
+  bool _storageFull = false;
+
+  Future<bool> _hasEnoughStorage() async {
+    if (_storageFull) return false;
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final res = await Process.run('df', ['-k', dir.path]);
+      final lines = res.stdout.toString().trim().split('\n');
+      if (lines.length >= 2) {
+        final cols = lines.last.trim().split(RegExp(r'\s+'));
+        if (cols.length >= 4) {
+          final availKb = int.tryParse(cols[3]) ?? 999999;
+          if (availKb < 102400) {
+            _storageFull = true;
+            return false;
+          }
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  Future<void> _autoDownloadSurahSafe(int surahId) async {
+    if (surahId == 1 && _playingBasmalahIntro) return;
+    if (downloadingSurahId.value != null || await isSurahDownloaded(surahId)) return;
+    if (!await _hasEnoughStorage()) return;
+
+    try {
+      await downloadSurah(surahId, (_, __) {});
+    } on FileSystemException {
+      _storageFull = true;
+      downloadingSurahId.value = null;
+      downloadStatus.value = null;
+    } catch (_) {
+      downloadingSurahId.value = null;
+      downloadStatus.value = null;
     }
   }
 
@@ -202,7 +230,9 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     } else {
       await _player.play(UrlSource(_buildAudioUrl(trackSurahId, trackVerseNumber)));
     }
-    _autoCacheCurrentAndUpcoming(trackSurahId, trackVerseNumber);
+    if (!_playingBasmalahIntro) {
+      _autoDownloadSurahSafe(trackSurahId);
+    }
   }
 
   Future<void> playSurahFromVerse(int surahId, int verseNumber) async {
