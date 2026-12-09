@@ -275,6 +275,14 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     return 'Subuh (${_fmt(t.fajr)})';
   }
 
+  static const List<String> _indoHijriMonths = [
+    'Muharram', 'Safar', 'Rabiul Awal', 'Rabiul Akhir',
+    'Jumadil Awal', 'Jumadil Akhir', 'Rajab', 'Syaban',
+    'Ramadhan', 'Syawal', 'Zulkaidah', 'Zulhijjah',
+  ];
+
+  String _hijriMonthIndo(int month) => (month >= 1 && month <= 12) ? _indoHijriMonths[month - 1] : '';
+
   String _fmt(DateTime dt) => '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
 
   @override
@@ -316,7 +324,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(16), children: [
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text('${hijri.hDay} ${hijri.longMonthName} ${hijri.hYear} H', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Text('${hijri.hDay} ${_hijriMonthIndo(hijri.hMonth)} ${hijri.hYear} H', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 Text('${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.grey, fontSize: 14)),
               ]),
               const SizedBox(height: 12),
