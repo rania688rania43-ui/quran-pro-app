@@ -351,6 +351,16 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
                   label: Text((_isPlayingAdhan && _playingTrack == 'adzan_subuh.mp3') ? 'Stop' : 'Tes Subuh'),
                 )),
               ]),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await AdhanScheduler.scheduleTestAdhanIn5Seconds();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tutup/kunci HP sekarang — notifikasi & suara adzan akan muncul dalam 5 detik!')));
+                },
+                icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                label: const Text('Tes Notifikasi & Suara Adzan (5 Detik)'),
+              ),
               const SizedBox(height: 10),
               ...schedule.map((item) {
                 final name = item['name']!;
