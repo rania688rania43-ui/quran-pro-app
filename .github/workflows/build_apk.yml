@@ -92,6 +92,7 @@ jobs:
           s = s.replace(">", ">" + perms, 1)
           import re
           s = re.sub("android:name=\"[^\"]*MainActivity\"", "android:name=\"com.ryanheise.audioservice.AudioServiceActivity\"", s)
+          s = s.replace("android:launchMode=\"singleTop\"", "android:launchMode=\"singleTask\"")
           svc = """
               <service android:name="com.ryanheise.audioservice.AudioService" android:foregroundServiceType="mediaPlayback" android:exported="true">
                   <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>
@@ -109,6 +110,9 @@ jobs:
                   <intent-filter>
                       <action android:name="android.intent.action.BOOT_COMPLETED"/>
                       <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                      <action android:name="android.intent.action.TIME_SET"/>
+                      <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                      <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
                   </intent-filter>
               </receiver>
           </application>"""
