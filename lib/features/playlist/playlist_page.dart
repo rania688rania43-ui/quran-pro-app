@@ -242,7 +242,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E5641),
         foregroundColor: Colors.white,
-        title: const Text('Playlist Murottal & Hafalan', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Playlist Murottal & Hafalan', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         actions: [IconButton(icon: const Icon(Icons.add_circle_outline_rounded), tooltip: 'Buat Playlist Baru', onPressed: () => _openPlaylistEditor())],
       ),
       body: ListView.separated(
