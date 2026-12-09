@@ -130,19 +130,20 @@ class AdhanScheduler {
     final prefs = await SharedPreferences.getInstance();
     double lat = prefs.getDouble('saved_lat') ?? -6.2446;
     double lng = prefs.getDouble('saved_lng') ?? 106.7835;
-    String cityName = prefs.getString('saved_city_name') ?? 'Jakarta Selatan, Indonesia';
+    String cityName = prefs.getString('saved_city_name') ?? 'Lokasi Otomatis (GPS)';
     final hasSaved = prefs.containsKey('saved_lat');
+    final needsPreciseName = cityName.contains('Daerah Khusus');
     final lastCheckMs = prefs.getInt('last_gps_check_ms') ?? 0;
-    final stale = DateTime.now().millisecondsSinceEpoch - lastCheckMs > 6 * 3600 * 1000;
+    final stale = DateTime.now().millisecondsSinceEpoch - lastCheckMs > 3 * 3600 * 1000;
 
-    if (forceGps || !hasSaved || stale) {
+    if (forceGps || !hasSaved || needsPreciseName || stale) {
       try {
         LocationPermission perm = await Geolocator.checkPermission();
         if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
         if (perm == LocationPermission.whileInUse || perm == LocationPermission.always) {
-          final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.low);
+          final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.medium);
           final movedMeters = Geolocator.distanceBetween(lat, lng, pos.latitude, pos.longitude);
-          if (forceGps || !hasSaved || movedMeters > 15000) {
+          if (forceGps || !hasSaved || needsPreciseName || movedMeters > 3000) {
             lat = pos.latitude;
             lng = pos.longitude;
             cityName = await _reverseGeocode(lat, lng);
@@ -162,18 +163,20 @@ class AdhanScheduler {
   static Future<String> _reverseGeocode(double lat, double lng) async {
     try {
       final dot = String.fromCharCode(46);
-      final uri = Uri.parse('https://nominatim${dot}openstreetmap${dot}org/reverse?format=json&lat=$lat&lon=$lng&zoom=12');
+      final uri = Uri.parse('https://nominatim${dot}openstreetmap${dot}org/reverse?format=json&lat=$lat&lon=$lng&zoom=14');
       final req = await HttpClient().getUrl(uri);
       req.headers.set('User-Agent', 'QuranDigitalApp/1.0');
       final res = await req.close();
       if (res.statusCode == 200) {
         final data = jsonDecode(await res.transform(utf8.decoder).join());
         final addr = data['address'] ?? {};
-        final city = addr['city'] ?? addr['county'] ?? addr['state'] ?? '';
-        if (city.toString().isNotEmpty) return '$city, Indonesia';
+        final sub = (addr['suburb'] ?? addr['village'] ?? addr['neighbourhood'] ?? addr['city_district'] ?? '').toString();
+        final city = (addr['city'] ?? addr['municipality'] ?? addr['county'] ?? addr['state'] ?? '').toString();
+        final parts = [sub, city].where((s) => s.isNotEmpty).toList();
+        if (parts.isNotEmpty) return parts.join(', ');
       }
     } catch (_) {}
-    return 'Jakarta Selatan, Indonesia';
+    return 'Titik GPS (${lat.toStringAsFixed(2)}, ${lng.toStringAsFixed(2)})';
   }
 
   static Future<void> rescheduleFromSavedLocation() async {
