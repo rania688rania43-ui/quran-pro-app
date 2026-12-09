@@ -144,7 +144,7 @@ class _SearchPageState extends State<SearchPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E5641),
         foregroundColor: Colors.white,
-        title: const Text('Cari Ayat Cerdas', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Cari Ayat Cerdas', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
       ),
       body: Column(children: [
         Padding(
