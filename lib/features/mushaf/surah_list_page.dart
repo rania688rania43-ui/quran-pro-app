@@ -224,7 +224,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
         appBar: AppBar(
           backgroundColor: const Color(0xFF1E5641),
           foregroundColor: Colors.white,
-          title: const Text('Al-Qur\'an Digital', style: TextStyle(fontWeight: FontWeight.bold)),
+          title: const Text('Al-Qur\'an Digital', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           actions: [
             IconButton(icon: const Icon(Icons.palette_outlined), tooltip: 'Tema', onPressed: widget.onToggleTheme),
             IconButton(icon: const Icon(Icons.info_outline_rounded), tooltip: 'Info & Panduan', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AppInfoPage()))),
