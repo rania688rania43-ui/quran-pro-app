@@ -60,7 +60,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E5641),
         foregroundColor: Colors.white,
-        title: const Text('Arah Kiblat', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Arah Kiblat', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
       ),
       body: SafeArea(
         child: StreamBuilder<CompassEvent>(
