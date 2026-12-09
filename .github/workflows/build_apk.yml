@@ -75,6 +75,12 @@ jobs:
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://android.com" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
           ls -lh android/app/src/main/res/raw/
           python3 -c '
+          import os, glob
+
+          for kt in glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True):
+              pkg_line = open(kt).readline().strip()
+              open(kt, "w").write(pkg_line + "\n\nimport com.ryanheise.audioservice.AudioServiceActivity\n\nclass MainActivity : AudioServiceActivity()\n")
+
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           perms = """
@@ -89,8 +95,6 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
           """
           s = s.replace(">", ">" + perms, 1)
-          import re
-          s = re.sub("android:name=\"[^\"]*MainActivity\"", "android:name=\"com.ryanheise.audioservice.AudioServiceActivity\"", s)
           s = s.replace("android:launchMode=\"singleTop\"", "android:launchMode=\"singleTask\"")
           svc = """
               <service android:name="com.ryanheise.audioservice.AudioService" android:foregroundServiceType="mediaPlayback" android:exported="true">
@@ -113,7 +117,6 @@ jobs:
           s = s.replace("</application>", svc)
           open(p, "w").write(s)
 
-          import os
           open("android/app/proguard-rules.pro", "w").write("""
           -keep class com.dexterous.** { *; }
           -keep class com.ryanheise.** { *; }
