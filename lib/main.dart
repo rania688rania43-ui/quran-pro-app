@@ -1,24 +1,29 @@
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/services/adhan_scheduler.dart';
 import 'core/theme/quran_theme.dart';
 import 'core/utils/tajwid_helper.dart';
+import 'features/audio_player/audio_service.dart';
 import 'features/mushaf/surah_list_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await JustAudioBackground.init(
-    androidNotificationChannelId: 'com.quranpro.app.channel.audio',
-    androidNotificationChannelName: 'Pemutar Murottal Al-Quran',
-    androidNotificationOngoing: true,
-  );
   await AndroidAlarmManager.initialize();
   await AdhanScheduler.init();
   await TajwidHelper.loadRulePrefs();
+  try {
+    await AudioService.init(
+      builder: () => QuranAudioService.instance,
+      config: const AudioServiceConfig(
+        androidNotificationChannelId: 'com.quranpro.app.channel.audio',
+        androidNotificationChannelName: 'Pemutar Murottal Al-Quran',
+        androidNotificationOngoing: true,
+      ),
+    );
+  } catch (_) {}
   runApp(const QuranProApp());
-}
 }
 
 class QuranProApp extends StatefulWidget {
