@@ -86,6 +86,7 @@ jobs:
               <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
           """
           s = s.replace(">", ">" + perms, 1)
           s = s.replace(".MainActivity", "com.ryanheise.audioservice.AudioServiceActivity")
