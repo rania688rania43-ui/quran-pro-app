@@ -354,9 +354,14 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
               const SizedBox(height: 6),
               OutlinedButton.icon(
                 onPressed: () async {
-                  await AdhanScheduler.scheduleTestAdhanIn5Seconds();
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tutup/kunci HP sekarang — notifikasi & suara adzan akan muncul dalam 5 detik!')));
+                  try {
+                    final info = await AdhanScheduler.scheduleTestAdhanIn5Seconds();
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$info — tutup/kunci HP sekarang!')));
+                  } catch (err) {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menjadwalkan: $err')));
+                  }
                 },
                 icon: const Icon(Icons.notifications_active_outlined, size: 18),
                 label: const Text('Tes Notifikasi & Suara Adzan (5 Detik)'),
