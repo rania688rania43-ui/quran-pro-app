@@ -27,7 +27,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   bool _showTranslation = true;
   bool _showLatin = false;
   bool _isPageMode = false;
-  String _rasmType = 'uthmani';
+  String _rasmType = 'indopak';
   double _arabicFontSize = 28.0;
 
   int _lastReadSurahId = 1;
@@ -117,7 +117,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       _tajwidEnabled = prefs.getBool('tajwid_enabled') ?? true;
       _showTranslation = prefs.getBool('show_translation') ?? true;
       _showLatin = prefs.getBool('show_latin') ?? false;
-      _rasmType = prefs.getString('rasm_type') ?? 'uthmani';
+      _rasmType = prefs.getString('rasm_type') ?? 'indopak';
       _isLoading = false;
     });
     if (targetVerse > 1) _jumpToFocusedVerse();
