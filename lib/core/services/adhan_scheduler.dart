@@ -9,6 +9,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest_all.dart' as tz;
+import 'package:timezone/timezone.dart' as tz;
 
 @pragma('vm:entry-point')
 Future<void> adhanAlarmCallback(int alarmId) async {
@@ -190,8 +192,48 @@ class AdhanScheduler {
     await scheduleAllPrayers(computePrayerTimes(lat, lng));
   }
 
+  static NotificationDetails _buildNotificationDetails(String prayerName, String mode) {
+    final isAdzan = mode == 'adzan';
+    final isSilent = mode == 'silent';
+    final rawSound = (prayerName == 'Subuh') ? 'adzan_subuh' : 'adzan_reguler';
+    final channelId = isSilent
+        ? 'prayer_alert_silent_v4'
+        : (isAdzan ? 'prayer_alert_${rawSound}_v4' : 'prayer_alert_alarm_v4');
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        isAdzan ? 'Suara Adzan ($prayerName)' : 'Pengingat Waktu Sholat',
+        channelDescription: 'Notifikasi dan alarm waktu sholat otomatis',
+        importance: Importance.max,
+        priority: Priority.max,
+        playSound: !isSilent,
+        sound: isAdzan ? RawResourceAndroidNotificationSound(rawSound) : null,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        enableVibration: true,
+        fullScreenIntent: true,
+        category: AndroidNotificationCategory.alarm,
+      ),
+    );
+  }
+
+  static Future<void> scheduleTestAdhanIn5Seconds() async {
+    await init();
+    tz.initializeTimeZones();
+    final target = tz.TZDateTime.now(tz.local).add(const Duration(seconds: 5));
+    await _plugin.zonedSchedule(
+      999,
+      'Tes Notifikasi Adzan Berhasil',
+      'Suara adzan otomatis siap berbunyi tepat pada waktu sholat.',
+      target,
+      _buildNotificationDetails('Dzuhur', 'adzan'),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+    );
+  }
+
   static Future<void> scheduleAllPrayers(PrayerTimes times) async {
     await init();
+    tz.initializeTimeZones();
     final prefs = await SharedPreferences.getInstance();
     final entries = <int, MapEntry<String, DateTime>>{
       1: MapEntry('Subuh', times.fajr),
@@ -203,18 +245,34 @@ class AdhanScheduler {
     final now = DateTime.now();
     for (final e in entries.entries) {
       await AndroidAlarmManager.cancel(e.key);
+      await _plugin.cancel(200 + e.key);
       final mode = prefs.getString('prayer_mode_${e.value.key}') ?? 'adzan';
       if (mode == 'off') continue;
       var target = e.value.value;
       if (target.isBefore(now)) target = target.add(const Duration(days: 1));
-      await AndroidAlarmManager.oneShotAt(
-        target,
-        e.key,
-        adhanAlarmCallback,
-        exact: true,
-        wakeup: true,
-        rescheduleOnReboot: true,
-      );
+      final tzTarget = tz.TZDateTime.from(target, tz.local);
+      try {
+        await _plugin.zonedSchedule(
+          200 + e.key,
+          'Waktu Sholat ${e.value.key} Telah Tiba',
+          'Mari tunaikan sholat ${e.value.key} tepat waktu.',
+          tzTarget,
+          _buildNotificationDetails(e.value.key, mode),
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.time,
+        );
+      } catch (_) {}
+      try {
+        await AndroidAlarmManager.oneShotAt(
+          target,
+          e.key,
+          adhanAlarmCallback,
+          exact: true,
+          wakeup: true,
+          rescheduleOnReboot: true,
+        );
+      } catch (_) {}
     }
   }
 }
