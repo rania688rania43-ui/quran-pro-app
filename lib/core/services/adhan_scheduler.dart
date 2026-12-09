@@ -14,59 +14,64 @@ import 'package:timezone/timezone.dart' as tz;
 
 @pragma('vm:entry-point')
 Future<void> adhanAlarmCallback(int alarmId) async {
-  WidgetsFlutterBinding.ensureInitialized();
-  DartPluginRegistrant.ensureInitialized();
+  try {
+    WidgetsFlutterBinding.ensureInitialized();
+    DartPluginRegistrant.ensureInitialized();
 
-  final names = {1: 'Subuh', 2: 'Dzuhur', 3: 'Ashar', 4: 'Maghrib', 5: 'Isya'};
-  final prayerName = names[alarmId] ?? 'Sholat';
-  final prefs = await SharedPreferences.getInstance();
-  final mode = prefs.getString('prayer_mode_$prayerName') ?? 'adzan';
-  if (mode == 'off') return;
+    final names = {1: 'Subuh', 2: 'Dzuhur', 3: 'Ashar', 4: 'Maghrib', 5: 'Isya'};
+    final prayerName = names[alarmId] ?? 'Sholat';
+    final prefs = await SharedPreferences.getInstance();
+    final mode = prefs.getString('prayer_mode_$prayerName') ?? 'adzan';
+    if (mode == 'off') return;
 
-  final plugin = FlutterLocalNotificationsPlugin();
-  const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-  await plugin.initialize(
-    const InitializationSettings(android: androidInit),
-    onDidReceiveNotificationResponse: (resp) async {
-      if (resp.actionId == 'stop_adhan') {
-        await AdhanScheduler.stopBackgroundAdhan();
-      }
-    },
-  );
+    final plugin = FlutterLocalNotificationsPlugin();
+    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    await plugin.initialize(
+      const InitializationSettings(android: androidInit),
+      onDidReceiveNotificationResponse: (resp) async {
+        if (resp.actionId == 'stop_adhan') {
+          await AdhanScheduler.stopBackgroundAdhan();
+        }
+      },
+    );
 
-  final isAdzan = mode == 'adzan';
-  final isSilent = mode == 'silent';
-  final channelId = isSilent ? 'prayer_alert_silent_v3' : (isAdzan ? 'prayer_alert_adzan_v3' : 'prayer_alert_alarm_v3');
+    final isAdzan = mode == 'adzan';
+    final isSilent = mode == 'silent';
+    final channelId = isSilent
+        ? 'prayer_alert_silent_v7'
+        : (isAdzan ? 'prayer_alert_adzan_v7' : 'prayer_alert_alarm_v7');
 
-  final details = NotificationDetails(
-    android: AndroidNotificationDetails(
-      channelId,
-      'Pengingat Waktu Sholat',
-      channelDescription: 'Notifikasi dan alarm waktu sholat otomatis',
-      importance: Importance.max,
-      priority: Priority.max,
-      playSound: mode == 'alarm',
-      audioAttributesUsage: AudioAttributesUsage.alarm,
-      enableVibration: true,
-      fullScreenIntent: true,
-      actions: isAdzan ? [const AndroidNotificationAction('stop_adhan', 'Stop Adzan', cancelNotification: true)] : [],
-    ),
-  );
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        'Pengingat Waktu Sholat',
+        channelDescription: 'Notifikasi dan alarm waktu sholat otomatis',
+        importance: Importance.max,
+        priority: Priority.max,
+        playSound: !isSilent,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        enableVibration: true,
+        visibility: NotificationVisibility.public,
+        actions: isAdzan ? [const AndroidNotificationAction('stop_adhan', 'Stop Adzan', cancelNotification: true)] : [],
+      ),
+    );
 
-  await plugin.show(
-    100 + alarmId,
-    'Waktu Sholat $prayerName Telah Tiba',
-    'Mari tunaikan sholat $prayerName tepat waktu.',
-    details,
-  );
+    await plugin.show(
+      100 + alarmId,
+      'Waktu Sholat $prayerName Telah Tiba',
+      'Mari tunaikan sholat $prayerName tepat waktu.',
+      details,
+    );
 
-  if (isAdzan) {
-    final track = (prayerName == 'Subuh') ? 'audio/adzan_subuh.mp3' : 'audio/adzan_reguler.mp3';
-    await AdhanScheduler.playBackgroundAdhan(track);
-  }
+    if (isAdzan) {
+      final track = (prayerName == 'Subuh') ? 'audio/adzan_subuh.mp3' : 'audio/adzan_reguler.mp3';
+      await AdhanScheduler.playBackgroundAdhan(track);
+    }
 
-  await AdhanScheduler.rescheduleFromSavedLocation();
+    await AdhanScheduler.rescheduleFromSavedLocation();
+  } catch (_) {}
 }
+
 class AdhanScheduler {
   static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   static AudioPlayer? _bgPlayer;
@@ -74,7 +79,9 @@ class AdhanScheduler {
 
   static Future<void> init() async {
     if (_initialized) return;
-    await AndroidAlarmManager.initialize();
+    try {
+      await AndroidAlarmManager.initialize();
+    } catch (_) {}
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _plugin.initialize(
       const InitializationSettings(android: androidInit),
@@ -89,15 +96,6 @@ class AdhanScheduler {
     try {
       await _bgPlayer?.stop();
       _bgPlayer = AudioPlayer();
-      await _bgPlayer!.setAudioContext(AudioContext(
-        android: const AudioContextAndroid(
-          isSpeakerphoneOn: true,
-          stayAwake: true,
-          contentType: AndroidContentType.sonification,
-          audioFocus: AndroidAudioFocus.gainTransient,
-        ),
-        iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
-      ));
       await _bgPlayer!.setVolume(1.0);
       await _bgPlayer!.play(AssetSource(assetSubPath));
     } catch (_) {}
