@@ -99,13 +99,13 @@ class AdhanScheduler {
     final isSilent = mode == 'silent';
     final rawSound = (prayerName == 'Subuh') ? 'adzan_subuh' : 'adzan_reguler';
     final channelId = isSilent
-        ? 'prayer_alert_silent_v9'
-        : (isAdzan ? 'prayer_alert_${rawSound}_v9' : 'prayer_alert_default_v9');
+        ? 'prayer_alarm_silent_v11'
+        : (isAdzan ? 'prayer_alarm_${rawSound}_v11' : 'prayer_alarm_sys_v11');
     return NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
-        isAdzan ? 'Suara Adzan ($prayerName)' : 'Pengingat Waktu Sholat',
-        channelDescription: 'Notifikasi dan alarm waktu sholat otomatis',
+        isAdzan ? 'Alarm Adzan ($prayerName)' : 'Pengingat Waktu Sholat',
+        channelDescription: 'Alarm dan notifikasi waktu sholat otomatis',
         importance: Importance.max,
         priority: Priority.max,
         playSound: !isSilent,
@@ -113,32 +113,26 @@ class AdhanScheduler {
         audioAttributesUsage: AudioAttributesUsage.alarm,
         enableVibration: true,
         visibility: NotificationVisibility.public,
+        category: AndroidNotificationCategory.alarm,
       ),
     );
-  }
-
-  static Future<AndroidScheduleMode> _bestScheduleMode() async {
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    final canExact = await androidImpl?.canScheduleExactNotifications() ?? false;
-    return canExact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle;
   }
 
   static Future<String> scheduleTestAdhanIn5Seconds() async {
     await init();
     await ensurePermissions();
-    final mode = await _bestScheduleMode();
     final target = tz.TZDateTime.from(DateTime.now().add(const Duration(seconds: 5)).toUtc(), tz.UTC);
     try {
       await _plugin.zonedSchedule(
         999,
         'Waktu Sholat Dzuhur Telah Tiba (Tes)',
-        'Suara adzan otomatis siap berbunyi tepat pada waktu sholat.',
+        'Alarm adzan otomatis berbunyi tepat pada waktu sholat.',
         target,
         _buildNotificationDetails('Dzuhur', 'adzan', useCustomRaw: true),
-        androidScheduleMode: mode,
+        androidScheduleMode: AndroidScheduleMode.alarmClock,
         uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
       );
-      return 'OK ($mode • Custom Adzan)';
+      return 'OK (AlarmClock Custom Adzan)';
     } catch (e) {
       await _plugin.zonedSchedule(
         999,
@@ -146,16 +140,15 @@ class AdhanScheduler {
         'Pengingat waktu sholat otomatis aktif.',
         target,
         _buildNotificationDetails('Dzuhur', 'adzan', useCustomRaw: false),
-        androidScheduleMode: mode,
+        androidScheduleMode: AndroidScheduleMode.alarmClock,
         uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
       );
-      return 'OK Fallback ($e)';
+      return 'OK (AlarmClock Fallback: $e)';
     }
   }
 
   static Future<void> scheduleAllPrayers(PrayerTimes times) async {
     await init();
-    final schedMode = await _bestScheduleMode();
     final prefs = await SharedPreferences.getInstance();
     final entries = <int, MapEntry<String, DateTime>>{
       1: MapEntry('Subuh', times.fajr),
@@ -178,12 +171,23 @@ class AdhanScheduler {
           'Waktu Sholat ${e.value.key} Telah Tiba',
           'Mari tunaikan sholat ${e.value.key} tepat waktu.',
           tzTarget,
-          _buildNotificationDetails(e.value.key, mode),
-          androidScheduleMode: schedMode,
+          _buildNotificationDetails(e.value.key, mode, useCustomRaw: true),
+          androidScheduleMode: AndroidScheduleMode.alarmClock,
           uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-          matchDateTimeComponents: DateTimeComponents.time,
         );
-      } catch (_) {}
+      } catch (_) {
+        try {
+          await _plugin.zonedSchedule(
+            200 + e.key,
+            'Waktu Sholat ${e.value.key} Telah Tiba',
+            'Mari tunaikan sholat ${e.value.key} tepat waktu.',
+            tzTarget,
+            _buildNotificationDetails(e.value.key, mode, useCustomRaw: false),
+            androidScheduleMode: AndroidScheduleMode.alarmClock,
+            uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+          );
+        } catch (_) {}
+      }
     }
   }
 }
