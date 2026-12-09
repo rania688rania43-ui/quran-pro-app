@@ -90,7 +90,7 @@ jobs:
               <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
           """
           s = s.replace(">", ">" + perms, 1)
-          s = s.replace(".MainActivity", "com.ryanheise.audioservice.AudioServiceActivity")
+       s = re.sub(r'android:name="[^"]*MainActivity"', 'android:name="com.ryanheise.audioservice.AudioServiceActivity"', s)
           svc = """
               <service android:name="com.ryanheise.audioservice.AudioService" android:foregroundServiceType="mediaPlayback" android:exported="true">
                   <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>
@@ -114,7 +114,7 @@ jobs:
           s = s.replace("</application>", svc)
           open(p, "w").write(s)
 
-          import os
+       import os, re
           if os.path.exists("android/app/build.gradle.kts"):
               ag = open("android/app/build.gradle.kts").read()
               ag = ag.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
