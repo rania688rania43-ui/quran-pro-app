@@ -66,7 +66,7 @@ class TajwidHelper {
       return [TextSpan(text: text, style: baseStyle)];
     }
 
-    const nunOrTanwin = r'(?:ن[\u064B-\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649]?)';
+    const nunOrTanwin = r'(?:ن[\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649]?)';
     const nextVowel = r'(?:[\u0651]?[\u064B-\u0650\u0670](?![\u0652\u06E1]))?';
 
     final rules = <Map<String, dynamic>>[
