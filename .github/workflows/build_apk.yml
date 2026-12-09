@@ -39,7 +39,7 @@ jobs:
               except Exception:
                   pass
 
-          cur.execute("UPDATE verses SET text_indopak = text_uthmani WHERE text_uthmani IS NOT NULL AND text_uthmani != ''")
+          cur.execute("UPDATE verses SET text_indopak = text_uthmani WHERE text_uthmani IS NOT NULL AND LENGTH(text_uthmani) > 0")
 
           dot = chr(46)
           host = "api" + dot + "quran" + dot + "com"
