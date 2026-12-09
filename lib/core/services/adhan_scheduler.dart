@@ -94,13 +94,13 @@ class AdhanScheduler {
     return 'Titik GPS (${lat.toStringAsFixed(2)}, ${lng.toStringAsFixed(2)})';
   }
 
-  static NotificationDetails _buildNotificationDetails(String prayerName, String mode) {
-    final isAdzan = mode == 'adzan';
+  static NotificationDetails _buildNotificationDetails(String prayerName, String mode, {bool useCustomRaw = true}) {
+    final isAdzan = mode == 'adzan' && useCustomRaw;
     final isSilent = mode == 'silent';
     final rawSound = (prayerName == 'Subuh') ? 'adzan_subuh' : 'adzan_reguler';
     final channelId = isSilent
-        ? 'prayer_alert_silent_v8'
-        : (isAdzan ? 'prayer_alert_${rawSound}_v8' : 'prayer_alert_alarm_v8');
+        ? 'prayer_alert_silent_v9'
+        : (isAdzan ? 'prayer_alert_${rawSound}_v9' : 'prayer_alert_default_v9');
     return NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
@@ -123,19 +123,34 @@ class AdhanScheduler {
     return canExact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle;
   }
 
-  static Future<void> scheduleTestAdhanIn5Seconds() async {
+  static Future<String> scheduleTestAdhanIn5Seconds() async {
     await init();
+    await ensurePermissions();
     final mode = await _bestScheduleMode();
     final target = tz.TZDateTime.from(DateTime.now().add(const Duration(seconds: 5)).toUtc(), tz.UTC);
-    await _plugin.zonedSchedule(
-      999,
-      'Waktu Sholat Dzuhur Telah Tiba (Tes)',
-      'Suara adzan otomatis siap berbunyi tepat pada waktu sholat.',
-      target,
-      _buildNotificationDetails('Dzuhur', 'adzan'),
-      androidScheduleMode: mode,
-      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-    );
+    try {
+      await _plugin.zonedSchedule(
+        999,
+        'Waktu Sholat Dzuhur Telah Tiba (Tes)',
+        'Suara adzan otomatis siap berbunyi tepat pada waktu sholat.',
+        target,
+        _buildNotificationDetails('Dzuhur', 'adzan', useCustomRaw: true),
+        androidScheduleMode: mode,
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+      );
+      return 'OK ($mode • Custom Adzan)';
+    } catch (e) {
+      await _plugin.zonedSchedule(
+        999,
+        'Waktu Sholat Dzuhur Telah Tiba (Tes)',
+        'Pengingat waktu sholat otomatis aktif.',
+        target,
+        _buildNotificationDetails('Dzuhur', 'adzan', useCustomRaw: false),
+        androidScheduleMode: mode,
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+      );
+      return 'OK Fallback ($e)';
+    }
   }
 
   static Future<void> scheduleAllPrayers(PrayerTimes times) async {
