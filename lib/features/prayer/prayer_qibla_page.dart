@@ -183,9 +183,9 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   }
 
   void _showBellModeSheet(String prayerName, Color primary) {
-    final current = _prayerModes[prayerName] ?? 'adzan';
+    String selectedMode = _prayerModes[prayerName] ?? 'adzan';
     final options = [
-      {'mode': 'adzan', 'title': 'Suara Adzan', 'sub': prayerName == 'Subuh' ? 'Memutar adzan Subuh penuh' : 'Memutar adzan penuh', 'icon': Icons.mosque_rounded},
+      {'mode': 'adzan', 'title': 'Suara Adzan', 'sub': prayerName == 'Subuh' ? 'Memutar adzan Subuh penuh' : 'Memutar adzan penuh', 'icon': Icons.volume_up_rounded},
       {'mode': 'alarm', 'title': 'Alarm / Nada Standar HP', 'sub': 'Mengikuti nada alarm/notifikasi bawaan HP', 'icon': Icons.notifications_active_rounded},
       {'mode': 'silent', 'title': 'Hening / Getar Saja', 'sub': 'Menampilkan pengingat dengan getar tanpa suara', 'icon': Icons.vibration_rounded},
       {'mode': 'off', 'title': 'Nonaktif', 'sub': 'Tidak ada peringatan untuk waktu sholat ini', 'icon': Icons.notifications_off_outlined},
@@ -193,57 +193,86 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Pengingat Sholat $prayerName', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            const Divider(),
-            ...options.map((o) {
-              final m = o['mode'] as String;
-              final selected = m == current;
-              return ListTile(
-                dense: true,
-                leading: Icon(o['icon'] as IconData, color: selected ? primary : Colors.grey),
-                title: Text(o['title'] as String, style: TextStyle(fontWeight: selected ? FontWeight.bold : FontWeight.w500)),
-                subtitle: Text(o['sub'] as String, style: const TextStyle(fontSize: 11.5)),
-                trailing: selected ? Icon(Icons.check_circle_rounded, color: primary) : null,
-                onTap: () async {
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Pengingat Sholat $prayerName', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold)),
+              const Divider(),
+              ...options.map((o) {
+                final m = o['mode'] as String;
+                final isSel = m == selectedMode;
+                return InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () async {
+                    setModalState(() => selectedMode = m);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString('prayer_mode_$prayerName', m);
+                    if (mounted) setState(() => _prayerModes[prayerName] = m);
+                    if (_prayerTimes != null) await AdhanScheduler.scheduleAllPrayers(_prayerTimes!);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    child: Row(children: [
+                      Icon(o['icon'] as IconData, color: isSel ? primary : Colors.grey, size: 22),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(o['title'] as String, style: TextStyle(fontSize: 14, fontWeight: isSel ? FontWeight.bold : FontWeight.w500)),
+                        Text(o['sub'] as String, style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+                      ])),
+                      if (isSel) Icon(Icons.check_circle_rounded, color: primary, size: 20),
+                    ]),
+                  ),
+                );
+              }),
+              const Divider(),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.done_all_rounded, size: 17),
+                label: const Text('Terapkan ke Semua Waktu Sholat', style: TextStyle(fontSize: 12.5)),
+                onPressed: () async {
                   final prefs = await SharedPreferences.getInstance();
-                  await prefs.setString('prayer_mode_$prayerName', m);
-                  if (mounted) setState(() => _prayerModes[prayerName] = m);
+                  for (final k in _prayerModes.keys) {
+                    _prayerModes[k] = selectedMode;
+                    await prefs.setString('prayer_mode_$k', selectedMode);
+                  }
+                  if (mounted) setState(() {});
                   if (_prayerTimes != null) await AdhanScheduler.scheduleAllPrayers(_prayerTimes!);
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
-              );
-            }),
-            const Divider(),
-            TextButton.icon(
-              icon: const Icon(Icons.done_all_rounded, size: 18),
-              label: Text('Terapkan Mode Ini ke Semua Waktu Sholat (${options.firstWhere((e) => e['mode'] == current)['title']})', style: const TextStyle(fontSize: 12)),
-              onPressed: () async {
-                final prefs = await SharedPreferences.getInstance();
-                for (final k in _prayerModes.keys) {
-                  _prayerModes[k] = current;
-                  await prefs.setString('prayer_mode_$k', current);
-                }
-                if (mounted) setState(() {});
-                if (_prayerTimes != null) await AdhanScheduler.scheduleAllPrayers(_prayerTimes!);
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-            ),
-          ]),
+              ),
+            ]),
+          ),
         ),
       ),
     );
   }
 
   IconData _iconForMode(String mode) {
-    if (mode == 'adzan') return Icons.mosque_rounded;
+    if (mode == 'adzan') return Icons.volume_up_rounded;
     if (mode == 'alarm') return Icons.notifications_active_rounded;
     if (mode == 'silent') return Icons.vibration_rounded;
     return Icons.notifications_off_outlined;
+  }
+
+  String _labelForMode(String mode) {
+    if (mode == 'adzan') return 'Adzan';
+    if (mode == 'alarm') return 'Alarm';
+    if (mode == 'silent') return 'Hening';
+    return 'Mati';
+  }
+  String _nextPrayerBannerText(PrayerTimes t) {
+    final next = t.nextPrayer();
+    if (next == Prayer.fajr) return 'Subuh (${_fmt(t.fajr)})';
+    if (next == Prayer.sunrise) return 'Terbit (${_fmt(t.sunrise)})';
+    if (next == Prayer.dhuhr) return 'Dzuhur (${_fmt(t.dhuhr)})';
+    if (next == Prayer.asr) return 'Ashar (${_fmt(t.asr)})';
+    if (next == Prayer.maghrib) return 'Maghrib (${_fmt(t.maghrib)})';
+    if (next == Prayer.isha) return 'Isya (${_fmt(t.isha)})';
+    return 'Subuh (${_fmt(t.fajr)})';
   }
 
   String _fmt(DateTime dt) => '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
@@ -274,11 +303,11 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E5641),
         foregroundColor: Colors.white,
-        title: const Text('Adzan', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Adzan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         actions: [
           TextButton.icon(
             onPressed: _showLocationPicker,
-            icon: const Icon(Icons.location_on_outlined, color: Colors.white, size: 17),
+            icon: const Icon(Icons.location_on_outlined, color: Colors.white, size: 16),
             label: Text(_locationName.split(',').first, style: const TextStyle(color: Colors.white, fontSize: 12)),
           ),
         ],
@@ -295,7 +324,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]), borderRadius: BorderRadius.circular(18)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Sholat Berikutnya: ${t.nextPrayer().name.toUpperCase()}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
+                  Text('Sholat Berikutnya: ${_nextPrayerBannerText(t)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16.5)),
                   const SizedBox(height: 4),
                   Text(_locationName, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
                 ]),
@@ -325,15 +354,22 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
                     title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       Text(item['time']!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 14),
                       if (hasBell)
-                        IconButton(
-                          icon: Icon(_iconForMode(mode), color: mode == 'off' ? Colors.grey : primary, size: 22),
-                          tooltip: 'Ubah Pengingat $name',
-                          onPressed: () => _showBellModeSheet(name, primary),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => _showBellModeSheet(name, primary),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(_iconForMode(mode), color: mode == 'off' ? Colors.grey : primary, size: 20),
+                              const SizedBox(height: 1),
+                              Text(_labelForMode(mode), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: mode == 'off' ? Colors.grey : primary)),
+                            ]),
+                          ),
                         )
                       else
-                        const SizedBox(width: 48),
+                        const SizedBox(width: 44),
                     ]),
                   ),
                   const Divider(height: 1),
