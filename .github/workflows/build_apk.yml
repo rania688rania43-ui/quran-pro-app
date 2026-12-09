@@ -114,12 +114,18 @@ jobs:
           open(p, "w").write(s)
 
           import os
+          open("android/app/proguard-rules.pro", "w").write("""
+          -keep class com.dexterous.** { *; }
+          -keep class com.ryanheise.** { *; }
+          -keepclassmembers class * { @com.google.gson.annotations.SerializedName <fields>; }
+          -keepattributes Signature,InnerClasses,EnclosingMethod
+          """)
           if os.path.exists("android/app/build.gradle.kts"):
               ag = open("android/app/build.gradle.kts").read()
               ag = ag.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
+              ag = ag.replace("release {", "release {\n            proguardFiles(getDefaultProguardFile(\"proguard-android-optimize.txt\"), \"proguard-rules.pro\")")
               ag += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
               open("android/app/build.gradle.kts", "w").write(ag)
-
           if os.path.exists("android/build.gradle.kts"):
               root_g = open("android/build.gradle.kts").read()
               patch = "\nsubprojects { pluginManager.withPlugin(\"com.android.library\") { extensions.configure<com.android.build.gradle.BaseExtension> { compileSdkVersion(36) } }; tasks.matching { it.name.contains(\"lintVital\") }.configureEach { enabled = false } }\n"
