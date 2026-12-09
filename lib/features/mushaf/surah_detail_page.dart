@@ -394,15 +394,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   Widget _buildSurahHeader() {
     final showBasmalah = _currentSurah.id != 1 && _currentSurah.id != 9;
     final vocalizedTitle = (_currentSurah.id >= 1 && _currentSurah.id <= 114) ? _vocalizedSurahNames[_currentSurah.id - 1] : _currentSurah.nameArabic;
+    final headerBaseSize = _arabicFontSize > 28.0 ? 28.0 : _arabicFontSize;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]), borderRadius: BorderRadius.circular(20)),
       child: Column(children: [
-        Text(vocalizedTitle, style: TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize + 8, color: Colors.white, fontWeight: FontWeight.w500)),
+        Text(vocalizedTitle, style: TextStyle(fontFamily: 'LPMQ', fontSize: headerBaseSize + 8, color: Colors.white, fontWeight: FontWeight.w500)),
         Text('${_currentSurah.nameLatin} • ${_currentSurah.translationId}', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
         Text('${_currentSurah.revelationPlace.toUpperCase()} • ${_currentSurah.totalVerses} AYAT', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        if (showBasmalah) ...[const Divider(color: Colors.white24, height: 24), Text('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', style: TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize + 2, color: Colors.white, fontWeight: FontWeight.w400))],
+        if (showBasmalah) ...[const Divider(color: Colors.white24, height: 24), Text('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', style: TextStyle(fontFamily: 'LPMQ', fontSize: headerBaseSize + 2, color: Colors.white, fontWeight: FontWeight.w400))],
       ]),
     );
   }
