@@ -119,9 +119,6 @@ class AdhanScheduler {
     if (!(await androidImpl.canScheduleExactNotifications() ?? false)) {
       await androidImpl.requestExactAlarmsPermission();
     }
-    if (await Permission.ignoreBatteryOptimizations.isDenied) {
-      await Permission.ignoreBatteryOptimizations.request();
-    }
   }
 
   static PrayerTimes computePrayerTimes(double lat, double lng) {
@@ -219,7 +216,7 @@ class AdhanScheduler {
   static Future<void> scheduleTestAdhanIn5Seconds() async {
     await init();
     tz.initializeTimeZones();
-    final target = tz.TZDateTime.now(tz.local).add(const Duration(seconds: 5));
+    final target = tz.TZDateTime.from(DateTime.now().add(const Duration(seconds: 5)).toUtc(), tz.UTC);
     await _plugin.zonedSchedule(
       999,
       'Tes Notifikasi Adzan Berhasil',
@@ -250,7 +247,7 @@ class AdhanScheduler {
       if (mode == 'off') continue;
       var target = e.value.value;
       if (target.isBefore(now)) target = target.add(const Duration(days: 1));
-      final tzTarget = tz.TZDateTime.from(target, tz.local);
+      final tzTarget = tz.TZDateTime.from(target.toUtc(), tz.UTC);
       try {
         await _plugin.zonedSchedule(
           200 + e.key,
