@@ -48,24 +48,25 @@ class TajwidHelper {
     return ' \u06DD$digits';
   }
 
-  static String _stripTrailingNumber(String text) {
+  static String _cleanArabicText(String text) {
     return text
         .replaceAll(RegExp(r'<[^>]*>'), '')
         .replaceAll('\u0649\u0654', '\u0626')
         .replaceAll('\u0648\u0654', '\u0624')
         .replaceAll('\u0627\u0654', '\u0623')
-        .replaceAll(RegExp(r'[\u06D6-\u06ED]'), '')
+        .replaceAll(RegExp(r'[\u06D6-\u06ED\u08D3-\u08FF]'), '')
         .replaceAll(RegExp(r'[\s\u06DD\u0660-\u0669\u06F0-\u06F9]+$'), '')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
         .trim();
   }
 
   static List<TextSpan> buildTajwidSpans(String plainKemenagText, TextStyle baseStyle, bool enabled) {
-    final text = _stripTrailingNumber(plainKemenagText);
+    final text = _cleanArabicText(plainKemenagText);
     if (!enabled || text.isEmpty) {
       return [TextSpan(text: text, style: baseStyle)];
     }
 
-    const nunOrTanwin = r'(?:ن[\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649]?)';
+    const nunOrTanwin = r'(?:ن[\u064B-\u0652\u06E1]?|[\u0621-\u064A][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649]?)';
     const nextVowel = r'(?:[\u0651]?[\u064B-\u0650\u0670](?![\u0652\u06E1]))?';
 
     final rules = <Map<String, dynamic>>[
