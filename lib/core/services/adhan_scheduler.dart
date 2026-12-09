@@ -192,22 +192,21 @@ class AdhanScheduler {
   static NotificationDetails _buildNotificationDetails(String prayerName, String mode) {
     final isAdzan = mode == 'adzan';
     final isSilent = mode == 'silent';
-    final rawSound = (prayerName == 'Subuh') ? 'adzan_subuh' : 'adzan_reguler';
     final channelId = isSilent
-        ? 'prayer_alert_silent_v5'
-        : (isAdzan ? 'prayer_alert_${rawSound}_v5' : 'prayer_alert_alarm_v5');
+        ? 'prayer_alert_silent_v6'
+        : (isAdzan ? 'prayer_alert_adzan_v6' : 'prayer_alert_alarm_v6');
     return NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
-        isAdzan ? 'Suara Adzan ($prayerName)' : 'Pengingat Waktu Sholat',
+        'Pengingat Waktu Sholat',
         channelDescription: 'Notifikasi dan alarm waktu sholat otomatis',
         importance: Importance.max,
         priority: Priority.max,
         playSound: !isSilent,
-        sound: isAdzan ? RawResourceAndroidNotificationSound(rawSound) : null,
         audioAttributesUsage: AudioAttributesUsage.alarm,
         enableVibration: true,
         visibility: NotificationVisibility.public,
+        actions: isAdzan ? [const AndroidNotificationAction('stop_adhan', 'Stop Adzan', cancelNotification: true)] : [],
       ),
     );
   }
@@ -223,24 +222,26 @@ class AdhanScheduler {
     tz.initializeTimeZones();
     final mode = await _bestScheduleMode();
     final target = tz.TZDateTime.from(DateTime.now().add(const Duration(seconds: 5)).toUtc(), tz.UTC);
-    await _plugin.zonedSchedule(
-      999,
-      'Tes Notifikasi Adzan Berhasil',
-      'Suara adzan otomatis siap berbunyi tepat pada waktu sholat.',
-      target,
-      _buildNotificationDetails('Dzuhur', 'adzan'),
-      androidScheduleMode: mode,
-      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-    );
-    Future.delayed(const Duration(seconds: 5), () async {
-      await _plugin.show(
-        998,
+    try {
+      await _plugin.zonedSchedule(
+        999,
         'Waktu Sholat Dzuhur Telah Tiba (Tes)',
-        'Mari tunaikan sholat tepat waktu.',
+        'Notifikasi & suara adzan latar belakang aktif.',
+        target,
         _buildNotificationDetails('Dzuhur', 'adzan'),
+        androidScheduleMode: mode,
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
       );
-      await playBackgroundAdhan('audio/adzan_reguler.mp3');
-    });
+    } catch (_) {}
+    try {
+      await AndroidAlarmManager.oneShot(
+        const Duration(seconds: 5),
+        2,
+        adhanAlarmCallback,
+        exact: mode == AndroidScheduleMode.exactAllowWhileIdle,
+        wakeup: true,
+      );
+    } catch (_) {}
   }
 
   static Future<void> scheduleAllPrayers(PrayerTimes times) async {
