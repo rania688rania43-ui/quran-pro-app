@@ -140,6 +140,10 @@ jobs:
       - name: Unduh paket & Rakit APK Release
         run: |
           flutter pub get
+          mkdir -p android/app/src/main/res/raw
+          cp -f assets/audio/adzan_reguler* android/app/src/main/res/raw/adzan_reguler.mp3
+          cp -f assets/audio/adzan_subuh* android/app/src/main/res/raw/adzan_subuh.mp3
+          ls -lh android/app/src/main/res/raw/
           flutter build apk --release --no-shrink
 
       - name: Simpan hasil file APK untuk diunduh
