@@ -13,10 +13,10 @@ class AdhanScheduler {
   static final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
 
-  static const String _chAdzanReg = 'adhan_v6_reguler';
-  static const String _chAdzanSubuh = 'adhan_v6_subuh';
-  static const String _chAlarm = 'adhan_v6_alarm';
-  static const String _chSilent = 'adhan_v6_silent';
+  static const String _chAdzanReg = 'adhan_v7_reguler';
+  static const String _chAdzanSubuh = 'adhan_v7_subuh';
+  static const String _chAlarm = 'adhan_v7_alarm';
+  static const String _chSilent = 'adhan_v7_silent';
 
   static String _detectLocalTzName() {
     final offsetHours = DateTime.now().timeZoneOffset.inHours;
@@ -89,6 +89,12 @@ class AdhanScheduler {
     final coords = Coordinates(lat, lng);
     final params = CalculationMethod.singapore.getParameters();
     params.madhab = Madhab.shafi;
+    params.adjustments.fajr = 3;
+    params.adjustments.sunrise = -3;
+    params.adjustments.dhuhr = 2;
+    params.adjustments.asr = 3;
+    params.adjustments.maghrib = 2;
+    params.adjustments.isha = 2;
     final target = date ?? DateTime.now();
     return PrayerTimes(coords, DateComponents.from(target), params);
   }
