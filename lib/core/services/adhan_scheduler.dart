@@ -1,192 +1,276 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 class AdhanScheduler {
-  static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
-  static bool _initialized = false;
+  static final FlutterLocalNotificationsPlugin _notifications =
+      FlutterLocalNotificationsPlugin();
+
+  static const String _chAdzanReg = 'adhan_v6_reguler';
+  static const String _chAdzanSubuh = 'adhan_v6_subuh';
+  static const String _chAlarm = 'adhan_v6_alarm';
+  static const String _chSilent = 'adhan_v6_silent';
 
   static Future<void> init() async {
-    if (_initialized) return;
     tz.initializeTimeZones();
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    await _plugin.initialize(const InitializationSettings(android: androidInit));
-    _initialized = true;
-  }
-
-  static Future<void> ensurePermissions({BuildContext? context}) async {
-    await init();
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    if (androidImpl == null) return;
-    if (!(await androidImpl.areNotificationsEnabled() ?? false)) {
-      await androidImpl.requestNotificationsPermission();
+    try {
+      final tzInfo = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(tzInfo.identifier));
+    } catch (_) {
+      tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
     }
-    if (!(await androidImpl.canScheduleExactNotifications() ?? false)) {
-      await androidImpl.requestExactAlarmsPermission();
+
+    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const iosSettings = DarwinInitializationSettings(
+      requestAlertPermission: true,
+      requestBadgePermission: true,
+      requestSoundPermission: true,
+    );
+    await _notifications.initialize(
+      const InitializationSettings(android: androidSettings, iOS: iosSettings),
+    );
+
+    final androidPlugin = _notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin != null) {
+      await androidPlugin.requestNotificationsPermission();
+      await androidPlugin.requestExactAlarmsPermission();
+
+      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
+        _chAdzanReg,
+        'Adzan Waktu Shalat',
+        description: 'Suara adzan otomatis saat masuk waktu shalat',
+        importance: Importance.max,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound('adzan_reguler'),
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      ));
+      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
+        _chAdzanSubuh,
+        'Adzan Shalat Subuh',
+        description: 'Suara adzan Subuh otomatis saat masuk waktu Subuh',
+        importance: Importance.max,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound('adzan_subuh'),
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      ));
+      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
+        _chAlarm,
+        'Alarm Pengingat Shalat',
+        description: 'Nada alarm standar HP saat masuk waktu shalat',
+        importance: Importance.max,
+        playSound: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      ));
+      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
+        _chSilent,
+        'Pengingat Shalat Hening',
+        description: 'Notifikasi getar tanpa suara saat masuk waktu shalat',
+        importance: Importance.high,
+        playSound: false,
+        enableVibration: true,
+      ));
     }
   }
-
-  static PrayerTimes computePrayerTimes(double lat, double lng, [DateTime? date]) {
-    final targetDate = date ?? DateTime.now();
+  static PrayerTimes computePrayerTimes(double lat, double lng, {DateTime? date}) {
     final coords = Coordinates(lat, lng);
     final params = CalculationMethod.singapore.getParameters();
     params.madhab = Madhab.shafi;
-    return PrayerTimes(coords, DateComponents.from(targetDate), params);
+    final target = date ?? DateTime.now();
+    return PrayerTimes(coords, DateComponents.from(target), params);
   }
 
   static Future<void> syncLocationAndSchedule({bool forceGps = false, BuildContext? context}) async {
-    await ensurePermissions(context: context);
     final prefs = await SharedPreferences.getInstance();
     double lat = prefs.getDouble('saved_lat') ?? -6.2446;
     double lng = prefs.getDouble('saved_lng') ?? 106.7835;
-    String cityName = prefs.getString('saved_city_name') ?? 'Lokasi Otomatis (GPS)';
-    final hasSaved = prefs.containsKey('saved_lat');
-    final needsPreciseName = cityName.contains('Daerah Khusus');
-    final lastCheckMs = prefs.getInt('last_gps_check_ms') ?? 0;
-    final stale = DateTime.now().millisecondsSinceEpoch - lastCheckMs > 3 * 3600 * 1000;
 
-    if (forceGps || !hasSaved || needsPreciseName || stale) {
-      try {
-        LocationPermission perm = await Geolocator.checkPermission();
-        if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-        if (perm == LocationPermission.whileInUse || perm == LocationPermission.always) {
-          final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.medium);
-          final movedMeters = Geolocator.distanceBetween(lat, lng, pos.latitude, pos.longitude);
-          if (forceGps || !hasSaved || needsPreciseName || movedMeters > 3000) {
-            lat = pos.latitude;
-            lng = pos.longitude;
-            cityName = await _reverseGeocode(lat, lng);
-            await prefs.setDouble('saved_lat', lat);
-            await prefs.setDouble('saved_lng', lng);
-            await prefs.setString('saved_city_name', cityName);
-          }
-          await prefs.setInt('last_gps_check_ms', DateTime.now().millisecondsSinceEpoch);
-        }
-      } catch (_) {}
-    }
-
-    final times = computePrayerTimes(lat, lng);
-    await scheduleAllPrayers(times);
-  }
-
-  static Future<String> _reverseGeocode(double lat, double lng) async {
     try {
-      final dot = String.fromCharCode(46);
-      final uri = Uri.parse('https://nominatim${dot}openstreetmap${dot}org/reverse?format=json&lat=$lat&lon=$lng&zoom=14');
-      final req = await HttpClient().getUrl(uri);
-      req.headers.set('User-Agent', 'QuranDigitalApp/1.0');
-      final res = await req.close();
-      if (res.statusCode == 200) {
-        final data = jsonDecode(await res.transform(utf8.decoder).join());
-        final addr = data['address'] ?? {};
-        final sub = (addr['suburb'] ?? addr['village'] ?? addr['neighbourhood'] ?? addr['city_district'] ?? '').toString();
-        final city = (addr['city'] ?? addr['municipality'] ?? addr['county'] ?? addr['state'] ?? '').toString();
-        final parts = [sub, city].where((s) => s.isNotEmpty).toList();
-        if (parts.isNotEmpty) return parts.join(', ');
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (serviceEnabled) {
+        LocationPermission permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.whileInUse ||
+            permission == LocationPermission.always) {
+          Position? pos;
+          if (!forceGps) {
+            pos = await Geolocator.getLastKnownPosition();
+          }
+          pos ??= await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              timeLimit: Duration(seconds: 8),
+            ),
+          );
+          lat = pos.latitude;
+          lng = pos.longitude;
+          await prefs.setDouble('saved_lat', lat);
+          await prefs.setDouble('saved_lng', lng);
+
+          try {
+            final placemarks = await placemarkFromCoordinates(lat, lng);
+            if (placemarks.isNotEmpty) {
+              final p = placemarks.first;
+              final sub = (p.subLocality != null && p.subLocality!.isNotEmpty) ? p.subLocality : p.locality;
+              final city = (p.subAdministrativeArea != null && p.subAdministrativeArea!.isNotEmpty)
+                  ? p.subAdministrativeArea
+                  : p.administrativeArea;
+              final full = [sub, city].where((e) => e != null && e.isNotEmpty).join(', ');
+              if (full.isNotEmpty) {
+                await prefs.setString('saved_city_name', full);
+              }
+            }
+          } catch (_) {}
+        }
       }
     } catch (_) {}
-    return 'Titik GPS (${lat.toStringAsFixed(2)}, ${lng.toStringAsFixed(2)})';
+
+    final pt = computePrayerTimes(lat, lng);
+    await scheduleAllPrayers(pt);
   }
-  static NotificationDetails _buildNotificationDetails(String prayerName, String mode, {bool useCustomRaw = true}) {
-    final isAdzan = mode == 'adzan' && useCustomRaw;
-    final isSilent = mode == 'silent';
-    final rawSound = (prayerName == 'Subuh') ? 'adzan_subuh' : 'adzan_reguler';
-    final channelId = isSilent
-        ? 'prayer_alarm_silent_v13'
-        : (isAdzan ? 'prayer_alarm_${rawSound}_v13' : 'prayer_alarm_sys_v13');
+
+  static NotificationDetails _detailsForMode(String prayerName, String mode, {bool fallbackSystemSound = false}) {
+    if (mode == 'silent') {
+      return const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _chSilent,
+          'Pengingat Shalat Hening',
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: false,
+          enableVibration: true,
+        ),
+        iOS: DarwinNotificationDetails(presentSound: false),
+      );
+    }
+    if (mode == 'alarm' || fallbackSystemSound) {
+      return const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _chAlarm,
+          'Alarm Pengingat Shalat',
+          importance: Importance.max,
+          priority: Priority.max,
+          playSound: true,
+          fullScreenIntent: true,
+          audioAttributesUsage: AudioAttributesUsage.alarm,
+        ),
+        iOS: DarwinNotificationDetails(presentSound: true),
+      );
+    }
+    final isSubuh = prayerName == 'Subuh';
     return NotificationDetails(
       android: AndroidNotificationDetails(
-        channelId,
-        isAdzan ? 'Alarm Adzan ($prayerName)' : 'Pengingat Waktu Sholat',
-        channelDescription: 'Alarm dan notifikasi waktu sholat otomatis',
+        isSubuh ? _chAdzanSubuh : _chAdzanReg,
+        isSubuh ? 'Adzan Shalat Subuh' : 'Adzan Waktu Shalat',
         importance: Importance.max,
         priority: Priority.max,
-        playSound: !isSilent,
-        sound: isAdzan ? RawResourceAndroidNotificationSound(rawSound) : null,
+        playSound: true,
+        fullScreenIntent: true,
+        sound: RawResourceAndroidNotificationSound(isSubuh ? 'adzan_subuh' : 'adzan_reguler'),
         audioAttributesUsage: AudioAttributesUsage.alarm,
-        enableVibration: true,
-        visibility: NotificationVisibility.public,
-        category: AndroidNotificationCategory.alarm,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentSound: true,
+        sound: isSubuh ? 'adzan_subuh.mp3' : 'adzan_reguler.mp3',
       ),
     );
   }
-
-  static Future<String> scheduleTestAdhanIn5Seconds() async {
-    await init();
-    await ensurePermissions();
-    final target = tz.TZDateTime.from(DateTime.now().add(const Duration(seconds: 5)).toUtc(), tz.UTC);
+  static Future<void> _zonedScheduleSafe({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+    required String prayerName,
+    required String mode,
+  }) async {
     try {
-      await _plugin.zonedSchedule(
-        999,
-        'Waktu Sholat Dzuhur Telah Tiba (Tes)',
-        'Alarm adzan otomatis berbunyi tepat pada waktu sholat.',
-        target,
-        _buildNotificationDetails('Dzuhur', 'adzan', useCustomRaw: true),
+      await _notifications.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDate,
+        _detailsForMode(prayerName, mode),
         androidScheduleMode: AndroidScheduleMode.alarmClock,
-        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
       );
-      return 'OK (AlarmClock Suara Adzan Aktif)';
-    } catch (e) {
-      await _plugin.zonedSchedule(
-        999,
-        'Waktu Sholat Dzuhur Telah Tiba (Tes)',
-        'Pengingat waktu sholat otomatis aktif.',
-        target,
-        _buildNotificationDetails('Dzuhur', 'adzan', useCustomRaw: false),
+    } catch (_) {
+      await _notifications.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDate,
+        _detailsForMode(prayerName, mode, fallbackSystemSound: true),
         androidScheduleMode: AndroidScheduleMode.alarmClock,
-        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
       );
-      return 'OK (AlarmClock Fallback: $e)';
     }
   }
 
-  static Future<void> scheduleAllPrayers(PrayerTimes times) async {
-    await init();
+  static Future<void> scheduleAllPrayers(PrayerTimes todayTimes) async {
+    await _notifications.cancelAll();
     final prefs = await SharedPreferences.getInstance();
-    final entries = <int, MapEntry<String, DateTime>>{
-      1: MapEntry('Subuh', times.fajr),
-      2: MapEntry('Dzuhur', times.dhuhr),
-      3: MapEntry('Ashar', times.asr),
-      4: MapEntry('Maghrib', times.maghrib),
-      5: MapEntry('Isya', times.isha),
-    };
+    final lat = prefs.getDouble('saved_lat') ?? -6.2446;
+    final lng = prefs.getDouble('saved_lng') ?? 106.7835;
     final now = DateTime.now();
-    for (final e in entries.entries) {
-      await _plugin.cancel(200 + e.key);
-      final mode = prefs.getString('prayer_mode_${e.value.key}') ?? 'adzan';
-      if (mode == 'off') continue;
-      var target = e.value.value;
-      if (target.isBefore(now)) target = target.add(const Duration(days: 1));
-      final tzTarget = tz.TZDateTime.from(target.toUtc(), tz.UTC);
-      try {
-        await _plugin.zonedSchedule(
-          200 + e.key,
-          'Waktu Sholat ${e.value.key} Telah Tiba',
-          'Mari tunaikan sholat ${e.value.key} tepat waktu.',
-          tzTarget,
-          _buildNotificationDetails(e.value.key, mode, useCustomRaw: true),
-          androidScheduleMode: AndroidScheduleMode.alarmClock,
-          uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-        );
-      } catch (_) {
-        try {
-          await _plugin.zonedSchedule(
-            200 + e.key,
-            'Waktu Sholat ${e.value.key} Telah Tiba',
-            'Mari tunaikan sholat ${e.value.key} tepat waktu.',
-            tzTarget,
-            _buildNotificationDetails(e.value.key, mode, useCustomRaw: false),
-            androidScheduleMode: AndroidScheduleMode.alarmClock,
-            uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+
+    for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
+      final targetDate = now.add(Duration(days: dayOffset));
+      final pt = dayOffset == 0 ? todayTimes : computePrayerTimes(lat, lng, date: targetDate);
+      final items = [
+        {'id': 101 + dayOffset * 10, 'name': 'Subuh', 'time': pt.fajr},
+        {'id': 102 + dayOffset * 10, 'name': 'Dzuhur', 'time': pt.dhuhr},
+        {'id': 103 + dayOffset * 10, 'name': 'Ashar', 'time': pt.asr},
+        {'id': 104 + dayOffset * 10, 'name': 'Maghrib', 'time': pt.maghrib},
+        {'id': 105 + dayOffset * 10, 'name': 'Isya', 'time': pt.isha},
+      ];
+
+      for (final item in items) {
+        final name = item['name'] as String;
+        final mode = prefs.getString('prayer_mode_$name') ?? 'adzan';
+        if (mode == 'off') continue;
+
+        final time = item['time'] as DateTime;
+        if (time.isAfter(now)) {
+          await _zonedScheduleSafe(
+            id: item['id'] as int,
+            title: 'Waktu Shalat $name telah masuk',
+            body: 'Mari tunaikan shalat $name tepat waktu.',
+            scheduledDate: tz.TZDateTime.from(time, tz.local),
+            prayerName: name,
+            mode: mode,
           );
-        } catch (_) {}
+        }
       }
     }
+  }
+
+  static Future<String> scheduleTestAdhanIn5Seconds() async {
+    final target = tz.TZDateTime.now(tz.local).add(const Duration(seconds: 5));
+    if (Platform.isAndroid) {
+      final androidPlugin = _notifications
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.requestNotificationsPermission();
+      await androidPlugin?.requestExactAlarmsPermission();
+    }
+    await _zonedScheduleSafe(
+      id: 999,
+      title: 'Tes Adzan Otomatis',
+      body: 'Alhamdulillah, pengingat waktu shalat berfungsi!',
+      scheduledDate: target,
+      prayerName: 'Dzuhur',
+      mode: 'adzan',
+    );
+    return 'Terjadwal 5 detik dari sekarang';
   }
 }
