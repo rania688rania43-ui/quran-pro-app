@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,7 +38,6 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   int _lastVerseNumber = 1;
 
   static const Color _darkGreen = Color(0xFF1E5641);
-  static const Color _goldActive = Color(0xFFFFD54F);
 
   static const List<String> _vocalizedSurahNames = [
     'الْفَاتِحَةِ', 'الْبَقَرَةِ', 'اٰلِ عِمْرٰنَ', 'النِّسَاۤءِ', 'الْمَاۤئِدَةِ', 'الْاَنْعَامِ', 'الْاَعْرَافِ', 'الْاَنْفَالِ', 'التَّوْبَةِ', 'يُوْنُسَ',
@@ -214,25 +214,45 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
         onTap: _openLastRead,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          height: 92,
           decoration: BoxDecoration(
             gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Terakhir Baca', style: TextStyle(color: Colors.white70, fontSize: 11)),
-              const SizedBox(height: 2),
-              Text('QS. $_lastSurahName • Ayat $_lastVerseNumber', style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: _goldActive, borderRadius: BorderRadius.circular(20)),
-                child: const Text('Lanjutkan Membaca →', style: TextStyle(color: Color(0xFF1E3A2F), fontSize: 11, fontWeight: FontWeight.bold)),
-              ),
-            ])),
-            const Icon(Icons.menu_book_rounded, color: Colors.white24, size: 42),
-          ]),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Stack(
+              children: [
+                Positioned.fill(child: CustomPaint(painter: _IslamicPatternPainter())),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                  child: Row(children: [
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('Terakhir Baca', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                        const SizedBox(height: 2),
+                        Text(
+                          'QS. $_lastSurahName • Ayat $_lastVerseNumber',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                          child: const Text('Lanjutkan Membaca →', style: TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    )),
+                    const Icon(Icons.menu_book_rounded, color: Colors.white24, size: 42),
+                  ]),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -337,7 +357,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                           const Icon(Icons.volume_up_rounded, color: Colors.white, size: 17),
                           const SizedBox(width: 8),
                           Expanded(child: Text('Sedang Memutar: QS. ${sObj.nameLatin} Ayat $activeVNum', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
-                          const Text('Kembali ➔', style: TextStyle(color: Colors.amberAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+                          const Text('Kembali ➔', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                         ]),
                       ),
                     );
@@ -346,7 +366,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                 if (!_showSurahFilter && _bottomNavIndex == 0) _buildLastReadBanner(),
                 if (_bottomNavIndex == 0) ...[
                   SizedBox(
-                    height: 38,
+                    height: 36,
                     child: TabBar(
                       controller: _tabController,
                       indicatorColor: _darkGreen,
@@ -467,7 +487,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                                 final vNum = int.tryParse(parts.length > 1 ? parts[1] : '1') ?? 1;
                                 final surahObj = _surahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surat $sId', translationId: '', revelationPlace: '', totalVerses: 7));
                                 return ListTile(
-                                  leading: const Icon(Icons.bookmark, color: Colors.orange),
+                                  leading: const Icon(Icons.bookmark, color: _darkGreen),
                                   title: Text('${surahObj.nameLatin} • Ayat $vNum', style: const TextStyle(fontWeight: FontWeight.bold)),
                                   onTap: () => _openSurahById(sId, surahObj.nameLatin, verseNumber: vNum),
                                 );
@@ -487,31 +507,27 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
               child: Row(
                 children: [
                   _BottomMenuTile(
-                    icon: Icons.menu_book_rounded,
+                    iconWidget: Icon(Icons.menu_book_rounded, color: _bottomNavIndex == 0 ? Colors.white : Colors.white54, size: 22),
                     label: 'Al-Qur\'an',
                     isActive: _bottomNavIndex == 0,
-                    activeColor: _goldActive,
                     onTap: () => setState(() => _bottomNavIndex = 0),
                   ),
                   _BottomMenuTile(
-                    icon: Icons.mosque_rounded,
+                    iconWidget: _RukuIcon(color: _bottomNavIndex == 1 ? Colors.white : Colors.white54, size: 22),
                     label: 'Shalat',
                     isActive: _bottomNavIndex == 1,
-                    activeColor: _goldActive,
                     onTap: () => setState(() => _bottomNavIndex = 1),
                   ),
                   _BottomMenuTile(
-                    icon: Icons.headphones_rounded,
+                    iconWidget: Icon(Icons.headphones_rounded, color: _bottomNavIndex == 2 ? Colors.white : Colors.white54, size: 22),
                     label: 'Playlist',
                     isActive: _bottomNavIndex == 2,
-                    activeColor: _goldActive,
                     onTap: () => setState(() => _bottomNavIndex = 2),
                   ),
                   _BottomMenuTile(
-                    icon: Icons.explore_rounded,
+                    iconWidget: Icon(Icons.explore_rounded, color: _bottomNavIndex == 3 ? Colors.white : Colors.white54, size: 22),
                     label: 'Arah Kiblat',
                     isActive: _bottomNavIndex == 3,
-                    activeColor: _goldActive,
                     onTap: () => setState(() => _bottomNavIndex = 3),
                   ),
                 ],
@@ -525,30 +541,28 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
 }
 
 class _BottomMenuTile extends StatelessWidget {
-  final IconData icon;
+  final Widget iconWidget;
   final String label;
   final bool isActive;
-  final Color activeColor;
   final VoidCallback onTap;
 
   const _BottomMenuTile({
-    required this.icon,
+    required this.iconWidget,
     required this.label,
     required this.isActive,
-    required this.activeColor,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? activeColor : Colors.white70;
+    final color = isActive ? Colors.white : Colors.white54;
     return Expanded(
       child: InkWell(
         onTap: onTap,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: color, size: 22),
+            iconWidget,
             const SizedBox(height: 3),
             Text(
               label,
@@ -565,4 +579,87 @@ class _BottomMenuTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _RukuIcon extends StatelessWidget {
+  final Color color;
+  final double size;
+  const _RukuIcon({required this.color, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(size: Size(size, size), painter: _RukuPainter(color));
+  }
+}
+
+class _RukuPainter extends CustomPainter {
+  final Color color;
+  _RukuPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final headPaint = Paint()..color = color..style = PaintingStyle.fill;
+    final bodyPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.115
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Kepala menghadap ke depan saat ruku
+    canvas.drawCircle(Offset(w * 0.22, h * 0.43), w * 0.115, headPaint);
+
+    // Punggung membungkuk 90 derajat & kaki berdiri tegak
+    final torsoLeg = Path()
+      ..moveTo(w * 0.35, h * 0.43)
+      ..lineTo(w * 0.72, h * 0.43)
+      ..lineTo(w * 0.72, h * 0.88);
+    canvas.drawPath(torsoLeg, bodyPaint);
+
+    // Tangan bertumpu pada lutut
+    final arm = Path()
+      ..moveTo(w * 0.43, h * 0.43)
+      ..lineTo(w * 0.56, h * 0.67)
+      ..lineTo(w * 0.71, h * 0.67);
+    canvas.drawPath(arm, bodyPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RukuPainter oldDelegate) => oldDelegate.color != color;
+}
+
+class _IslamicPatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = Colors.white.withOpacity(0.07)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+
+    const spacing = 36.0;
+    for (double x = size.width * 0.42; x < size.width + spacing; x += spacing) {
+      for (double y = 0; y < size.height + spacing; y += spacing) {
+        final c = Offset(x, y);
+        canvas.drawCircle(c, 13, p);
+        final path = Path();
+        for (int i = 0; i < 8; i++) {
+          final a = i * math.pi / 4;
+          final r = i.isEven ? 15.0 : 7.0;
+          final pt = Offset(c.dx + r * math.cos(a), c.dy + r * math.sin(a));
+          if (i == 0) {
+            path.moveTo(pt.dx, pt.dy);
+          } else {
+            path.lineTo(pt.dx, pt.dy);
+          }
+        }
+        path.close();
+        canvas.drawPath(path, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
