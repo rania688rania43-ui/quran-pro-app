@@ -53,6 +53,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     QuranAudioService.instance.currentSurahId.addListener(_onAudioSurahChanged);
     QuranAudioService.instance.currentVerse.addListener(_onAudioVerseChanged);
   }
+
   void _trackVisibleVerse() {
     if (_isJumping || _isPageMode || _verses.isEmpty) return;
     for (final v in _verses) {
@@ -84,7 +85,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       _triggerVerseBlink(targetVerse);
     });
   }
-
   Future<void> _triggerVerseBlink(int verseNum) async {
     for (int i = 0; i < 6; i++) {
       await Future.delayed(const Duration(milliseconds: 320));
@@ -96,6 +96,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     }
     if (mounted) setState(() { _blinkVerseNumber = null; _blinkOn = false; });
   }
+
   Future<void> _loadVerses(Surah targetSurah, {int targetVerse = 1}) async {
     setState(() => _isLoading = true);
     if (_allSurahs.isEmpty) _allSurahs = await DatabaseHelper.instance.getAllSurahs();
@@ -122,6 +123,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     });
     if (targetVerse > 1) _jumpToFocusedVerse();
   }
+
   Future<void> _onAudioSurahChanged() async {
     final newSurahId = QuranAudioService.instance.currentSurahId.value;
     if (newSurahId != _currentSurah.id && mounted) {
@@ -211,6 +213,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
+
   void _showSpeedDialog() {
     const options = [{'label': 'Lambat (0.75x)', 'val': 0.75}, {'label': 'Normal (1.0x)', 'val': 1.0}, {'label': 'Agak Cepat (1.25x)', 'val': 1.25}, {'label': 'Cepat (1.5x)', 'val': 1.5}];
     showDialog(
@@ -242,7 +245,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
-
   void _showStopLimitSheet() {
     int selectedVerse = _currentSurah.totalVerses;
     showModalBottomSheet(
@@ -268,6 +270,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
+
   void _showVerseActions(Verse verse) {
     final isBookmarked = _bookmarks.contains('${_currentSurah.id}:${verse.verseNumber}');
     showModalBottomSheet(
@@ -285,6 +288,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
+
   Future<void> _updateArabicFontSize(double newVal, void Function(void Function()) setModalState) async {
     final clamped = newVal.clamp(20.0, 42.0);
     setModalState(() => _arabicFontSize = clamped);
@@ -354,7 +358,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
-
   @override
   void dispose() {
     QuranAudioService.instance.currentSurahId.removeListener(_onAudioSurahChanged);
@@ -369,6 +372,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     _loadVerses(nextSurah, targetVerse: 1);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text('Lanjut ke QS. ${nextSurah.nameLatin}')));
   }
+
   static const List<String> _vocalizedSurahNames = [
     'الْفَاتِحَةِ', 'الْبَقَرَةِ', 'اٰلِ عِمْرٰنَ', 'النِّسَاۤءِ', 'الْمَاۤئِدَةِ', 'الْاَنْعَامِ', 'الْاَعْرَافِ', 'الْاَنْفَالِ', 'التَّوْبَةِ', 'يُوْنُسَ',
     'هُوْدٍ', 'يُوْسُفَ', 'الرَّعْدِ', 'اِبْرٰهِيْمَ', 'الْحِجْرِ', 'النَّحْلِ', 'الْاِسْرَاۤءِ', 'الْكَهْفِ', 'مَرْيَمَ', 'طٰهٰ',
@@ -392,22 +396,58 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   }
 
   Widget _buildSurahHeader() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final showBasmalah = _currentSurah.id != 1 && _currentSurah.id != 9;
     final vocalizedTitle = (_currentSurah.id >= 1 && _currentSurah.id <= 114) ? _vocalizedSurahNames[_currentSurah.id - 1] : _currentSurah.nameArabic;
     final headerBaseSize = _arabicFontSize > 28.0 ? 28.0 : _arabicFontSize;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]), borderRadius: BorderRadius.circular(20)),
+    final titleColor = isDark ? const Color(0xFFF2EFE9) : const Color(0xFF1E5641);
+    final subColor = isDark ? Colors.white70 : const Color(0xFF4A5550);
+    final lineColor = isDark ? Colors.white24 : const Color(0xFF1E5641).withOpacity(0.28);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
       child: Column(children: [
-        Text(vocalizedTitle, style: TextStyle(fontFamily: 'LPMQ', fontSize: headerBaseSize + 8, color: Colors.white, fontWeight: FontWeight.w500)),
-        Text('${_currentSurah.nameLatin} • ${_currentSurah.translationId}', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-        Text('${_currentSurah.revelationPlace.toUpperCase()} • ${_currentSurah.totalVerses} AYAT', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        if (showBasmalah) ...[const Divider(color: Colors.white24, height: 24), Text('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', style: TextStyle(fontFamily: 'LPMQ', fontSize: headerBaseSize + 2, color: Colors.white, fontWeight: FontWeight.w400))],
+        Text(
+          vocalizedTitle,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontFamily: 'LPMQ', fontSize: headerBaseSize + 8, color: titleColor, fontWeight: FontWeight.w500),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '${_currentSurah.nameLatin} • ${_currentSurah.translationId}',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: titleColor, fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '${_currentSurah.revelationPlace.toUpperCase()} • ${_currentSurah.totalVerses} AYAT',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: subColor, fontSize: 11.5, letterSpacing: 0.6),
+        ),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: Divider(color: lineColor, thickness: 1)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Transform.rotate(
+              angle: 0.785398,
+              child: Container(width: 6, height: 6, color: titleColor.withOpacity(0.55)),
+            ),
+          ),
+          Expanded(child: Divider(color: lineColor, thickness: 1)),
+        ]),
+        if (showBasmalah) ...[
+          const SizedBox(height: 14),
+          Text(
+            'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontFamily: 'LPMQ', fontSize: headerBaseSize + 2, color: titleColor, fontWeight: FontWeight.w400),
+          ),
+          const SizedBox(height: 4),
+        ],
       ]),
     );
   }
-
   String _verseArabicSource(Verse v) {
     return _rasmType == 'indopak' && v.textIndopak.isNotEmpty ? v.textIndopak : v.textUthmani;
   }
@@ -467,15 +507,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E5641),
         foregroundColor: Colors.white,
+        titleSpacing: 0,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_currentSurah.nameLatin, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: Colors.white)),
-          if (focusedVerseObj != null) Text('Halaman ${focusedVerseObj.page} • Juz ${focusedVerseObj.juz}', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          Text(_currentSurah.nameLatin, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5, color: Colors.white)),
+          if (focusedVerseObj != null) Text('Halaman ${focusedVerseObj.page} • Juz ${focusedVerseObj.juz}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white70)),
         ]),
         actions: [
-          IconButton(icon: const Icon(Icons.alt_route_rounded), tooltip: 'Pergi ke Surah/Juz/Halaman', onPressed: _showJumpToDialog),
-          IconButton(icon: Icon(_isPageMode ? Icons.view_agenda_outlined : Icons.auto_stories_outlined), onPressed: () { final backToBaris = _isPageMode; setState(() => _isPageMode = !_isPageMode); if (backToBaris) _jumpToFocusedVerse(); }),
-          if (widget.onToggleTheme != null) IconButton(icon: const Icon(Icons.brightness_6_rounded), onPressed: widget.onToggleTheme),
-          IconButton(icon: const Icon(Icons.settings_outlined), onPressed: _showReadingSettings),
+          IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.alt_route_rounded), tooltip: 'Pergi ke Surah/Juz/Halaman', onPressed: _showJumpToDialog),
+          IconButton(visualDensity: VisualDensity.compact, icon: Icon(_isPageMode ? Icons.view_agenda_outlined : Icons.auto_stories_outlined), onPressed: () { final backToBaris = _isPageMode; setState(() => _isPageMode = !_isPageMode); if (backToBaris) _jumpToFocusedVerse(); }),
+          if (widget.onToggleTheme != null) IconButton(visualDensity: VisualDensity.compact, icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined), onPressed: widget.onToggleTheme),
+          IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.settings_outlined), onPressed: _showReadingSettings),
         ],
       ),
       body: NotificationListener<OverscrollNotification>(
