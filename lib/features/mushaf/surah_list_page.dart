@@ -289,7 +289,10 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
         if (_showSurahFilter) {
           setState(() { _showSurahFilter = false; _filterCtrl.clear(); _surahQuery = ''; });
         } else if (_bottomNavIndex != 0) {
-          setState(() => _bottomNavIndex = 0);
+          setState(() {
+            _bottomNavIndex = 0;
+            _tabController.index = 0;
+          });
         } else if (_tabController.index != 0) {
           _tabController.animateTo(0);
         } else {
@@ -423,6 +426,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                   Expanded(
                     child: TabBarView(controller: _tabController, children: [
                       ListView.separated(
+                        key: const PageStorageKey<String>('surah_list_scroll'),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         itemCount: filteredSurahs.length,
                         separatorBuilder: (_, __) => const Divider(height: 1),
@@ -469,6 +473,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                         },
                       ),
                       ListView.separated(
+                        key: const PageStorageKey<String>('juz_list_scroll'),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         itemCount: _juzList.length,
                         separatorBuilder: (_, __) => const Divider(height: 1),
@@ -485,6 +490,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                       _bookmarks.isEmpty
                           ? const Center(child: Text('Belum ada ayat yang ditandai.', style: TextStyle(color: Colors.grey)))
                           : ListView.separated(
+                              key: const PageStorageKey<String>('bookmark_list_scroll'),
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                               itemCount: _bookmarks.length,
                               separatorBuilder: (_, __) => const Divider(height: 1),
@@ -517,7 +523,14 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     icon: Icons.menu_book_rounded,
                     label: 'Al-Qur\'an',
                     isActive: _bottomNavIndex == 0,
-                    onTap: () => setState(() => _bottomNavIndex = 0),
+                    onTap: () {
+                      if (_bottomNavIndex != 0) {
+                        setState(() {
+                          _bottomNavIndex = 0;
+                          _tabController.index = 0;
+                        });
+                      }
+                    },
                   ),
                   _BottomMenuTile(
                     icon: Icons.mosque_rounded,
