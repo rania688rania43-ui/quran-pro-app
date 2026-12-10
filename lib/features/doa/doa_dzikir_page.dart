@@ -21,7 +21,6 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
   bool _wasAligned = false;
 
   static const Color _darkGreen = Color(0xFF1E5641);
-  static const Color _goldActive = Color(0xFFFFD54F);
 
   @override
   void initState() {
@@ -78,20 +77,38 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
           child: Column(children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              width: double.infinity,
+              height: 92,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Row(children: [
-                const Icon(Icons.explore_outlined, color: _goldActive, size: 30),
-                const SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(_cityName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-                  const SizedBox(height: 2),
-                  Text('Arah Ka\'bah ${_qiblaAngle.toStringAsFixed(1)}° (${_cardinalLabel(_qiblaAngle)})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                ])),
-              ]),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: CustomPaint(painter: _QiblaPatternPainter())),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                      child: Row(children: [
+                        const Icon(Icons.explore_outlined, color: Colors.white, size: 30),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text('Kompas Penunjuk Kiblat', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                            const SizedBox(height: 2),
+                            Text(_cityName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16.5)),
+                            const SizedBox(height: 2),
+                            Text('Arah Ka\'bah ${_qiblaAngle.toStringAsFixed(1)}° (${_cardinalLabel(_qiblaAngle)})', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                          ],
+                        )),
+                      ]),
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             if (needsCal)
@@ -112,7 +129,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                isAligned ? '✓ Menghadap Arah Ka\'bah' : 'Putar HP hingga panah emas lurus ke atas (${diff.abs().toStringAsFixed(0)}°)',
+                isAligned ? '✓ Menghadap Arah Ka\'bah' : 'Putar HP hingga panah lurus ke atas (${diff.abs().toStringAsFixed(0)}°)',
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isAligned ? Colors.white : primary),
               ),
             ),
@@ -128,7 +145,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                     tickColor: isDark ? Colors.white38 : Colors.black26,
                   ),
                 ),
-                const Positioned(top: 0, child: Icon(Icons.arrow_drop_down_rounded, size: 34, color: Color(0xFFD4AF37))),
+                const Positioned(top: 0, child: Icon(Icons.arrow_drop_down_rounded, size: 34, color: _darkGreen)),
                 Transform.rotate(
                   angle: angleRad,
                   child: SizedBox(
@@ -140,11 +157,11 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                         child: Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1A1A1A),
+                            color: _darkGreen,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFD4AF37), width: 1.6),
+                            border: Border.all(color: Colors.white, width: 1.6),
                           ),
-                          child: const Icon(Icons.mosque_rounded, color: Color(0xFFD4AF37), size: 17),
+                          child: const Icon(Icons.mosque_rounded, color: Colors.white, size: 17),
                         ),
                       ),
                       CustomPaint(
@@ -159,7 +176,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                   height: 15,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFFD4AF37),
+                    color: _darkGreen,
                     border: Border.all(color: Colors.white, width: 2.5),
                   ),
                 ),
@@ -180,7 +197,6 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
       },
     );
   }
-
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
@@ -246,7 +262,7 @@ class _QiblaDialPainter extends CustomPainter {
       final isMajor = deg % 90 == 0;
       final p1 = Offset(center.dx + (radius - (isMajor ? 12 : 7)) * math.cos(rad), center.dy + (radius - (isMajor ? 12 : 7)) * math.sin(rad));
       final p2 = Offset(center.dx + (radius - 2) * math.cos(rad), center.dy + (radius - 2) * math.sin(rad));
-      canvas.drawLine(p1, p2, Paint()..color = isMajor ? const Color(0xFFD4AF37) : tickColor..strokeWidth = isMajor ? 2.2 : 1.1);
+      canvas.drawLine(p1, p2, Paint()..color = isMajor ? _darkGreen : tickColor..strokeWidth = isMajor ? 2.2 : 1.1);
     }
   }
 
@@ -268,7 +284,7 @@ class _QiblaNeedlePainter extends CustomPainter {
       ..lineTo(cx - 10, cy)
       ..lineTo(cx + 10, cy)
       ..close();
-    canvas.drawPath(northPath, Paint()..color = active ? const Color(0xFF1E5641) : const Color(0xFFD4AF37));
+    canvas.drawPath(northPath, Paint()..color = active ? const Color(0xFF1E5641) : const Color(0xFF2E7D5B));
 
     final southPath = Path()
       ..moveTo(cx, size.height - 16)
@@ -280,4 +296,38 @@ class _QiblaNeedlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _QiblaNeedlePainter oldDelegate) => oldDelegate.active != active;
+}
+
+class _QiblaPatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = Colors.white.withOpacity(0.07)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+
+    const spacing = 36.0;
+    for (double x = size.width * 0.42; x < size.width + spacing; x += spacing) {
+      for (double y = 0; y < size.height + spacing; y += spacing) {
+        final c = Offset(x, y);
+        canvas.drawCircle(c, 13, p);
+        final path = Path();
+        for (int i = 0; i < 8; i++) {
+          final a = i * math.pi / 4;
+          final r = i.isEven ? 15.0 : 7.0;
+          final pt = Offset(c.dx + r * math.cos(a), c.dy + r * math.sin(a));
+          if (i == 0) {
+            path.moveTo(pt.dx, pt.dy);
+          } else {
+            path.lineTo(pt.dx, pt.dy);
+          }
+        }
+        path.close();
+        canvas.drawPath(path, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _QiblaPatternPainter oldDelegate) => false;
 }
