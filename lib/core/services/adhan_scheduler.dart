@@ -93,14 +93,13 @@ class AdhanScheduler {
     } catch (_) {}
     return 'Titik GPS (${lat.toStringAsFixed(2)}, ${lng.toStringAsFixed(2)})';
   }
-
   static NotificationDetails _buildNotificationDetails(String prayerName, String mode, {bool useCustomRaw = true}) {
     final isAdzan = mode == 'adzan' && useCustomRaw;
     final isSilent = mode == 'silent';
     final rawSound = (prayerName == 'Subuh') ? 'adzan_subuh' : 'adzan_reguler';
     final channelId = isSilent
-        ? 'prayer_alarm_silent_v11'
-        : (isAdzan ? 'prayer_alarm_${rawSound}_v11' : 'prayer_alarm_sys_v11');
+        ? 'prayer_alarm_silent_v12'
+        : (isAdzan ? 'prayer_alarm_${rawSound}_v12' : 'prayer_alarm_sys_v12');
     return NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
@@ -132,7 +131,7 @@ class AdhanScheduler {
         androidScheduleMode: AndroidScheduleMode.alarmClock,
         uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
       );
-      return 'OK (AlarmClock Custom Adzan)';
+      return 'OK (AlarmClock Suara Adzan Aktif)';
     } catch (e) {
       await _plugin.zonedSchedule(
         999,
