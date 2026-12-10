@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'core/localization/app_lang.dart';
 import 'core/services/adhan_scheduler.dart';
 import 'core/theme/quran_theme.dart';
 import 'core/utils/tajwid_helper.dart';
@@ -9,6 +10,7 @@ import 'features/mushaf/surah_list_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppLang.init();
   await AdhanScheduler.init();
   await TajwidHelper.loadRulePrefs();
   try {
@@ -62,11 +64,17 @@ class _QuranProAppState extends State<QuranProApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Al-Qur\'an Digital',
-      debugShowCheckedModeBanner: false,
-      theme: _activeTheme,
-      home: SurahListPage(onToggleTheme: _cycleTheme),
+    return ValueListenableBuilder<String>(
+      valueListenable: AppLang.currentCode,
+      builder: (_, langCode, __) {
+        return MaterialApp(
+          key: ValueKey('app_$langCode'),
+          title: AppLang.t('app_title'),
+          debugShowCheckedModeBanner: false,
+          theme: _activeTheme,
+          home: SurahListPage(onToggleTheme: _cycleTheme),
+        );
+      },
     );
   }
 }
