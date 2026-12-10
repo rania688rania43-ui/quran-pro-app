@@ -21,6 +21,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
   bool _wasAligned = false;
 
   static const Color _darkGreen = Color(0xFF1E5641);
+  static const Color _goldTarget = Color(0xFFD4AF37);
 
   @override
   void initState() {
@@ -129,7 +130,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                isAligned ? '✓ Menghadap Arah Ka\'bah' : 'Putar HP hingga panah lurus ke atas (${diff.abs().toStringAsFixed(0)}°)',
+                isAligned ? '✓ Menghadap Arah Ka\'bah' : 'Putar HP hingga ikon Ka\'bah sejajar titik emas (${diff.abs().toStringAsFixed(0)}°)',
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isAligned ? Colors.white : primary),
               ),
             ),
@@ -145,7 +146,20 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                     tickColor: isDark ? Colors.white38 : Colors.black26,
                   ),
                 ),
-                const Positioned(top: 0, child: Icon(Icons.arrow_drop_down_rounded, size: 34, color: _darkGreen)),
+                // Titik bulat kuning emas sebagai patokan sasaran di puncak kompas
+                Positioned(
+                  top: 2,
+                  child: Container(
+                    width: 15,
+                    height: 15,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _goldTarget,
+                      border: Border.all(color: Colors.white, width: 2.2),
+                      boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                    ),
+                  ),
+                ),
                 Transform.rotate(
                   angle: angleRad,
                   child: SizedBox(
@@ -159,7 +173,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                           decoration: BoxDecoration(
                             color: _darkGreen,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.white, width: 1.6),
+                            border: Border.all(color: isAligned ? _goldTarget : Colors.white, width: 1.8),
                           ),
                           child: const Icon(Icons.mosque_rounded, color: Colors.white, size: 17),
                         ),
