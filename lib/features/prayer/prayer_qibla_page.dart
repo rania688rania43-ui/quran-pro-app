@@ -5,6 +5,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/localization/app_lang.dart';
 import '../../core/services/adhan_scheduler.dart';
 
 class PrayerQiblaPage extends StatefulWidget {
@@ -132,13 +133,13 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
     }
   }
 
-  void _showBellModeSheet(String prayerName, Color primary) {
-    String selectedMode = _prayerModes[prayerName] ?? 'adzan';
+  void _showBellModeSheet(String prayerKey, String displayPrayerName, Color primary) {
+    String selectedMode = _prayerModes[prayerKey] ?? 'adzan';
     final options = [
-      {'mode': 'adzan', 'title': 'Suara Adzan', 'sub': prayerName == 'Subuh' ? 'Memutar adzan Subuh penuh' : 'Memutar adzan penuh', 'icon': Icons.volume_up_rounded},
-      {'mode': 'alarm', 'title': 'Alarm / Nada Standar HP', 'sub': 'Mengikuti nada alarm/notifikasi bawaan HP', 'icon': Icons.notifications_active_rounded},
-      {'mode': 'silent', 'title': 'Hening / Getar Saja', 'sub': 'Menampilkan pengingat dengan getar tanpa suara', 'icon': Icons.vibration_rounded},
-      {'mode': 'off', 'title': 'Nonaktif', 'sub': 'Tidak ada peringatan untuk waktu sholat ini', 'icon': Icons.notifications_off_outlined},
+      {'mode': 'adzan', 'title': AppLang.t('mode_adzan'), 'sub': prayerKey == 'Subuh' ? 'Full Fajr Adhan' : 'Full Adhan audio', 'icon': Icons.volume_up_rounded},
+      {'mode': 'alarm', 'title': AppLang.t('mode_alarm'), 'sub': 'Default device alarm tone', 'icon': Icons.notifications_active_rounded},
+      {'mode': 'silent', 'title': AppLang.t('mode_silent'), 'sub': 'Vibrate only without sound', 'icon': Icons.vibration_rounded},
+      {'mode': 'off', 'title': AppLang.t('mode_off'), 'sub': 'Disable alert for this prayer', 'icon': Icons.notifications_off_outlined},
     ];
 
     showModalBottomSheet(
@@ -150,7 +151,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
           child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Pengingat Sholat $prayerName', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold)),
+              Text(displayPrayerName, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold)),
               const Divider(),
               ...options.map((o) {
                 final m = o['mode'] as String;
@@ -160,8 +161,8 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                   onTap: () async {
                     setModalState(() => selectedMode = m);
                     final prefs = await SharedPreferences.getInstance();
-                    await prefs.setString('prayer_mode_$prayerName', m);
-                    if (mounted) setState(() => _prayerModes[prayerName] = m);
+                    await prefs.setString('prayer_mode_$prayerKey', m);
+                    if (mounted) setState(() => _prayerModes[prayerKey] = m);
                     if (_prayerTimes != null) await AdhanScheduler.scheduleAllPrayers(_prayerTimes!);
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
@@ -182,7 +183,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
               const Divider(),
               OutlinedButton.icon(
                 icon: const Icon(Icons.done_all_rounded, size: 17),
-                label: const Text('Terapkan ke Semua Waktu Sholat', style: TextStyle(fontSize: 12.5)),
+                label: const Text('Apply to All Prayers', style: TextStyle(fontSize: 12.5)),
                 onPressed: () async {
                   final prefs = await SharedPreferences.getInstance();
                   for (final k in _prayerModes.keys) {
@@ -209,32 +210,32 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
   }
 
   String _labelForMode(String mode) {
-    if (mode == 'adzan') return 'Adzan';
-    if (mode == 'alarm') return 'Alarm';
-    if (mode == 'silent') return 'Hening';
-    return 'Mati';
+    if (mode == 'adzan') return AppLang.t('mode_adzan');
+    if (mode == 'alarm') return AppLang.t('mode_alarm');
+    if (mode == 'silent') return AppLang.t('mode_silent');
+    return AppLang.t('mode_off');
   }
 
   String _formatDurationText(Duration diff, {required bool isPast}) {
     final totalMins = diff.inMinutes.abs();
-    if (totalMins == 0) return isPast ? 'Baru saja masuk' : 'Sebentar lagi';
+    final suffix = isPast ? AppLang.t('ago') : AppLang.t('left');
+    if (totalMins == 0) return '0 ${AppLang.t('min_short')} $suffix';
     final hours = totalMins ~/ 60;
     final mins = totalMins % 60;
-    final suffix = isPast ? 'yang lalu' : 'lagi';
-    if (hours > 0 && mins > 0) return '$hours jam $mins menit $suffix';
-    if (hours > 0) return '$hours jam $suffix';
-    return '$mins menit $suffix';
+    if (hours > 0 && mins > 0) return '$hours ${AppLang.t('hour_short')} $mins ${AppLang.t('min_short')} $suffix';
+    if (hours > 0) return '$hours ${AppLang.t('hour_short')} $suffix';
+    return '$mins ${AppLang.t('min_short')} $suffix';
   }
 
   String _nextPrayerBannerText(PrayerTimes t) {
     final next = t.nextPrayer();
-    if (next == Prayer.fajr) return 'Subuh (${_fmt(t.fajr)})';
-    if (next == Prayer.sunrise) return 'Terbit (${_fmt(t.sunrise)})';
-    if (next == Prayer.dhuhr) return 'Dzuhur (${_fmt(t.dhuhr)})';
-    if (next == Prayer.asr) return 'Ashar (${_fmt(t.asr)})';
-    if (next == Prayer.maghrib) return 'Maghrib (${_fmt(t.maghrib)})';
-    if (next == Prayer.isha) return 'Isya (${_fmt(t.isha)})';
-    return 'Subuh (${_fmt(t.fajr)})';
+    if (next == Prayer.fajr) return '${AppLang.t('p_subuh')} (${_fmt(t.fajr)})';
+    if (next == Prayer.sunrise) return '${AppLang.t('p_terbit')} (${_fmt(t.sunrise)})';
+    if (next == Prayer.dhuhr) return '${AppLang.t('p_dzuhur')} (${_fmt(t.dhuhr)})';
+    if (next == Prayer.asr) return '${AppLang.t('p_ashar')} (${_fmt(t.asr)})';
+    if (next == Prayer.maghrib) return '${AppLang.t('p_maghrib')} (${_fmt(t.maghrib)})';
+    if (next == Prayer.isha) return '${AppLang.t('p_isya')} (${_fmt(t.isha)})';
+    return '${AppLang.t('p_subuh')} (${_fmt(t.fajr)})';
   }
 
   static const List<String> _indoHijriMonths = [
@@ -263,13 +264,13 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
 
     final imsakTime = t.fajr.subtract(const Duration(minutes: 10));
     final rawSchedule = <Map<String, dynamic>>[
-      {'name': 'Imsak', 'dt': imsakTime, 'endDt': t.fajr, 'isPrayer': false},
-      {'name': 'Subuh', 'dt': t.fajr, 'endDt': t.sunrise, 'isPrayer': true},
-      {'name': 'Terbit', 'dt': t.sunrise, 'endDt': t.dhuhr, 'isPrayer': false},
-      {'name': 'Dzuhur', 'dt': t.dhuhr, 'endDt': t.asr, 'isPrayer': true},
-      {'name': 'Ashar', 'dt': t.asr, 'endDt': t.maghrib, 'isPrayer': true},
-      {'name': 'Maghrib', 'dt': t.maghrib, 'endDt': t.isha, 'isPrayer': true},
-      {'name': 'Isya', 'dt': t.isha, 'endDt': t.fajr.add(const Duration(days: 1)), 'isPrayer': true},
+      {'key': 'Imsak', 'label': AppLang.t('p_imsak'), 'dt': imsakTime, 'endDt': t.fajr, 'isPrayer': false},
+      {'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'dt': t.fajr, 'endDt': t.sunrise, 'isPrayer': true},
+      {'key': 'Terbit', 'label': AppLang.t('p_terbit'), 'dt': t.sunrise, 'endDt': t.dhuhr, 'isPrayer': false},
+      {'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'dt': t.dhuhr, 'endDt': t.asr, 'isPrayer': true},
+      {'key': 'Ashar', 'label': AppLang.t('p_ashar'), 'dt': t.asr, 'endDt': t.maghrib, 'isPrayer': true},
+      {'key': 'Maghrib', 'label': AppLang.t('p_maghrib'), 'dt': t.maghrib, 'endDt': t.isha, 'isPrayer': true},
+      {'key': 'Isya', 'label': AppLang.t('p_isya'), 'dt': t.isha, 'endDt': t.fajr.add(const Duration(days: 1)), 'isPrayer': true},
     ];
 
     int nextIndex = -1;
@@ -306,7 +307,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                         children: [
                           Text('${hijri.hDay} ${_hijriMonthIndo(hijri.hMonth)} ${hijri.hYear} H • ${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.white70, fontSize: 10.5)),
                           const SizedBox(height: 2),
-                          Text('Berikutnya: ${_nextPrayerBannerText(t)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15.5)),
+                          Text('${AppLang.t('next_prayer')}: ${_nextPrayerBannerText(t)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15.5)),
                           const SizedBox(height: 2),
                           Text(_locationName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11)),
                         ],
@@ -318,10 +319,10 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.location_on_rounded, color: _darkGreen, size: 14),
-                          SizedBox(width: 3),
-                          Text('Kota', style: TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.location_on_rounded, color: _darkGreen, size: 14),
+                          const SizedBox(width: 3),
+                          Text(AppLang.t('city'), style: const TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
                         ]),
                       ),
                     ),
@@ -339,7 +340,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
               style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
               onPressed: () => _toggleAdhanSound('adzan_reguler.mp3'),
               icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? Icons.stop_circle_outlined : Icons.volume_up_rounded, size: 16),
-              label: Text((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? 'Stop' : 'Tes Adzan', style: const TextStyle(fontSize: 11.5)),
+              label: Text((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? AppLang.t('stop') : AppLang.t('test_adhan'), style: const TextStyle(fontSize: 11.5)),
             )),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(
@@ -351,11 +352,11 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$info — tutup/kunci HP sekarang!')));
                 } catch (err) {
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menjadwalkan: $err')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $err')));
                 }
               },
               icon: const Icon(Icons.notifications_active_outlined, size: 16),
-              label: const Text('Tes Notifikasi', style: TextStyle(fontSize: 11.5)),
+              label: Text(AppLang.t('test_notif'), style: const TextStyle(fontSize: 11.5)),
             )),
           ]),
         ),
@@ -368,12 +369,13 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
               return Column(
                 children: List.generate(rawSchedule.length, (idx) {
                   final item = rawSchedule[idx];
-                  final name = item['name'] as String;
+                  final prayerKey = item['key'] as String;
+                  final displayName = item['label'] as String;
                   final dt = item['dt'] as DateTime;
                   final endDt = item['endDt'] as DateTime;
                   final isPrayer = item['isPrayer'] as bool;
-                  final hasBell = _prayerModes.containsKey(name);
-                  final mode = _prayerModes[name] ?? 'off';
+                  final hasBell = _prayerModes.containsKey(prayerKey);
+                  final mode = _prayerModes[prayerKey] ?? 'off';
 
                   final isOngoing = isPrayer && !now.isBefore(dt) && now.isBefore(endDt);
                   final isNext = idx == nextIndex;
@@ -381,13 +383,13 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                   String statusLabel;
                   Color statusColor;
                   if (isOngoing) {
-                    statusLabel = 'Sedang berlangsung • ${_formatDurationText(now.difference(dt), isPast: true)}';
+                    statusLabel = '${AppLang.t('ongoing')} • ${_formatDurationText(now.difference(dt), isPast: true)}';
                     statusColor = _darkGreen;
                   } else if (isNext) {
                     statusLabel = _formatDurationText(dt.difference(now), isPast: false);
                     statusColor = const Color(0xFF2E7D5B);
                   } else if (now.isAfter(dt)) {
-                    statusLabel = 'Sudah lewat';
+                    statusLabel = AppLang.t('passed');
                     statusColor = Colors.grey;
                   } else {
                     statusLabel = _formatDurationText(dt.difference(now), isPast: false);
@@ -412,7 +414,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                name,
+                                displayName,
                                 style: TextStyle(
                                   fontWeight: isOngoing ? FontWeight.bold : FontWeight.w600,
                                   fontSize: 13.5,
@@ -444,7 +446,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                         if (hasBell)
                           InkWell(
                             borderRadius: BorderRadius.circular(8),
-                            onTap: () => _showBellModeSheet(name, primary),
+                            onTap: () => _showBellModeSheet(prayerKey, displayName, primary),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                               child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -478,7 +480,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
         toolbarHeight: 48,
         backgroundColor: _darkGreen,
         foregroundColor: Colors.white,
-        title: const Text('Jadwal Shalat & Adzan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        title: Text(AppLang.t('tab_prayer'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         actions: [
           TextButton.icon(
             onPressed: _showLocationPicker,
