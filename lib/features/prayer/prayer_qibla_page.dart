@@ -8,7 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/services/adhan_scheduler.dart';
 
 class PrayerQiblaPage extends StatefulWidget {
-  const PrayerQiblaPage({super.key});
+  final bool embedded;
+  const PrayerQiblaPage({super.key, this.embedded = false});
 
   @override
   State<PrayerQiblaPage> createState() => _PrayerQiblaPageState();
@@ -22,6 +23,9 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   final AudioPlayer _adhanPlayer = AudioPlayer();
   bool _isPlayingAdhan = false;
   String _playingTrack = '';
+
+  static const Color _darkGreen = Color(0xFF1E5641);
+  static const Color _goldActive = Color(0xFFFFD54F);
 
   static const List<Map<String, dynamic>> _presetCities = [
     {'name': 'Jakarta Selatan, Indonesia', 'lat': -6.2446, 'lng': 106.7835},
@@ -291,9 +295,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
+  Widget _buildBody(Color primary) {
     final hijri = HijriCalendar.now();
     final now = DateTime.now();
     final t = _prayerTimes;
@@ -307,11 +309,116 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       {'name': 'Isya', 'time': _fmt(t.isha)},
     ];
 
+    if (t == null) return const Center(child: CircularProgressIndicator());
+
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 16), children: [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${hijri.hDay} ${_hijriMonthIndo(hijri.hMonth)} ${hijri.hYear} H • ${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+              const SizedBox(height: 3),
+              Text('Sholat Berikutnya: ${_nextPrayerBannerText(t)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 2),
+              Text(_locationName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+            ]),
+          ),
+          InkWell(
+            onTap: _showLocationPicker,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: _goldActive, borderRadius: BorderRadius.circular(20)),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.location_on_rounded, color: Color(0xFF1E3A2F), size: 14),
+                SizedBox(width: 3),
+                Text('Kota', style: TextStyle(color: Color(0xFF1E3A2F), fontSize: 11, fontWeight: FontWeight.bold)),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: OutlinedButton.icon(
+          onPressed: () => _toggleAdhanSound('adzan_reguler.mp3'),
+          icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? Icons.stop_circle_outlined : Icons.volume_up_rounded, size: 18),
+          label: Text((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? 'Stop' : 'Tes Adzan', style: const TextStyle(fontSize: 12)),
+        )),
+        const SizedBox(width: 8),
+        Expanded(child: OutlinedButton.icon(
+          onPressed: () => _toggleAdhanSound('adzan_subuh.mp3'),
+          icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_subuh.mp3') ? Icons.stop_circle_outlined : Icons.wb_twilight_rounded, size: 18),
+          label: Text((_isPlayingAdhan && _playingTrack == 'adzan_subuh.mp3') ? 'Stop' : 'Tes Subuh', style: const TextStyle(fontSize: 12)),
+        )),
+      ]),
+      const SizedBox(height: 6),
+      OutlinedButton.icon(
+        onPressed: () async {
+          try {
+            final info = await AdhanScheduler.scheduleTestAdhanIn5Seconds();
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$info — tutup/kunci HP sekarang!')));
+          } catch (err) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menjadwalkan: $err')));
+          }
+        },
+        icon: const Icon(Icons.notifications_active_outlined, size: 18),
+        label: const Text('Tes Notifikasi & Suara Adzan (5 Detik)', style: TextStyle(fontSize: 12)),
+      ),
+      const SizedBox(height: 8),
+      ...schedule.map((item) {
+        final name = item['name']!;
+        final hasBell = _prayerModes.containsKey(name);
+        final mode = _prayerModes[name] ?? 'off';
+        return Column(children: [
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(item['time']!, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold)),
+              const SizedBox(width: 14),
+              if (hasBell)
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _showBellModeSheet(name, primary),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(_iconForMode(mode), color: mode == 'off' ? Colors.grey : primary, size: 20),
+                      const SizedBox(height: 1),
+                      Text(_labelForMode(mode), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: mode == 'off' ? Colors.grey : primary)),
+                    ]),
+                  ),
+                )
+              else
+                const SizedBox(width: 44),
+            ]),
+          ),
+          const Divider(height: 1),
+        ]);
+      }),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).primaryColor;
+    if (widget.embedded) {
+      return _buildBody(primary);
+    }
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E5641),
+        toolbarHeight: 50,
+        backgroundColor: _darkGreen,
         foregroundColor: Colors.white,
-        title: const Text('Adzan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        title: const Text('Jadwal Shalat & Adzan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         actions: [
           TextButton.icon(
             onPressed: _showLocationPicker,
@@ -320,85 +427,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
           ),
         ],
       ),
-      body: t == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.all(16), children: [
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text('${hijri.hDay} ${_hijriMonthIndo(hijri.hMonth)} ${hijri.hYear} H', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                Text('${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.grey, fontSize: 14)),
-              ]),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]), borderRadius: BorderRadius.circular(18)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Sholat Berikutnya: ${_nextPrayerBannerText(t)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16.5)),
-                  const SizedBox(height: 4),
-                  Text(_locationName, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
-                ]),
-              ),
-              const SizedBox(height: 10),
-              Row(children: [
-                Expanded(child: OutlinedButton.icon(
-                  onPressed: () => _toggleAdhanSound('adzan_reguler.mp3'),
-                  icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? Icons.stop_circle_outlined : Icons.volume_up_rounded),
-                  label: Text((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? 'Stop' : 'Tes Adzan'),
-                )),
-                const SizedBox(width: 8),
-                Expanded(child: OutlinedButton.icon(
-                  onPressed: () => _toggleAdhanSound('adzan_subuh.mp3'),
-                  icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_subuh.mp3') ? Icons.stop_circle_outlined : Icons.wb_twilight_rounded),
-                  label: Text((_isPlayingAdhan && _playingTrack == 'adzan_subuh.mp3') ? 'Stop' : 'Tes Subuh'),
-                )),
-              ]),
-              const SizedBox(height: 6),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  try {
-                    final info = await AdhanScheduler.scheduleTestAdhanIn5Seconds();
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$info — tutup/kunci HP sekarang!')));
-                  } catch (err) {
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menjadwalkan: $err')));
-                  }
-                },
-                icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                label: const Text('Tes Notifikasi & Suara Adzan (5 Detik)'),
-              ),
-              const SizedBox(height: 10),
-              ...schedule.map((item) {
-                final name = item['name']!;
-                final hasBell = _prayerModes.containsKey(name);
-                final mode = _prayerModes[name] ?? 'off';
-                return Column(children: [
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(item['time']!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      const SizedBox(width: 14),
-                      if (hasBell)
-                        InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () => _showBellModeSheet(name, primary),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            child: Column(mainAxisSize: MainAxisSize.min, children: [
-                              Icon(_iconForMode(mode), color: mode == 'off' ? Colors.grey : primary, size: 20),
-                              const SizedBox(height: 1),
-                              Text(_labelForMode(mode), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: mode == 'off' ? Colors.grey : primary)),
-                            ]),
-                          ),
-                        )
-                      else
-                        const SizedBox(width: 44),
-                    ]),
-                  ),
-                  const Divider(height: 1),
-                ]);
-              }),
-            ]),
+      body: _buildBody(primary),
     );
   }
 }
