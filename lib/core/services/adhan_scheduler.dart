@@ -98,8 +98,8 @@ class AdhanScheduler {
     final isSilent = mode == 'silent';
     final rawSound = (prayerName == 'Subuh') ? 'adzan_subuh' : 'adzan_reguler';
     final channelId = isSilent
-        ? 'prayer_alarm_silent_v12'
-        : (isAdzan ? 'prayer_alarm_${rawSound}_v12' : 'prayer_alarm_sys_v12');
+        ? 'prayer_alarm_silent_v13'
+        : (isAdzan ? 'prayer_alarm_${rawSound}_v13' : 'prayer_alarm_sys_v13');
     return NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
