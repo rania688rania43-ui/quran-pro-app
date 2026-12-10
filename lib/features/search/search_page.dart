@@ -19,7 +19,6 @@ class _SearchPageState extends State<SearchPage> {
   String _selectedCategory = 'Semua';
 
   static const Color _darkGreen = Color(0xFF1E5641);
-  static const Color _goldActive = Color(0xFFFFD54F);
 
   static const List<String> _searchCategories = [
     'Semua',
@@ -73,7 +72,6 @@ class _SearchPageState extends State<SearchPage> {
         return 'Cari kata arti, Latin, Arab, atau 2:255...';
     }
   }
-
   Future<void> _runSmartSearch(String raw) async {
     final q = raw.trim();
     setState(() {
@@ -135,7 +133,6 @@ class _SearchPageState extends State<SearchPage> {
         }
       }
     }
-
     if (found.isEmpty && _selectedCategory != 'Surah & Ayat') {
       final isArabic = RegExp(r'[\u0600-\u06FF]').hasMatch(q);
       final cleanArabicQ = _stripArabicDiacritics(q);
@@ -194,7 +191,6 @@ class _SearchPageState extends State<SearchPage> {
     _ctrl.dispose();
     super.dispose();
   }
-
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
@@ -246,7 +242,6 @@ class _SearchPageState extends State<SearchPage> {
           ),
         ),
 
-        // Pilihan Cari Berdasarkan Apa
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
           child: Text(
@@ -270,7 +265,7 @@ class _SearchPageState extends State<SearchPage> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? _goldActive : Colors.grey[800],
+                    color: isSelected ? Colors.white : Colors.grey[800],
                   ),
                 ),
                 selected: isSelected,
