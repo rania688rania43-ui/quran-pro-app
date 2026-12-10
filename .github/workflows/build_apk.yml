@@ -156,8 +156,8 @@ jobs:
           mkdir -p android/app/src/main/res/raw
           [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
           [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
-          ls -lh assets/audio/ android/app/src/main/res/raw/
           flutter build apk --release --no-shrink
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -E "raw|adzan" || true
 
       - name: Simpan hasil file APK untuk diunduh
         uses: actions/upload-artifact@v4
