@@ -27,24 +27,19 @@ jobs:
         run: |
           mkdir -p assets/audio assets/images
           python3 -c '
-          import os, glob, shutil, subprocess
+          import os, glob, shutil
 
-          all_audio = [f for f in glob.glob("assets/audio/**/*", recursive=True) if os.path.isfile(f)]
+          all_audio = [f for f in glob.glob("assets/audio/**/*", recursive=True) if os.path.isfile(f) and not f.lower().endswith(".txt")]
           print("File audio ditemukan:", all_audio)
 
           reg_src = next((f for f in all_audio if "reguler" in os.path.basename(f).lower()), all_audio[0] if all_audio else None)
           sub_src = next((f for f in all_audio if "subuh" in os.path.basename(f).lower()), reg_src)
 
-          def ensure_mp3(src, dst):
-              if src and os.path.exists(src):
-                  res = subprocess.run(["ffmpeg", "-y", "-i", src, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", dst], capture_output=True)
-                  if res.returncode != 0 and os.path.abspath(src) != os.path.abspath(dst):
-                      shutil.copy2(src, dst)
-              elif not os.path.exists(dst):
-                  subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=520:duration=2", "-b:a", "128k", dst], check=True)
+          if reg_src and os.path.abspath(reg_src) != os.path.abspath("assets/audio/adzan_reguler.mp3"):
+              shutil.copy2(reg_src, "assets/audio/adzan_reguler.mp3")
+          if sub_src and os.path.abspath(sub_src) != os.path.abspath("assets/audio/adzan_subuh.mp3"):
+              shutil.copy2(sub_src, "assets/audio/adzan_subuh.mp3")
 
-          ensure_mp3(reg_src, "assets/audio/adzan_reguler.mp3")
-          ensure_mp3(sub_src, "assets/audio/adzan_subuh.mp3")
           print("Audio siap di assets/audio:", os.listdir("assets/audio"))
           '
           python3 -c '
@@ -88,8 +83,8 @@ jobs:
         run: |
           flutter create --platforms=android .
           mkdir -p android/app/src/main/res/raw
-          cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3
-          cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3
+          [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
+          [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://android.com" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
           ls -lh android/app/src/main/res/raw/
           python3 -c '
@@ -159,8 +154,8 @@ jobs:
         run: |
           flutter pub get
           mkdir -p android/app/src/main/res/raw
-          cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3
-          cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3
+          [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
+          [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
           ls -lh assets/audio/ android/app/src/main/res/raw/
           flutter build apk --release --no-shrink
 
