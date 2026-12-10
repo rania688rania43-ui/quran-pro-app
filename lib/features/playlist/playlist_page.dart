@@ -6,7 +6,8 @@ import '../../core/models/quran_models.dart';
 import '../audio_player/audio_service.dart';
 
 class PlaylistPage extends StatefulWidget {
-  const PlaylistPage({super.key});
+  final bool embedded;
+  const PlaylistPage({super.key, this.embedded = false});
 
   @override
   State<PlaylistPage> createState() => _PlaylistPageState();
@@ -15,6 +16,9 @@ class PlaylistPage extends StatefulWidget {
 class _PlaylistPageState extends State<PlaylistPage> {
   List<Surah> _allSurahs = [];
   List<Map<String, dynamic>> _customPlaylists = [];
+
+  static const Color _darkGreen = Color(0xFF1E5641);
+  static const Color _goldActive = Color(0xFFFFD54F);
 
   static final List<Map<String, dynamic>> _presetPlaylists = [
     {
@@ -75,6 +79,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
       _customPlaylists = raw.map((e) => jsonDecode(e) as Map<String, dynamic>).toList();
     });
   }
+
   Future<void> _playPlaylist(Map<String, dynamic> pl) async {
     final segs = (pl['segments'] as List).map((m) => PlaylistSegment(
       surahId: m['surahId'] as int,
@@ -121,7 +126,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     leading: CircleAvatar(radius: 13, child: Text('${i + 1}', style: const TextStyle(fontSize: 11))),
                     title: Text(s['surahName'], style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text('Ayat ${s['start']} s/d ${s['end']} • Ulang ${s['repeat'] ?? 1}x • Ketuk untuk putar dari sini'),
-                    trailing: const Icon(Icons.play_arrow_rounded, color: Color(0xFF1E5641)),
+                    trailing: const Icon(Icons.play_arrow_rounded, color: _darkGreen),
                     onTap: () {
                       Navigator.pop(ctx);
                       _playPlaylist({'title': pl['title'], 'segments': segList.sublist(i)});
@@ -132,7 +137,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
             ),
             const SizedBox(height: 12),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E5641), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
+              style: ElevatedButton.styleFrom(backgroundColor: _darkGreen, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Putar Playlist Ini'),
               onPressed: () { Navigator.pop(ctx); _playPlaylist(pl); },
@@ -234,100 +239,155 @@ class _PlaylistPageState extends State<PlaylistPage> {
       ),
     );
   }
+
+  Widget _buildMiniPlayer(Color primary) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: QuranAudioService.instance.isPlayerVisible,
+      builder: (_, visible, __) {
+        if (!visible) return const SizedBox.shrink();
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            border: Border(top: BorderSide(color: Colors.grey.withOpacity(0.2))),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ValueListenableBuilder<int>(
+              valueListenable: QuranAudioService.instance.currentVerse,
+              builder: (_, vNum, __) {
+                final sId = QuranAudioService.instance.currentSurahId.value;
+                final sName = _allSurahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surah $sId', translationId: '', revelationPlace: '', totalVerses: 7)).nameLatin;
+                return Text('Sedang Dibaca: QS. $sName : Ayat $vNum • ${QuranAudioService.instance.selectedReciter.value.name}', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 11.5));
+              },
+            ),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              PopupMenuButton<ReciterOption>(
+                tooltip: 'Pilih Qari',
+                onSelected: (r) async { await QuranAudioService.instance.setReciter(r); if (mounted) setState(() {}); },
+                itemBuilder: (_) => QuranAudioService.reciters.map((r) => PopupMenuItem(value: r, child: Text(r.name))).toList(),
+                child: Column(children: [const Text('Qari', style: TextStyle(fontSize: 9, color: Colors.grey)), Icon(Icons.record_voice_over_rounded, size: 18, color: primary)]),
+              ),
+              ValueListenableBuilder<double>(
+                valueListenable: QuranAudioService.instance.playbackSpeed,
+                builder: (_, spd, __) => PopupMenuButton<double>(
+                  onSelected: (v) async { await QuranAudioService.instance.setSpeed(v); if (mounted) setState(() {}); },
+                  itemBuilder: (_) => [0.75, 1.0, 1.25, 1.5].map((s) => PopupMenuItem(value: s, child: Text('${s}x'))).toList(),
+                  child: Column(children: [const Text('Kecepatan', style: TextStyle(fontSize: 9, color: Colors.grey)), Text('${spd}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
+                ),
+              ),
+              ValueListenableBuilder<int>(
+                valueListenable: QuranAudioService.instance.playlistRepeatTarget,
+                builder: (_, rep, __) => PopupMenuButton<int>(
+                  onSelected: (v) { QuranAudioService.instance.playlistRepeatTarget.value = v; setState(() {}); },
+                  itemBuilder: (_) => [{'l': '1x', 'v': 1}, {'l': '2x', 'v': 2}, {'l': '3x', 'v': 3}, {'l': 'Terus (∞)', 'v': 0}].map((o) => PopupMenuItem(value: o['v'] as int, child: Text(o['l'] as String))).toList(),
+                  child: Column(children: [const Text('Ulang', style: TextStyle(fontSize: 9, color: Colors.grey)), Text(rep == 0 ? 'Terus' : '${rep}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
+                ),
+              ),
+              IconButton(icon: const Icon(Icons.skip_previous_rounded), onPressed: QuranAudioService.instance.skipToPrevious),
+              ValueListenableBuilder<bool>(
+                valueListenable: QuranAudioService.instance.isPlaying,
+                builder: (_, playing, __) => IconButton(iconSize: 32, icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded, color: primary), onPressed: QuranAudioService.instance.togglePlayPause),
+              ),
+              IconButton(icon: const Icon(Icons.skip_next_rounded), onPressed: QuranAudioService.instance.skipToNext),
+              IconButton(icon: const Icon(Icons.stop_rounded), onPressed: QuranAudioService.instance.stop),
+            ]),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _buildContent(Color primary) {
+    final all = [..._customPlaylists, ..._presetPlaylists];
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(children: [
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Murottal & Hafalan Pilihan', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                SizedBox(height: 3),
+                Text('Playlist Audio Al-Qur\'an', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                SizedBox(height: 2),
+                Text('Dengarkan bacaan berulang atau buat daftar putar sendiri', style: TextStyle(color: Colors.white70, fontSize: 11)),
+              ]),
+            ),
+            InkWell(
+              onTap: () => _openPlaylistEditor(),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: _goldActive, borderRadius: BorderRadius.circular(20)),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.add_rounded, color: Color(0xFF1E3A2F), size: 15),
+                  SizedBox(width: 2),
+                  Text('Buat', style: TextStyle(color: Color(0xFF1E3A2F), fontSize: 11, fontWeight: FontWeight.bold)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+      Expanded(
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          itemCount: all.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final pl = all[index];
+            final isCustom = index < _customPlaylists.length;
+            return ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              leading: CircleAvatar(backgroundColor: primary.withOpacity(0.12), child: Icon(isCustom ? Icons.playlist_add_check_rounded : Icons.queue_music_rounded, color: primary)),
+              title: Text(pl['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5)),
+              subtitle: Text(pl['subtitle'], style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+              onTap: () => _showPlaylistDetailsPopup(pl, isCustom ? index : null),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (isCustom) ...[
+                  IconButton(icon: const Icon(Icons.edit_outlined, size: 19, color: Colors.blue), tooltip: 'Edit', onPressed: () => _openPlaylistEditor(editIndex: index)),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, size: 19, color: Colors.redAccent),
+                    tooltip: 'Hapus Playlist',
+                    onPressed: () async {
+                      final prefs = await SharedPreferences.getInstance();
+                      _customPlaylists.removeAt(index);
+                      await prefs.setStringList('custom_playlists', _customPlaylists.map((e) => jsonEncode(e)).toList());
+                      setState(() {});
+                    },
+                  ),
+                ],
+                IconButton(icon: Icon(Icons.play_circle_filled_rounded, color: primary, size: 36), onPressed: () => _playPlaylist(pl)),
+              ]),
+            );
+          },
+        ),
+      ),
+      _buildMiniPlayer(primary),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
-    final all = [..._customPlaylists, ..._presetPlaylists];
+    if (widget.embedded) {
+      return _buildContent(primary);
+    }
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E5641),
+        toolbarHeight: 50,
+        backgroundColor: _darkGreen,
         foregroundColor: Colors.white,
-        title: const Text('Playlist Murottal & Hafalan', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        title: const Text('Playlist Murottal & Hafalan', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         actions: [IconButton(icon: const Icon(Icons.add_circle_outline_rounded), tooltip: 'Buat Playlist Baru', onPressed: () => _openPlaylistEditor())],
       ),
-      body: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        itemCount: all.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
-        itemBuilder: (context, index) {
-          final pl = all[index];
-          final isCustom = index < _customPlaylists.length;
-          return ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            leading: CircleAvatar(backgroundColor: primary.withOpacity(0.12), child: Icon(isCustom ? Icons.playlist_add_check_rounded : Icons.queue_music_rounded, color: primary)),
-            title: Text(pl['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-            subtitle: Text(pl['subtitle'], style: const TextStyle(fontSize: 12, color: Colors.grey)),
-            onTap: () => _showPlaylistDetailsPopup(pl, isCustom ? index : null),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (isCustom) ...[
-                IconButton(icon: const Icon(Icons.edit_outlined, size: 20, color: Colors.blue), tooltip: 'Edit', onPressed: () => _openPlaylistEditor(editIndex: index)),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
-                  tooltip: 'Hapus Playlist',
-                  onPressed: () async {
-                    final prefs = await SharedPreferences.getInstance();
-                    _customPlaylists.removeAt(index);
-                    await prefs.setStringList('custom_playlists', _customPlaylists.map((e) => jsonEncode(e)).toList());
-                    setState(() {});
-                  },
-                ),
-              ],
-              IconButton(icon: Icon(Icons.play_circle_filled_rounded, color: primary, size: 38), onPressed: () => _playPlaylist(pl)),
-            ]),
-          );
-        },
-      ),
-      bottomNavigationBar: ValueListenableBuilder<bool>(
-        valueListenable: QuranAudioService.instance.isPlayerVisible,
-        builder: (_, visible, __) {
-          if (!visible) return const SizedBox.shrink();
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, offset: const Offset(0, -2))]),
-            child: SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              ValueListenableBuilder<int>(
-                valueListenable: QuranAudioService.instance.currentVerse,
-                builder: (_, vNum, __) {
-                  final sId = QuranAudioService.instance.currentSurahId.value;
-                  final sName = _allSurahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surah $sId', translationId: '', revelationPlace: '', totalVerses: 7)).nameLatin;
-                  return Text('Sedang Dibaca: QS. $sName : Ayat $vNum • ${QuranAudioService.instance.selectedReciter.value.name}', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12));
-                },
-              ),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                PopupMenuButton<ReciterOption>(
-                  tooltip: 'Pilih Qari',
-                  onSelected: (r) async { await QuranAudioService.instance.setReciter(r); if (mounted) setState(() {}); },
-                  itemBuilder: (_) => QuranAudioService.reciters.map((r) => PopupMenuItem(value: r, child: Text(r.name))).toList(),
-                  child: Column(children: [const Text('Qari', style: TextStyle(fontSize: 9, color: Colors.grey)), Icon(Icons.record_voice_over_rounded, size: 18, color: primary)]),
-                ),
-                ValueListenableBuilder<double>(
-                  valueListenable: QuranAudioService.instance.playbackSpeed,
-                  builder: (_, spd, __) => PopupMenuButton<double>(
-                    onSelected: (v) async { await QuranAudioService.instance.setSpeed(v); if (mounted) setState(() {}); },
-                    itemBuilder: (_) => [0.75, 1.0, 1.25, 1.5].map((s) => PopupMenuItem(value: s, child: Text('${s}x'))).toList(),
-                    child: Column(children: [const Text('Kecepatan', style: TextStyle(fontSize: 9, color: Colors.grey)), Text('${spd}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
-                  ),
-                ),
-                ValueListenableBuilder<int>(
-                  valueListenable: QuranAudioService.instance.playlistRepeatTarget,
-                  builder: (_, rep, __) => PopupMenuButton<int>(
-                    onSelected: (v) { QuranAudioService.instance.playlistRepeatTarget.value = v; setState(() {}); },
-                    itemBuilder: (_) => [{'l': '1x', 'v': 1}, {'l': '2x', 'v': 2}, {'l': '3x', 'v': 3}, {'l': 'Terus (∞)', 'v': 0}].map((o) => PopupMenuItem(value: o['v'] as int, child: Text(o['l'] as String))).toList(),
-                    child: Column(children: [const Text('Ulang', style: TextStyle(fontSize: 9, color: Colors.grey)), Text(rep == 0 ? 'Terus' : '${rep}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
-                  ),
-                ),
-                IconButton(icon: const Icon(Icons.skip_previous_rounded), onPressed: QuranAudioService.instance.skipToPrevious),
-                ValueListenableBuilder<bool>(
-                  valueListenable: QuranAudioService.instance.isPlaying,
-                  builder: (_, playing, __) => IconButton(iconSize: 34, icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded, color: primary), onPressed: QuranAudioService.instance.togglePlayPause),
-                ),
-                IconButton(icon: const Icon(Icons.skip_next_rounded), onPressed: QuranAudioService.instance.skipToNext),
-                IconButton(icon: const Icon(Icons.stop_rounded), onPressed: QuranAudioService.instance.stop),
-              ]),
-            ])),
-          );
-        },
-      ),
+      body: _buildContent(primary),
     );
   }
 }
