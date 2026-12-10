@@ -16,6 +16,18 @@ class _SearchPageState extends State<SearchPage> {
   List<Map<String, dynamic>> _results = [];
   bool _isSearching = false;
   String _lastQuery = '';
+  String _selectedCategory = 'Semua';
+
+  static const Color _darkGreen = Color(0xFF1E5641);
+  static const Color _goldActive = Color(0xFFFFD54F);
+
+  static const List<String> _searchCategories = [
+    'Semua',
+    'Surah & Ayat',
+    'Terjemahan',
+    'Bacaan Latin',
+    'Teks Arab',
+  ];
 
   static const List<Map<String, String>> _quickTopics = [
     {'label': 'Ayat Kursi', 'query': '2:255'},
@@ -47,6 +59,21 @@ class _SearchPageState extends State<SearchPage> {
       .replaceAll(RegExp(r'\s{2,}'), ' ')
       .trim();
 
+  String get _dynamicHint {
+    switch (_selectedCategory) {
+      case 'Surah & Ayat':
+        return 'Ketik nama surah atau nomor (mis. Al-Kahfi, 2:255)...';
+      case 'Terjemahan':
+        return 'Cari arti dalam bahasa Indonesia (mis. sabar, rezeki)...';
+      case 'Bacaan Latin':
+        return 'Cari bacaan Latin (mis. alhamdulillahi, bismillah)...';
+      case 'Teks Arab':
+        return 'Ketik kata dalam huruf Arab...';
+      default:
+        return 'Cari kata arti, Latin, Arab, atau 2:255...';
+    }
+  }
+
   Future<void> _runSmartSearch(String raw) async {
     final q = raw.trim();
     setState(() {
@@ -67,55 +94,87 @@ class _SearchPageState extends State<SearchPage> {
 
     final found = <Map<String, dynamic>>[];
 
-    final numColonMatch = RegExp(r'^(\d{1,3})\s*[:\.\-\s]\s*(\d{1,3})$').firstMatch(q);
-    if (numColonMatch != null) {
-      final sId = int.tryParse(numColonMatch.group(1)!) ?? 0;
-      final vNum = int.tryParse(numColonMatch.group(2)!) ?? 0;
-      if (sId >= 1 && sId <= 114 && vNum >= 1) {
-        final verses = await DatabaseHelper.instance.getVersesBySurah(sId);
-        final matchV = verses.where((v) => v.verseNumber == vNum).toList();
-        if (matchV.isNotEmpty) {
-          final surah = _allSurahs.firstWhere((s) => s.id == sId);
-          found.add({'surah': surah, 'verse': matchV.first});
+    if (_selectedCategory == 'Semua' || _selectedCategory == 'Surah & Ayat') {
+      final numColonMatch = RegExp(r'^(\d{1,3})\s*[:\.\-\s]\s*(\d{1,3})$').firstMatch(q);
+      if (numColonMatch != null) {
+        final sId = int.tryParse(numColonMatch.group(1)!) ?? 0;
+        final vNum = int.tryParse(numColonMatch.group(2)!) ?? 0;
+        if (sId >= 1 && sId <= 114 && vNum >= 1) {
+          final verses = await DatabaseHelper.instance.getVersesBySurah(sId);
+          final matchV = verses.where((v) => v.verseNumber == vNum).toList();
+          if (matchV.isNotEmpty) {
+            final surah = _allSurahs.firstWhere((s) => s.id == sId);
+            found.add({'surah': surah, 'verse': matchV.first});
+          }
+        }
+      }
+
+      final nameVerseMatch = RegExp(r"^([a-zA-Z\-\s']+)\s*[:\s]\s*(\d{1,3})$").firstMatch(q);
+      if (found.isEmpty && nameVerseMatch != null) {
+        final sNorm = _norm(nameVerseMatch.group(1)!);
+        final vNum = int.tryParse(nameVerseMatch.group(2)!) ?? 0;
+        if (sNorm.isNotEmpty && vNum >= 1) {
+          final matchedSurahs = _allSurahs.where((s) => _norm(s.nameLatin).contains(sNorm));
+          for (final s in matchedSurahs) {
+            final verses = await DatabaseHelper.instance.getVersesBySurah(s.id);
+            final matchV = verses.where((v) => v.verseNumber == vNum).toList();
+            if (matchV.isNotEmpty) found.add({'surah': s, 'verse': matchV.first});
+          }
+        }
+      }
+
+      if (found.isEmpty && _selectedCategory == 'Surah & Ayat') {
+        final sNorm = _norm(q);
+        for (final s in _allSurahs) {
+          if ('${s.id}' == q || (sNorm.isNotEmpty && _norm(s.nameLatin).contains(sNorm))) {
+            final verses = await DatabaseHelper.instance.getVersesBySurah(s.id);
+            if (verses.isNotEmpty) {
+              found.add({'surah': s, 'verse': verses.first});
+            }
+          }
         }
       }
     }
 
-    final nameVerseMatch = RegExp(r"^([a-zA-Z\-\s']+)\s*[:\s]\s*(\d{1,3})$").firstMatch(q);
-    if (found.isEmpty && nameVerseMatch != null) {
-      final sNorm = _norm(nameVerseMatch.group(1)!);
-      final vNum = int.tryParse(nameVerseMatch.group(2)!) ?? 0;
-      if (sNorm.isNotEmpty && vNum >= 1) {
-        final matchedSurahs = _allSurahs.where((s) => _norm(s.nameLatin).contains(sNorm));
-        for (final s in matchedSurahs) {
-          final verses = await DatabaseHelper.instance.getVersesBySurah(s.id);
-          final matchV = verses.where((v) => v.verseNumber == vNum).toList();
-          if (matchV.isNotEmpty) found.add({'surah': s, 'verse': matchV.first});
-        }
-      }
-    }
-    if (found.isEmpty) {
+    if (found.isEmpty && _selectedCategory != 'Surah & Ayat') {
       final isArabic = RegExp(r'[\u0600-\u06FF]').hasMatch(q);
       final cleanArabicQ = _stripArabicDiacritics(q);
       final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+      final qNorm = _norm(q);
 
       for (final s in _allSurahs) {
         if (found.length >= 60) break;
         final verses = await DatabaseHelper.instance.getVersesBySurah(s.id);
         for (final v in verses) {
           if (found.length >= 60) break;
-          if (isArabic) {
+
+          if (_selectedCategory == 'Teks Arab') {
             if (_stripArabicDiacritics(v.textUthmani).contains(cleanArabicQ)) {
               found.add({'surah': s, 'verse': v});
             }
-          } else {
+          } else if (_selectedCategory == 'Terjemahan') {
             final transLower = _cleanTranslation(v.translationId).toLowerCase();
-            final latinNorm = _norm(v.transliteration);
-            final qNorm = _norm(q);
-            final allWordsMatch = words.every((w) => transLower.contains(w));
-            final latinMatch = qNorm.length >= 4 && latinNorm.contains(qNorm);
-            if (allWordsMatch || latinMatch) {
+            if (words.every((w) => transLower.contains(w))) {
               found.add({'surah': s, 'verse': v});
+            }
+          } else if (_selectedCategory == 'Bacaan Latin') {
+            final latinNorm = _norm(v.transliteration);
+            if (qNorm.length >= 3 && latinNorm.contains(qNorm)) {
+              found.add({'surah': s, 'verse': v});
+            }
+          } else {
+            if (isArabic) {
+              if (_stripArabicDiacritics(v.textUthmani).contains(cleanArabicQ)) {
+                found.add({'surah': s, 'verse': v});
+              }
+            } else {
+              final transLower = _cleanTranslation(v.translationId).toLowerCase();
+              final latinNorm = _norm(v.transliteration);
+              final allWordsMatch = words.every((w) => transLower.contains(w));
+              final latinMatch = qNorm.length >= 4 && latinNorm.contains(qNorm);
+              if (allWordsMatch || latinMatch) {
+                found.add({'surah': s, 'verse': v});
+              }
             }
           }
         }
@@ -142,11 +201,18 @@ class _SearchPageState extends State<SearchPage> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E5641),
+        toolbarHeight: 50,
+        backgroundColor: _darkGreen,
         foregroundColor: Colors.white,
-        title: const Text('Cari Ayat Cerdas', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        elevation: 0,
+        title: const Text(
+          'Pencarian Al-Qur\'an',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
       ),
-      body: Column(children: [
+      body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
@@ -162,7 +228,8 @@ class _SearchPageState extends State<SearchPage> {
               }
             },
             decoration: InputDecoration(
-              hintText: 'Ketik kata arti (sabar), Latin, atau 2:255 / alkahfi 10...',
+              hintText: _dynamicHint,
+              hintStyle: const TextStyle(fontSize: 13),
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _ctrl.text.isNotEmpty
                   ? IconButton(
@@ -173,13 +240,57 @@ class _SearchPageState extends State<SearchPage> {
                       },
                     )
                   : null,
+              isDense: true,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
         ),
+
+        // Pilihan Cari Berdasarkan Apa
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+          child: Text(
+            'Cari berdasarkan:',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey[700]),
+          ),
+        ),
+        SizedBox(
+          height: 38,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: _searchCategories.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final cat = _searchCategories[index];
+              final isSelected = _selectedCategory == cat;
+              return ChoiceChip(
+                label: Text(
+                  cat,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected ? _goldActive : Colors.grey[800],
+                  ),
+                ),
+                selected: isSelected,
+                selectedColor: _darkGreen,
+                backgroundColor: Colors.grey[200],
+                showCheckmark: false,
+                onSelected: (_) {
+                  setState(() => _selectedCategory = cat);
+                  if (_ctrl.text.trim().isNotEmpty) {
+                    _runSmartSearch(_ctrl.text);
+                  }
+                },
+              );
+            },
+          ),
+        ),
+
         if (_lastQuery.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Wrap(
               spacing: 8,
               runSpacing: 6,
@@ -192,8 +303,9 @@ class _SearchPageState extends State<SearchPage> {
               )).toList(),
             ),
           ),
+
         if (_isSearching)
-          const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())
+          const Expanded(child: Center(child: CircularProgressIndicator()))
         else
           Expanded(
             child: _results.isEmpty
@@ -202,8 +314,8 @@ class _SearchPageState extends State<SearchPage> {
                       padding: const EdgeInsets.all(24),
                       child: Text(
                         _lastQuery.isEmpty
-                            ? 'Cari berdasarkan arti bahasa Indonesia, bacaan Latin, huruf Arab, atau nomor surat & ayat (mis. 2:255).'
-                            : 'Tidak ditemukan ayat untuk "$_lastQuery".',
+                            ? 'Pilih kategori pencarian di atas, lalu ketik kata kunci yang ingin Anda cari.'
+                            : 'Tidak ditemukan hasil pada kategori "$_selectedCategory" untuk "$_lastQuery".',
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.grey),
                       ),
