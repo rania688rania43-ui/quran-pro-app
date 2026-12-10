@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'package:adhan/adhan.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -18,24 +16,12 @@ class PrayerQiblaPage extends StatefulWidget {
 
 class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   String _locationName = 'Jakarta Selatan, Indonesia';
-  double _lat = -6.2446;
-  double _lng = 106.7835;
   PrayerTimes? _prayerTimes;
   final AudioPlayer _adhanPlayer = AudioPlayer();
   bool _isPlayingAdhan = false;
   String _playingTrack = '';
 
   static const Color _darkGreen = Color(0xFF1E5641);
-
-  static const List<Map<String, dynamic>> _presetCities = [
-    {'name': 'Jakarta Selatan, Indonesia', 'lat': -6.2446, 'lng': 106.7835},
-    {'name': 'Bandung, Jawa Barat', 'lat': -6.9175, 'lng': 107.6191},
-    {'name': 'Surabaya, Jawa Timur', 'lat': -7.2575, 'lng': 112.7521},
-    {'name': 'Yogyakarta, DIY', 'lat': -7.7956, 'lng': 110.3695},
-    {'name': 'Medan, Sumatera Utara', 'lat': 3.5952, 'lng': 98.6722},
-    {'name': 'Makassar, Sulawesi Selatan', 'lat': -5.1477, 'lng': 119.4327},
-    {'name': 'Makkah, Arab Saudi', 'lat': 21.4225, 'lng': 39.8262},
-  ];
 
   final Map<String, String> _prayerModes = {
     'Subuh': 'adzan',
@@ -74,103 +60,49 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     final name = prefs.getString('saved_city_name') ?? 'Jakarta Selatan, Indonesia';
     if (!mounted) return;
     setState(() {
-      _lat = lat;
-      _lng = lng;
       _locationName = name;
       _prayerTimes = AdhanScheduler.computePrayerTimes(lat, lng);
     });
   }
 
-  Future<String> _resolveCityName(double lat, double lng) async {
-    try {
-      final dot = String.fromCharCode(46);
-      final uri = Uri.parse('https://nominatim${dot}openstreetmap${dot}org/reverse?format=json&lat=$lat&lon=$lng&zoom=14');
-      final req = await HttpClient().getUrl(uri);
-      req.headers.set('User-Agent', 'QuranDigitalApp/1.0');
-      final res = await req.close();
-      if (res.statusCode == 200) {
-        final data = jsonDecode(await res.transform(utf8.decoder).join());
-        final addr = data['address'] ?? {};
-        final sub = addr['suburb'] ?? addr['village'] ?? addr['town'] ?? addr['city_district'] ?? '';
-        final city = addr['city'] ?? addr['county'] ?? addr['state'] ?? '';
-        final label = '$sub, $city'.replaceAll(RegExp(r'^,\s*'), '').trim();
-        if (label.isNotEmpty) return label;
-      }
-    } catch (_) {}
-    return 'Titik Peta (${lat.toStringAsFixed(2)}, ${lng.toStringAsFixed(2)})';
-  }
-
-  Future<void> _applyLocation(double lat, double lng, String label) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble('saved_lat', lat);
-    await prefs.setDouble('saved_lng', lng);
-    await prefs.setString('saved_city_name', label);
-    final times = AdhanScheduler.computePrayerTimes(lat, lng);
-    if (!mounted) return;
-    setState(() {
-      _lat = lat;
-      _lng = lng;
-      _locationName = label;
-      _prayerTimes = times;
-    });
-    await AdhanScheduler.scheduleAllPrayers(times);
-  }
-
   void _showLocationPicker() {
-    double pickLat = _lat;
-    double pickLng = _lng;
-    showModalBottomSheet(
+    showDialog(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Pilih Lokasi Jadwal Sholat', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.my_location_rounded, color: Colors.green),
-                title: const Text('Perbarui Lokasi GPS Sekarang', style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: const Text('Gunakan saat berpindah kota / mudik', style: TextStyle(fontSize: 12)),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await AdhanScheduler.syncLocationAndSchedule(forceGps: true, context: context);
-                  await _loadInstantFromSaved();
-                },
-              ),
-              const Divider(),
-              DropdownButton<String>(
-                isExpanded: true,
-                hint: const Text('Pilih Kota Populer...'),
-                items: _presetCities.map((c) => DropdownMenuItem<String>(value: c['name'], child: Text(c['name']))).toList(),
-                onChanged: (val) async {
-                  final city = _presetCities.firstWhere((c) => c['name'] == val);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  await _applyLocation(city['lat'], city['lng'], city['name']);
-                },
-              ),
-              const SizedBox(height: 8),
-              Text('Peta Koordinat Manual: Lat ${pickLat.toStringAsFixed(2)}, Lng ${pickLng.toStringAsFixed(2)}', style: const TextStyle(fontSize: 12)),
-              Slider(value: pickLat.clamp(-11.0, 6.0), min: -11.0, max: 6.0, onChanged: (v) => setModalState(() => pickLat = v)),
-              Slider(value: pickLng.clamp(95.0, 141.0), min: 95.0, max: 141.0, onChanged: (v) => setModalState(() => pickLng = v)),
-              ElevatedButton(
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  final name = await _resolveCityName(pickLat, pickLng);
-                  await _applyLocation(pickLat, pickLng, name);
-                },
-                child: const Text('Terapkan Titik Peta'),
-              ),
-            ]),
-          ),
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Row(children: [
+          Icon(Icons.my_location_rounded, color: _darkGreen, size: 22),
+          SizedBox(width: 8),
+          Expanded(child: Text('Perbarui Lokasi GPS', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+        ]),
+        content: Text(
+          'Lokasi saat ini:\n$_locationName\n\nPerbarui titik koordinat GPS sekarang agar jadwal shalat menyesuaikan posisi terbaru Anda?',
+          style: const TextStyle(fontSize: 13.5, height: 1.4),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: _darkGreen, foregroundColor: Colors.white),
+            icon: const Icon(Icons.gps_fixed_rounded, size: 16),
+            label: const Text('Perbarui Sekarang'),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await AdhanScheduler.syncLocationAndSchedule(forceGps: true, context: context);
+              await _loadInstantFromSaved();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Lokasi diperbarui: $_locationName')),
+                );
+              }
+            },
+          ),
+        ],
       ),
     );
   }
-
   Future<void> _toggleAdhanSound(String fileName) async {
     if (_isPlayingAdhan && _playingTrack == fileName) {
       await _adhanPlayer.stop();
@@ -270,7 +202,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     if (mode == 'silent') return 'Hening';
     return 'Mati';
   }
-
   String _nextPrayerBannerText(PrayerTimes t) {
     final next = t.nextPrayer();
     if (next == Prayer.fajr) return 'Subuh (${_fmt(t.fajr)})';
@@ -371,26 +302,20 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
         )),
         const SizedBox(width: 8),
         Expanded(child: OutlinedButton.icon(
-          onPressed: () => _toggleAdhanSound('adzan_subuh.mp3'),
-          icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_subuh.mp3') ? Icons.stop_circle_outlined : Icons.wb_twilight_rounded, size: 18),
-          label: Text((_isPlayingAdhan && _playingTrack == 'adzan_subuh.mp3') ? 'Stop' : 'Tes Subuh', style: const TextStyle(fontSize: 12)),
+          onPressed: () async {
+            try {
+              final info = await AdhanScheduler.scheduleTestAdhanIn5Seconds();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$info — tutup/kunci HP sekarang!')));
+            } catch (err) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menjadwalkan: $err')));
+            }
+          },
+          icon: const Icon(Icons.notifications_active_outlined, size: 18),
+          label: const Text('Tes Notifikasi', style: TextStyle(fontSize: 12)),
         )),
       ]),
-      const SizedBox(height: 6),
-      OutlinedButton.icon(
-        onPressed: () async {
-          try {
-            final info = await AdhanScheduler.scheduleTestAdhanIn5Seconds();
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$info — tutup/kunci HP sekarang!')));
-          } catch (err) {
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menjadwalkan: $err')));
-          }
-        },
-        icon: const Icon(Icons.notifications_active_outlined, size: 18),
-        label: const Text('Tes Notifikasi & Suara Adzan (5 Detik)', style: TextStyle(fontSize: 12)),
-      ),
       const SizedBox(height: 8),
       ...schedule.map((item) {
         final name = item['name']!;
@@ -484,4 +409,3 @@ class _PrayerPatternPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PrayerPatternPainter oldDelegate) => false;
 }
-
