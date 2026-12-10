@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
+import '../../core/localization/app_lang.dart';
 import '../../core/models/quran_models.dart';
 import '../audio_player/audio_service.dart';
 
@@ -91,7 +92,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
     await QuranAudioService.instance.playPlaylistQueue(segs);
     if (mounted) setState(() {});
   }
-
   void _showPlaylistDetailsPopup(Map<String, dynamic> pl, int? customIndex) {
     final segList = (pl['segments'] as List);
     showModalBottomSheet(
@@ -125,7 +125,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(radius: 13, child: Text('${i + 1}', style: const TextStyle(fontSize: 11))),
                     title: Text(s['surahName'], style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('Ayat ${s['start']} s/d ${s['end']} • Ulang ${s['repeat'] ?? 1}x • Ketuk untuk putar dari sini'),
+                    subtitle: Text('${AppLang.t('verses')} ${s['start']} - ${s['end']} • ${s['repeat'] ?? 1}x'),
                     trailing: const Icon(Icons.play_arrow_rounded, color: _darkGreen),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -139,7 +139,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(backgroundColor: _darkGreen, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
               icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Putar Playlist Ini'),
+              label: const Text('Play Playlist'),
               onPressed: () { Navigator.pop(ctx); _playPlaylist(pl); },
             ),
           ]),
@@ -167,33 +167,33 @@ class _PlaylistPageState extends State<PlaylistPage> {
           final maxV = QuranAudioService.surahVerseCounts[selSurah - 1];
           final surahObj = _allSurahs.firstWhere((s) => s.id == selSurah, orElse: () => Surah(id: selSurah, nameArabic: '', nameLatin: 'Surah $selSurah', translationId: '', revelationPlace: '', totalVerses: maxV));
           return AlertDialog(
-            title: Text(editIndex == null ? 'Buat Playlist Baru' : 'Edit Playlist'),
+            title: Text(editIndex == null ? AppLang.t('create_btn') : 'Edit Playlist'),
             content: SizedBox(
               width: 330,
               child: SingleChildScrollView(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Nama Playlist', border: OutlineInputBorder())),
+                  TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Playlist Name', border: OutlineInputBorder())),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<int>(
                     value: selSurah,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Tambah Surat', border: OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: AppLang.t('surah'), border: const OutlineInputBorder()),
                     items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}'))).toList(),
                     onChanged: (v) => setDlgState(() { selSurah = v ?? 1; startV = 1; endV = QuranAudioService.surahVerseCounts[selSurah - 1]; }),
                   ),
-                  SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Full 1 Surat'), value: isFull, onChanged: (v) => setDlgState(() { isFull = v; if (v) { startV = 1; endV = maxV; } })),
+                  SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Full Surah'), value: isFull, onChanged: (v) => setDlgState(() { isFull = v; if (v) { startV = 1; endV = maxV; } })),
                   if (!isFull) Row(children: [
-                    Expanded(child: DropdownButton<int>(isExpanded: true, value: startV.clamp(1, maxV), items: List.generate(maxV, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('Ayat $v'))).toList(), onChanged: (v) => setDlgState(() => startV = v ?? 1))),
-                    const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('s/d')),
-                    Expanded(child: DropdownButton<int>(isExpanded: true, value: endV.clamp(startV, maxV), items: List.generate(maxV - startV + 1, (i) => startV + i).map((v) => DropdownMenuItem(value: v, child: Text('Ayat $v'))).toList(), onChanged: (v) => setDlgState(() => endV = v ?? maxV))),
+                    Expanded(child: DropdownButton<int>(isExpanded: true, value: startV.clamp(1, maxV), items: List.generate(maxV, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('${AppLang.t('verses')} $v'))).toList(), onChanged: (v) => setDlgState(() => startV = v ?? 1))),
+                    const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('-')),
+                    Expanded(child: DropdownButton<int>(isExpanded: true, value: endV.clamp(startV, maxV), items: List.generate(maxV - startV + 1, (i) => startV + i).map((v) => DropdownMenuItem(value: v, child: Text('${AppLang.t('verses')} $v'))).toList(), onChanged: (v) => setDlgState(() => endV = v ?? maxV))),
                   ]),
                   Row(children: [
-                    const Text('Ulang: '),
+                    const Text('Repeat: '),
                     DropdownButton<int>(value: rep, items: [1, 2, 3, 5, 10].map((r) => DropdownMenuItem(value: r, child: Text('${r}x'))).toList(), onChanged: (v) => setDlgState(() => rep = v ?? 1)),
                     const Spacer(),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Masukkan'),
+                      label: const Text('Add'),
                       onPressed: () => setDlgState(() {
                         drafts.add({'surahId': selSurah, 'surahName': surahObj.nameLatin, 'start': isFull ? 1 : startV, 'end': isFull ? maxV : endV, 'repeat': rep});
                       }),
@@ -201,7 +201,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   ]),
                   if (drafts.isNotEmpty) ...[
                     const Divider(),
-                    const Text('Daftar Bacaan (Ketuk X untuk hapus):', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                     ...drafts.asMap().entries.map((entry) => ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
@@ -216,11 +215,11 @@ class _PlaylistPageState extends State<PlaylistPage> {
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close'))),
               ElevatedButton(
                 onPressed: () async {
                   if (titleCtrl.text.trim().isEmpty || drafts.isEmpty) return;
-                  final updatedPl = {'title': titleCtrl.text.trim(), 'subtitle': '${drafts.length} bacaan • Ketuk untuk rincian', 'segments': drafts};
+                  final updatedPl = {'title': titleCtrl.text.trim(), 'subtitle': '${drafts.length} items', 'segments': drafts};
                   final prefs = await SharedPreferences.getInstance();
                   if (editIndex == null) {
                     _customPlaylists.add(updatedPl);
@@ -231,7 +230,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   if (ctx.mounted) Navigator.pop(ctx);
                   setState(() {});
                 },
-                child: const Text('Simpan'),
+                child: const Text('Save'),
               ),
             ],
           );
@@ -257,12 +256,12 @@ class _PlaylistPageState extends State<PlaylistPage> {
               builder: (_, vNum, __) {
                 final sId = QuranAudioService.instance.currentSurahId.value;
                 final sName = _allSurahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surah $sId', translationId: '', revelationPlace: '', totalVerses: 7)).nameLatin;
-                return Text('Sedang Dibaca: QS. $sName : Ayat $vNum • ${QuranAudioService.instance.selectedReciter.value.name}', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 11.5));
+                return Text('QS. $sName : ${AppLang.t('verses')} $vNum • ${QuranAudioService.instance.selectedReciter.value.name}', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 11.5));
               },
             ),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
               PopupMenuButton<ReciterOption>(
-                tooltip: 'Pilih Qari',
+                tooltip: AppLang.t('reciter'),
                 onSelected: (r) async { await QuranAudioService.instance.setReciter(r); if (mounted) setState(() {}); },
                 itemBuilder: (_) => QuranAudioService.reciters.map((r) => PopupMenuItem(value: r, child: Text(r.name))).toList(),
                 child: Column(children: [const Text('Qari', style: TextStyle(fontSize: 9, color: Colors.grey)), Icon(Icons.record_voice_over_rounded, size: 18, color: primary)]),
@@ -272,15 +271,15 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 builder: (_, spd, __) => PopupMenuButton<double>(
                   onSelected: (v) async { await QuranAudioService.instance.setSpeed(v); if (mounted) setState(() {}); },
                   itemBuilder: (_) => [0.75, 1.0, 1.25, 1.5].map((s) => PopupMenuItem(value: s, child: Text('${s}x'))).toList(),
-                  child: Column(children: [const Text('Kecepatan', style: TextStyle(fontSize: 9, color: Colors.grey)), Text('${spd}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
+                  child: Column(children: [const Text('Speed', style: TextStyle(fontSize: 9, color: Colors.grey)), Text('${spd}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
                 ),
               ),
               ValueListenableBuilder<int>(
                 valueListenable: QuranAudioService.instance.playlistRepeatTarget,
                 builder: (_, rep, __) => PopupMenuButton<int>(
                   onSelected: (v) { QuranAudioService.instance.playlistRepeatTarget.value = v; setState(() {}); },
-                  itemBuilder: (_) => [{'l': '1x', 'v': 1}, {'l': '2x', 'v': 2}, {'l': '3x', 'v': 3}, {'l': 'Terus (∞)', 'v': 0}].map((o) => PopupMenuItem(value: o['v'] as int, child: Text(o['l'] as String))).toList(),
-                  child: Column(children: [const Text('Ulang', style: TextStyle(fontSize: 9, color: Colors.grey)), Text(rep == 0 ? 'Terus' : '${rep}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
+                  itemBuilder: (_) => [{'l': '1x', 'v': 1}, {'l': '2x', 'v': 2}, {'l': '3x', 'v': 3}, {'l': '∞', 'v': 0}].map((o) => PopupMenuItem(value: o['v'] as int, child: Text(o['l'] as String))).toList(),
+                  child: Column(children: [const Text('Repeat', style: TextStyle(fontSize: 9, color: Colors.grey)), Text(rep == 0 ? '∞' : '${rep}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
                 ),
               ),
               IconButton(icon: const Icon(Icons.skip_previous_rounded), onPressed: QuranAudioService.instance.skipToPrevious),
@@ -296,7 +295,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
       },
     );
   }
-
   Widget _buildContent(Color primary) {
     final all = [..._customPlaylists, ..._presetPlaylists];
     return Column(children: [
@@ -317,16 +315,16 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   child: Row(children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('Murottal & Hafalan Pilihan', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                          SizedBox(height: 2),
-                          Text('Playlist Audio Al-Qur\'an', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.bold)),
-                          SizedBox(height: 2),
-                          Text('Putar berulang atau buat daftar putar sendiri', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white70, fontSize: 11)),
+                          Text(AppLang.t('playlist_sub'), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                          const SizedBox(height: 2),
+                          Text(AppLang.t('playlist_title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 2),
+                          Text(AppLang.t('playlist_desc'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11)),
                         ],
                       ),
                     ),
@@ -336,11 +334,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.add_rounded, color: _darkGreen, size: 15),
-                          SizedBox(width: 2),
-                          Text('Buat', style: TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
-                        ]),
+                        child: Text(AppLang.t('create_btn'), style: const TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
                       ),
                     ),
                   ]),
@@ -369,7 +363,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   IconButton(icon: const Icon(Icons.edit_outlined, size: 19, color: Colors.blue), tooltip: 'Edit', onPressed: () => _openPlaylistEditor(editIndex: index)),
                   IconButton(
                     icon: const Icon(Icons.delete_outline, size: 19, color: Colors.redAccent),
-                    tooltip: 'Hapus Playlist',
+                    tooltip: 'Delete',
                     onPressed: () async {
                       final prefs = await SharedPreferences.getInstance();
                       _customPlaylists.removeAt(index);
@@ -399,8 +393,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
         toolbarHeight: 50,
         backgroundColor: _darkGreen,
         foregroundColor: Colors.white,
-        title: const Text('Playlist Murottal & Hafalan', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        actions: [IconButton(icon: const Icon(Icons.add_circle_outline_rounded), tooltip: 'Buat Playlist Baru', onPressed: () => _openPlaylistEditor())],
+        title: Text(AppLang.t('playlist_title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        actions: [IconButton(icon: const Icon(Icons.add_circle_outline_rounded), onPressed: () => _openPlaylistEditor())],
       ),
       body: _buildContent(primary),
     );
