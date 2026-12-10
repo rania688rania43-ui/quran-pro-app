@@ -26,8 +26,14 @@ jobs:
       - name: Tanamkan 6.236 Ayat & Rapikan File Audio Adzan
         run: |
           mkdir -p assets/audio assets/images
-          [ -f assets/audio/adzan_subuh.mp3.mpeg ] && mv assets/audio/adzan_subuh.mp3.mpeg assets/audio/adzan_subuh.mp3 || true
-          [ -f assets/audio/adzan_reguler.mp3.mpeg ] && mv assets/audio/adzan_reguler.mp3.mpeg assets/audio/adzan_reguler.mp3 || true
+          for f in assets/audio/*reguler*; do
+            [ -f "$f" ] && ffmpeg -y -i "$f" -vn -ar 44100 -ac 2 -b:a 128k assets/audio/adzan_reguler_clean.mp3 && mv -f assets/audio/adzan_reguler_clean.mp3 assets/audio/adzan_reguler.mp3
+          done
+          for f in assets/audio/*subuh*; do
+            [ -f "$f" ] && ffmpeg -y -i "$f" -vn -ar 44100 -ac 2 -b:a 128k assets/audio/adzan_subuh_clean.mp3 && mv -f assets/audio/adzan_subuh_clean.mp3 assets/audio/adzan_subuh.mp3
+          done
+          rm -f assets/audio/*.mpeg
+          ls -lh assets/audio/
           python3 -c '
           import sqlite3, urllib.request, json
 
@@ -65,13 +71,12 @@ jobs:
           db.commit()
           db.close()
           '
-
       - name: Bangkitkan Android + Desugaring, Notifikasi Adzan, Background Audio & GPS
         run: |
           flutter create --platforms=android .
           mkdir -p android/app/src/main/res/raw
-          find assets/audio -iname "*reguler*" -exec cp -f {} android/app/src/main/res/raw/adzan_reguler.mp3 \; || true
-          find assets/audio -iname "*subuh*" -exec cp -f {} android/app/src/main/res/raw/adzan_subuh.mp3 \; || true
+          [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
+          [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://android.com" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
           ls -lh android/app/src/main/res/raw/
           python3 -c '
@@ -141,8 +146,8 @@ jobs:
         run: |
           flutter pub get
           mkdir -p android/app/src/main/res/raw
-          cp -f assets/audio/adzan_reguler* android/app/src/main/res/raw/adzan_reguler.mp3
-          cp -f assets/audio/adzan_subuh* android/app/src/main/res/raw/adzan_subuh.mp3
+          [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
+          [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
           ls -lh android/app/src/main/res/raw/
           flutter build apk --release --no-shrink
 
