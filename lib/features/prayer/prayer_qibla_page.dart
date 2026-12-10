@@ -25,7 +25,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
   late AnimationController _blinkController;
 
   static const Color _darkGreen = Color(0xFF1E5641);
-  static const Color _goldText = Color(0xFFFFD54F);
 
   final Map<String, String> _prayerModes = {
     'Subuh': 'adzan',
@@ -45,9 +44,9 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
 
     _adhanPlayer.setAudioContext(AudioContext(
       android: const AudioContextAndroid(
-        isSpeakerphoneOn: true,
+        isSpeakerphoneOn: false,
         stayAwake: true,
-        contentType: AndroidContentType.speech,
+        contentType: AndroidContentType.music,
         usageType: AndroidUsageType.media,
         audioFocus: AndroidAudioFocus.gain,
       ),
@@ -382,7 +381,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                   String statusLabel;
                   Color statusColor;
                   if (isOngoing) {
-                    statusLabel = _formatDurationText(now.difference(dt), isPast: true);
+                    statusLabel = 'Sedang berlangsung • ${_formatDurationText(now.difference(dt), isPast: true)}';
                     statusColor = _darkGreen;
                   } else if (isNext) {
                     statusLabel = _formatDurationText(dt.difference(now), isPast: false);
@@ -412,24 +411,14 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Row(children: [
-                                Text(
-                                  name,
-                                  style: TextStyle(
-                                    fontWeight: isOngoing ? FontWeight.bold : FontWeight.w600,
-                                    fontSize: 13.5,
-                                    color: isOngoing ? _darkGreen : null,
-                                  ),
+                              Text(
+                                name,
+                                style: TextStyle(
+                                  fontWeight: isOngoing ? FontWeight.bold : FontWeight.w600,
+                                  fontSize: 13.5,
+                                  color: isOngoing ? _darkGreen : null,
                                 ),
-                                if (isOngoing) ...[
-                                  const SizedBox(width: 7),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                                    decoration: BoxDecoration(color: _darkGreen, borderRadius: BorderRadius.circular(6)),
-                                    child: const Text('SEKARANG', style: TextStyle(color: _goldText, fontSize: 8.5, fontWeight: FontWeight.bold)),
-                                  ),
-                                ],
-                              ]),
+                              ),
                               Text(
                                 statusLabel,
                                 maxLines: 1,
