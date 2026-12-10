@@ -251,9 +251,9 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                      child: const Text('Lanjutkan →', style: TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
+                      child: const Text('Lanjutkan', style: TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
                   ]),
                 ),
@@ -514,25 +514,25 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
               child: Row(
                 children: [
                   _BottomMenuTile(
-                    iconWidget: Icon(Icons.menu_book_rounded, color: _bottomNavIndex == 0 ? Colors.white : Colors.white54, size: 22),
+                    icon: Icons.menu_book_rounded,
                     label: 'Al-Qur\'an',
                     isActive: _bottomNavIndex == 0,
                     onTap: () => setState(() => _bottomNavIndex = 0),
                   ),
                   _BottomMenuTile(
-                    iconWidget: _SalatIcon(color: _bottomNavIndex == 1 ? Colors.white : Colors.white54, size: 22),
+                    icon: Icons.mosque_rounded,
                     label: 'Shalat',
                     isActive: _bottomNavIndex == 1,
                     onTap: () => setState(() => _bottomNavIndex = 1),
                   ),
                   _BottomMenuTile(
-                    iconWidget: Icon(Icons.headphones_rounded, color: _bottomNavIndex == 2 ? Colors.white : Colors.white54, size: 22),
+                    icon: Icons.headphones_rounded,
                     label: 'Playlist',
                     isActive: _bottomNavIndex == 2,
                     onTap: () => setState(() => _bottomNavIndex = 2),
                   ),
                   _BottomMenuTile(
-                    iconWidget: Icon(Icons.explore_rounded, color: _bottomNavIndex == 3 ? Colors.white : Colors.white54, size: 22),
+                    icon: Icons.explore_rounded,
                     label: 'Arah Kiblat',
                     isActive: _bottomNavIndex == 3,
                     onTap: () => setState(() => _bottomNavIndex = 3),
@@ -548,13 +548,13 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
 }
 
 class _BottomMenuTile extends StatelessWidget {
-  final Widget iconWidget;
+  final IconData icon;
   final String label;
   final bool isActive;
   final VoidCallback onTap;
 
   const _BottomMenuTile({
-    required this.iconWidget,
+    required this.icon,
     required this.label,
     required this.isActive,
     required this.onTap,
@@ -569,7 +569,7 @@ class _BottomMenuTile extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            iconWidget,
+            Icon(icon, color: color, size: 22),
             const SizedBox(height: 3),
             Text(
               label,
@@ -586,57 +586,6 @@ class _BottomMenuTile extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SalatIcon extends StatelessWidget {
-  final Color color;
-  final double size;
-  const _SalatIcon({required this.color, required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(size: Size(size, size), painter: _SalatPainter(color));
-  }
-}
-
-class _SalatPainter extends CustomPainter {
-  final Color color;
-  _SalatPainter(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final fillPaint = Paint()..color = color..style = PaintingStyle.fill;
-    final strokePaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.11
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    // Lengkung kubah / mihrab di sisi kiri
-    final mihrab = Path()
-      ..moveTo(w * 0.16, h * 0.85)
-      ..lineTo(w * 0.16, h * 0.42)
-      ..quadraticBezierTo(w * 0.16, h * 0.22, w * 0.34, h * 0.14)
-      ..quadraticBezierTo(w * 0.50, h * 0.22, w * 0.50, h * 0.34);
-    canvas.drawPath(mihrab, strokePaint);
-
-    // Kepala orang sujud
-    canvas.drawCircle(Offset(w * 0.35, h * 0.76), w * 0.10, fillPaint);
-
-    // Tubuh & kaki posisi sujud menghadap ke kiri
-    final sujudBody = Path()
-      ..moveTo(w * 0.45, h * 0.74)
-      ..quadraticBezierTo(w * 0.62, h * 0.42, w * 0.76, h * 0.64)
-      ..lineTo(w * 0.64, h * 0.84)
-      ..lineTo(w * 0.84, h * 0.84);
-    canvas.drawPath(sujudBody, strokePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _SalatPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class _IslamicPatternPainter extends CustomPainter {
@@ -670,5 +619,5 @@ class _IslamicPatternPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _IslamicPatternPainter oldDelegate) => false;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
