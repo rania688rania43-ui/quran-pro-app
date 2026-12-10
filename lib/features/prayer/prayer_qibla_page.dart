@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:adhan/adhan.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -20,6 +21,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   final AudioPlayer _adhanPlayer = AudioPlayer();
   bool _isPlayingAdhan = false;
   String _playingTrack = '';
+  Timer? _minuteTimer;
 
   static const Color _darkGreen = Color(0xFF1E5641);
 
@@ -48,6 +50,9 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       if (mounted) setState(() { _isPlayingAdhan = false; _playingTrack = ''; });
     });
     _loadInstantFromSaved();
+    _minuteTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _loadInstantFromSaved() async {
@@ -202,6 +207,17 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     if (mode == 'silent') return 'Hening';
     return 'Mati';
   }
+  String _formatDurationText(Duration diff, {required bool isPast}) {
+    final totalMins = diff.inMinutes.abs();
+    if (totalMins == 0) return isPast ? 'Baru saja masuk' : 'Sebentar lagi';
+    final hours = totalMins ~/ 60;
+    final mins = totalMins % 60;
+    final suffix = isPast ? 'yang lalu' : 'lagi';
+    if (hours > 0 && mins > 0) return '$hours jam $mins menit $suffix';
+    if (hours > 0) return '$hours jam $suffix';
+    return '$mins menit $suffix';
+  }
+
   String _nextPrayerBannerText(PrayerTimes t) {
     final next = t.nextPrayer();
     if (next == Prayer.fajr) return 'Subuh (${_fmt(t.fajr)})';
@@ -225,6 +241,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
 
   @override
   void dispose() {
+    _minuteTimer?.cancel();
     _adhanPlayer.dispose();
     super.dispose();
   }
@@ -233,17 +250,28 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     final hijri = HijriCalendar.now();
     final now = DateTime.now();
     final t = _prayerTimes;
-    final schedule = t == null ? <Map<String, String>>[] : [
-      {'name': 'Imsak', 'time': _fmt(t.fajr.subtract(const Duration(minutes: 10)))},
-      {'name': 'Subuh', 'time': _fmt(t.fajr)},
-      {'name': 'Terbit', 'time': _fmt(t.sunrise)},
-      {'name': 'Dzuhur', 'time': _fmt(t.dhuhr)},
-      {'name': 'Ashar', 'time': _fmt(t.asr)},
-      {'name': 'Maghrib', 'time': _fmt(t.maghrib)},
-      {'name': 'Isya', 'time': _fmt(t.isha)},
-    ];
 
     if (t == null) return const Center(child: CircularProgressIndicator());
+
+    final imsakTime = t.fajr.subtract(const Duration(minutes: 10));
+    final rawSchedule = <Map<String, dynamic>>[
+      {'name': 'Imsak', 'dt': imsakTime, 'endDt': t.fajr, 'isPrayer': false},
+      {'name': 'Subuh', 'dt': t.fajr, 'endDt': t.sunrise, 'isPrayer': true},
+      {'name': 'Terbit', 'dt': t.sunrise, 'endDt': t.dhuhr, 'isPrayer': false},
+      {'name': 'Dzuhur', 'dt': t.dhuhr, 'endDt': t.asr, 'isPrayer': true},
+      {'name': 'Ashar', 'dt': t.asr, 'endDt': t.maghrib, 'isPrayer': true},
+      {'name': 'Maghrib', 'dt': t.maghrib, 'endDt': t.isha, 'isPrayer': true},
+      {'name': 'Isya', 'dt': t.isha, 'endDt': t.fajr.add(const Duration(days: 1)), 'isPrayer': true},
+    ];
+
+    int nextIndex = -1;
+    for (int i = 0; i < rawSchedule.length; i++) {
+      final dt = rawSchedule[i]['dt'] as DateTime;
+      if (dt.isAfter(now)) {
+        nextIndex = i;
+        break;
+      }
+    }
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 16), children: [
       Container(
@@ -317,36 +345,100 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
         )),
       ]),
       const SizedBox(height: 8),
-      ...schedule.map((item) {
-        final name = item['name']!;
+      ...List.generate(rawSchedule.length, (idx) {
+        final item = rawSchedule[idx];
+        final name = item['name'] as String;
+        final dt = item['dt'] as DateTime;
+        final endDt = item['endDt'] as DateTime;
+        final isPrayer = item['isPrayer'] as bool;
         final hasBell = _prayerModes.containsKey(name);
         final mode = _prayerModes[name] ?? 'off';
-        return Column(children: [
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(item['time']!, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold)),
-              const SizedBox(width: 14),
-              if (hasBell)
-                InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => _showBellModeSheet(name, primary),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(_iconForMode(mode), color: mode == 'off' ? Colors.grey : primary, size: 20),
-                      const SizedBox(height: 1),
-                      Text(_labelForMode(mode), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: mode == 'off' ? Colors.grey : primary)),
-                    ]),
-                  ),
-                )
-              else
-                const SizedBox(width: 44),
-            ]),
+
+        final isOngoing = isPrayer && !now.isBefore(dt) && now.isBefore(endDt);
+        final isNext = idx == nextIndex;
+
+        String statusLabel;
+        Color statusColor;
+        if (isOngoing) {
+          statusLabel = _formatDurationText(now.difference(dt), isPast: true);
+          statusColor = _darkGreen;
+        } else if (isNext) {
+          statusLabel = _formatDurationText(dt.difference(now), isPast: false);
+          statusColor = const Color(0xFF2E7D5B);
+        } else if (now.isAfter(dt)) {
+          statusLabel = 'Sudah lewat';
+          statusColor = Colors.grey;
+        } else {
+          statusLabel = _formatDurationText(dt.difference(now), isPast: false);
+          statusColor = Colors.grey[600]!;
+        }
+
+        return Container(
+          margin: const EdgeInsets.symmetric(vertical: 2.5),
+          decoration: BoxDecoration(
+            color: isOngoing ? _darkGreen.withOpacity(0.10) : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            border: isOngoing ? Border.all(color: _darkGreen.withOpacity(0.45), width: 1.2) : null,
           ),
-          const Divider(height: 1),
-        ]);
+          child: Column(children: [
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              title: Row(children: [
+                Text(
+                  name,
+                  style: TextStyle(
+                    fontWeight: isOngoing ? FontWeight.bold : FontWeight.w600,
+                    fontSize: 15,
+                    color: isOngoing ? _darkGreen : null,
+                  ),
+                ),
+                if (isOngoing) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(color: _darkGreen, borderRadius: BorderRadius.circular(8)),
+                    child: const Text('SEKARANG', style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ]),
+              subtitle: Text(
+                statusLabel,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: (isOngoing || isNext) ? FontWeight.w600 : FontWeight.normal,
+                  color: statusColor,
+                ),
+              ),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(
+                  _fmt(dt),
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.bold,
+                    color: isOngoing ? _darkGreen : null,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                if (hasBell)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _showBellModeSheet(name, primary),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(_iconForMode(mode), color: mode == 'off' ? Colors.grey : (isOngoing ? _darkGreen : primary), size: 20),
+                        const SizedBox(height: 1),
+                        Text(_labelForMode(mode), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: mode == 'off' ? Colors.grey : (isOngoing ? _darkGreen : primary))),
+                      ]),
+                    ),
+                  )
+                else
+                  const SizedBox(width: 44),
+              ]),
+            ),
+            if (!isOngoing) const Divider(height: 1),
+          ]),
+        );
       }),
     ]);
   }
