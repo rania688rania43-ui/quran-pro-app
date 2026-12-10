@@ -1,10 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -18,11 +18,17 @@ class AdhanScheduler {
   static const String _chAlarm = 'adhan_v6_alarm';
   static const String _chSilent = 'adhan_v6_silent';
 
+  static String _detectLocalTzName() {
+    final offsetHours = DateTime.now().timeZoneOffset.inHours;
+    if (offsetHours == 8) return 'Asia/Makassar';
+    if (offsetHours == 9) return 'Asia/Jayapura';
+    return 'Asia/Jakarta';
+  }
+
   static Future<void> init() async {
     tz.initializeTimeZones();
     try {
-      final tzInfo = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(tzInfo.identifier));
+      tz.setLocalLocation(tz.getLocation(_detectLocalTzName()));
     } catch (_) {
       tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
     }
@@ -87,6 +93,24 @@ class AdhanScheduler {
     return PrayerTimes(coords, DateComponents.from(target), params);
   }
 
+  static Future<String?> _reverseGeocode(double lat, double lng) async {
+    try {
+      final uri = Uri.parse(
+        'https://openstreetmap.org',
+      );
+      final resp = await http.get(uri, headers: {'User-Agent': 'QuranDigitalApp/1.0'}).timeout(const Duration(seconds: 6));
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        final addr = data['address'] as Map<String, dynamic>? ?? {};
+        final sub = (addr['suburb'] ?? addr['village'] ?? addr['town'] ?? addr['city_district'] ?? '').toString();
+        final city = (addr['city'] ?? addr['county'] ?? addr['state'] ?? '').toString();
+        final joined = [sub, city].where((e) => e.isNotEmpty).join(', ');
+        if (joined.isNotEmpty) return joined;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   static Future<void> syncLocationAndSchedule({bool forceGps = false, BuildContext? context}) async {
     final prefs = await SharedPreferences.getInstance();
     double lat = prefs.getDouble('saved_lat') ?? -6.2446;
@@ -116,20 +140,10 @@ class AdhanScheduler {
           await prefs.setDouble('saved_lat', lat);
           await prefs.setDouble('saved_lng', lng);
 
-          try {
-            final placemarks = await placemarkFromCoordinates(lat, lng);
-            if (placemarks.isNotEmpty) {
-              final p = placemarks.first;
-              final sub = (p.subLocality != null && p.subLocality!.isNotEmpty) ? p.subLocality : p.locality;
-              final city = (p.subAdministrativeArea != null && p.subAdministrativeArea!.isNotEmpty)
-                  ? p.subAdministrativeArea
-                  : p.administrativeArea;
-              final full = [sub, city].where((e) => e != null && e.isNotEmpty).join(', ');
-              if (full.isNotEmpty) {
-                await prefs.setString('saved_city_name', full);
-              }
-            }
-          } catch (_) {}
+          final cityName = await _reverseGeocode(lat, lng);
+          if (cityName != null && cityName.isNotEmpty) {
+            await prefs.setString('saved_city_name', cityName);
+          }
         }
       }
     } catch (_) {}
