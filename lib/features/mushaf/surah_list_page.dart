@@ -206,40 +206,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     super.dispose();
   }
 
-  Widget _buildDynamicBanner() {
-    if (_bottomNavIndex == 3) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DoaDzikirPage())),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF194536), Color(0xFF286953)]),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(children: [
-              const Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Penunjuk Arah & Doa Harian', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                  SizedBox(height: 3),
-                  Text('Kompas Arah Kiblat', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-                  Text('Pastikan sensor kompas ponsel aktif & datar', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                ]),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: _goldActive, borderRadius: BorderRadius.circular(20)),
-                child: const Text('Cek Kiblat →', style: TextStyle(color: Color(0xFF1E3A2F), fontSize: 11, fontWeight: FontWeight.bold)),
-              ),
-            ]),
-          ),
-        ),
-      );
-    }
-
+  Widget _buildLastReadBanner() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
       child: InkWell(
@@ -270,26 +237,15 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
       ),
     );
   }
-  Widget _buildSecondaryTabBody(Color primary) {
+
+  Widget _buildSecondaryTabBody() {
     if (_bottomNavIndex == 1) {
       return const PrayerQiblaPage(embedded: true);
     }
     if (_bottomNavIndex == 2) {
       return const PlaylistPage(embedded: true);
     }
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        ListTile(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Colors.grey.withOpacity(0.2))),
-          leading: CircleAvatar(backgroundColor: primary.withOpacity(0.12), child: Icon(Icons.explore_rounded, color: primary)),
-          title: const Text('Buka Kompas Kiblat & Doa Dzikir', style: TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: const Text('Kalibrasi arah Ka\'bah serta kumpulan doa & dzikir harian'),
-          trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DoaDzikirPage())),
-        ),
-      ],
-    );
+    return const DoaDzikirPage(embedded: true);
   }
 
   @override
@@ -387,7 +343,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     );
                   },
                 ),
-                if (!_showSurahFilter && (_bottomNavIndex == 0 || _bottomNavIndex == 3)) _buildDynamicBanner(),
+                if (!_showSurahFilter && _bottomNavIndex == 0) _buildLastReadBanner(),
                 if (_bottomNavIndex == 0) ...[
                   SizedBox(
                     height: 38,
@@ -520,7 +476,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     ]),
                   ),
                 ] else
-                  Expanded(child: _buildSecondaryTabBody(primary)),
+                  Expanded(child: _buildSecondaryTabBody()),
               ]),
         bottomNavigationBar: Container(
           color: _darkGreen,
