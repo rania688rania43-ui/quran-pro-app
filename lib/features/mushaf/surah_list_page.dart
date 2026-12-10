@@ -206,72 +206,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     super.dispose();
   }
 
-  Widget _buildDynamicBanner(Color primary) {
-    if (_bottomNavIndex == 1) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrayerQiblaPage())),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF1B4D3E), Color(0xFF2D6A4F)]),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(children: [
-              const Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Informasi Waktu Shalat & Adzan', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                  SizedBox(height: 3),
-                  Text('Jadwal Shalat Hari Ini', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-                  Text('Ketuk untuk melihat hitung mundur & alarm adzan', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                ]),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: _goldActive, borderRadius: BorderRadius.circular(20)),
-                child: const Text('Buka Jadwal →', style: TextStyle(color: Color(0xFF1E3A2F), fontSize: 11, fontWeight: FontWeight.bold)),
-              ),
-            ]),
-          ),
-        ),
-      );
-    }
-
-    if (_bottomNavIndex == 2) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlaylistPage())),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF234E3F), Color(0xFF36755E)]),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(children: [
-              const Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Koleksi Murottal Pilihan • Offline & Online', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                  SizedBox(height: 3),
-                  Text('Playlist Audio Al-Qur\'an', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-                  Text('Dengarkan lantunan ayat pilihan dengan berbagai Qari', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                ]),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: _goldActive, borderRadius: BorderRadius.circular(20)),
-                child: const Text('Putar Audio →', style: TextStyle(color: Color(0xFF1E3A2F), fontSize: 11, fontWeight: FontWeight.bold)),
-              ),
-            ]),
-          ),
-        ),
-      );
-    }
+  Widget _buildDynamicBanner() {
     if (_bottomNavIndex == 3) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
@@ -314,7 +249,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]),
+            gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(children: [
@@ -335,37 +270,12 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
       ),
     );
   }
-
   Widget _buildSecondaryTabBody(Color primary) {
     if (_bottomNavIndex == 1) {
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          ListTile(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Colors.grey.withOpacity(0.2))),
-            leading: CircleAvatar(backgroundColor: primary.withOpacity(0.12), child: Icon(Icons.mosque_rounded, color: primary)),
-            title: const Text('Jadwal Shalat & Kompas Kiblat Lengkap', style: TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: const Text('Buka tampilan jadwal 5 waktu, lokasi, & pengaturan adzan'),
-            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrayerQiblaPage())),
-          ),
-        ],
-      );
+      return const PrayerQiblaPage(embedded: true);
     }
     if (_bottomNavIndex == 2) {
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          ListTile(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Colors.grey.withOpacity(0.2))),
-            leading: CircleAvatar(backgroundColor: primary.withOpacity(0.12), child: Icon(Icons.queue_music_rounded, color: primary)),
-            title: const Text('Buka Daftar Playlist Murottal', style: TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: const Text('Pilih qari, putar berurutan, dan atur pemutaran latar belakang'),
-            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlaylistPage())),
-          ),
-        ],
-      );
+      return const PlaylistPage(embedded: true);
     }
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -457,7 +367,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                 ValueListenableBuilder<bool>(
                   valueListenable: QuranAudioService.instance.isPlayerVisible,
                   builder: (_, visible, __) {
-                    if (!visible) return const SizedBox.shrink();
+                    if (!visible || _bottomNavIndex == 2) return const SizedBox.shrink();
                     final activeSId = QuranAudioService.instance.currentSurahId.value;
                     final activeVNum = QuranAudioService.instance.currentVerse.value;
                     final sObj = _surahs.firstWhere((s) => s.id == activeSId, orElse: () => Surah(id: activeSId, nameArabic: '', nameLatin: 'Surat $activeSId', translationId: '', revelationPlace: '', totalVerses: 7));
@@ -477,7 +387,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     );
                   },
                 ),
-                if (!_showSurahFilter) _buildDynamicBanner(primary),
+                if (!_showSurahFilter && (_bottomNavIndex == 0 || _bottomNavIndex == 3)) _buildDynamicBanner(),
                 if (_bottomNavIndex == 0) ...[
                   SizedBox(
                     height: 38,
