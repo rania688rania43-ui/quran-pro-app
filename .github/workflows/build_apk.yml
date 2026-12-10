@@ -79,6 +79,7 @@ jobs:
           db.commit()
           db.close()
           '
+
       - name: Bangkitkan Android + Desugaring, Notifikasi Adzan, Background Audio & GPS
         run: |
           flutter create --platforms=android .
@@ -140,7 +141,7 @@ jobs:
           """)
           if os.path.exists("android/app/build.gradle.kts"):
               ag = open("android/app/build.gradle.kts").read()
-              ag = ag.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
+              ag = ag.replace("compileOptions {", "androidResources {\n        noCompress += \"mp3\"\n    }\n    compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
               ag = ag.replace("getByName(\"release\") {", "getByName(\"release\") {\n            isMinifyEnabled = false\n            isShrinkResources = false\n            proguardFiles(getDefaultProguardFile(\"proguard-android-optimize.txt\"), \"proguard-rules.pro\")")
               ag += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
               open("android/app/build.gradle.kts", "w").write(ag)
@@ -164,3 +165,4 @@ jobs:
         with:
           name: quran-digital-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
