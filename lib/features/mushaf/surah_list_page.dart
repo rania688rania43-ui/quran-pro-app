@@ -227,27 +227,34 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   child: Row(children: [
-                    Expanded(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text('Terakhir Baca', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                        const SizedBox(height: 2),
-                        Text(
-                          'QS. $_lastSurahName • Ayat $_lastVerseNumber',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                          child: const Text('Lanjutkan Membaca →', style: TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
-                        ),
-                      ],
-                    )),
-                    const Icon(Icons.menu_book_rounded, color: Colors.white24, size: 42),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text('Terakhir Baca', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                          const SizedBox(height: 2),
+                          Text(
+                            'QS. $_lastSurahName',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Ayat $_lastVerseNumber',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                      child: const Text('Lanjutkan →', style: TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
+                    ),
                   ]),
                 ),
               ],
@@ -513,7 +520,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     onTap: () => setState(() => _bottomNavIndex = 0),
                   ),
                   _BottomMenuTile(
-                    iconWidget: _RukuIcon(color: _bottomNavIndex == 1 ? Colors.white : Colors.white54, size: 22),
+                    iconWidget: _SalatIcon(color: _bottomNavIndex == 1 ? Colors.white : Colors.white54, size: 22),
                     label: 'Shalat',
                     isActive: _bottomNavIndex == 1,
                     onTap: () => setState(() => _bottomNavIndex = 1),
@@ -581,53 +588,55 @@ class _BottomMenuTile extends StatelessWidget {
   }
 }
 
-class _RukuIcon extends StatelessWidget {
+class _SalatIcon extends StatelessWidget {
   final Color color;
   final double size;
-  const _RukuIcon({required this.color, required this.size});
+  const _SalatIcon({required this.color, required this.size});
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(size: Size(size, size), painter: _RukuPainter(color));
+    return CustomPaint(size: Size(size, size), painter: _SalatPainter(color));
   }
 }
 
-class _RukuPainter extends CustomPainter {
+class _SalatPainter extends CustomPainter {
   final Color color;
-  _RukuPainter(this.color);
+  _SalatPainter(this.color);
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final headPaint = Paint()..color = color..style = PaintingStyle.fill;
-    final bodyPaint = Paint()
+    final fillPaint = Paint()..color = color..style = PaintingStyle.fill;
+    final strokePaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.115
+      ..strokeWidth = w * 0.11
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    // Kepala menghadap ke depan saat ruku
-    canvas.drawCircle(Offset(w * 0.22, h * 0.43), w * 0.115, headPaint);
+    // Lengkung kubah / mihrab di sisi kiri
+    final mihrab = Path()
+      ..moveTo(w * 0.16, h * 0.85)
+      ..lineTo(w * 0.16, h * 0.42)
+      ..quadraticBezierTo(w * 0.16, h * 0.22, w * 0.34, h * 0.14)
+      ..quadraticBezierTo(w * 0.50, h * 0.22, w * 0.50, h * 0.34);
+    canvas.drawPath(mihrab, strokePaint);
 
-    // Punggung membungkuk 90 derajat & kaki berdiri tegak
-    final torsoLeg = Path()
-      ..moveTo(w * 0.35, h * 0.43)
-      ..lineTo(w * 0.72, h * 0.43)
-      ..lineTo(w * 0.72, h * 0.88);
-    canvas.drawPath(torsoLeg, bodyPaint);
+    // Kepala orang sujud
+    canvas.drawCircle(Offset(w * 0.35, h * 0.76), w * 0.10, fillPaint);
 
-    // Tangan bertumpu pada lutut
-    final arm = Path()
-      ..moveTo(w * 0.43, h * 0.43)
-      ..lineTo(w * 0.56, h * 0.67)
-      ..lineTo(w * 0.71, h * 0.67);
-    canvas.drawPath(arm, bodyPaint);
+    // Tubuh & kaki posisi sujud menghadap ke kiri
+    final sujudBody = Path()
+      ..moveTo(w * 0.45, h * 0.74)
+      ..quadraticBezierTo(w * 0.62, h * 0.42, w * 0.76, h * 0.64)
+      ..lineTo(w * 0.64, h * 0.84)
+      ..lineTo(w * 0.84, h * 0.84);
+    canvas.drawPath(sujudBody, strokePaint);
   }
 
   @override
-  bool shouldRepaint(covariant _RukuPainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(covariant _SalatPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class _IslamicPatternPainter extends CustomPainter {
@@ -661,5 +670,5 @@ class _IslamicPatternPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _IslamicPatternPainter oldDelegate) => false;
 }
