@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/localization/app_lang.dart';
 
 class DoaDzikirPage extends StatefulWidget {
   final bool embedded;
@@ -46,14 +47,14 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
 
   String _cardinalLabel(double deg) {
     final d = (deg % 360 + 360) % 360;
-    if (d >= 337.5 || d < 22.5) return 'Utara';
-    if (d < 67.5) return 'Timur Laut';
-    if (d < 112.5) return 'Timur';
-    if (d < 157.5) return 'Tenggara';
-    if (d < 202.5) return 'Selatan';
-    if (d < 247.5) return 'Barat Daya';
-    if (d < 292.5) return 'Barat';
-    return 'Barat Laut';
+    if (d >= 337.5 || d < 22.5) return 'N';
+    if (d < 67.5) return 'NE';
+    if (d < 112.5) return 'E';
+    if (d < 157.5) return 'SE';
+    if (d < 202.5) return 'S';
+    if (d < 247.5) return 'SW';
+    if (d < 292.5) return 'W';
+    return 'NW';
   }
 
   Widget _buildQiblaBody(Color primary, bool isDark) {
@@ -98,11 +99,11 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Text('Kompas Penunjuk Kiblat', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                            Text(AppLang.t('qibla_header'), style: const TextStyle(color: Colors.white70, fontSize: 11)),
                             const SizedBox(height: 2),
                             Text(_cityName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16.5)),
                             const SizedBox(height: 2),
-                            Text('Arah Ka\'bah ${_qiblaAngle.toStringAsFixed(1)}° (${_cardinalLabel(_qiblaAngle)})', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                            Text('Ka\'bah ${_qiblaAngle.toStringAsFixed(1)}° (${_cardinalLabel(_qiblaAngle)})', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
                           ],
                         )),
                       ]),
@@ -120,7 +121,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                 child: Row(children: [
                   Icon(Icons.all_inclusive_rounded, color: primary, size: 20),
                   const SizedBox(width: 8),
-                  const Expanded(child: Text('Gerakkan HP membentuk angka 8 (∞) perlahan untuk menyelaraskan sensor kompas.', style: TextStyle(fontSize: 11.5))),
+                  const Expanded(child: Text('Move your phone in a figure-8 (∞) motion to calibrate compass.', style: TextStyle(fontSize: 11.5))),
                 ]),
               ),
             Container(
@@ -130,7 +131,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                isAligned ? '✓ Menghadap Arah Ka\'bah' : 'Putar HP hingga ikon Ka\'bah sejajar titik emas (${diff.abs().toStringAsFixed(0)}°)',
+                isAligned ? '✓ Ka\'bah Aligned' : '${AppLang.t('qibla_angle')}: ${diff.abs().toStringAsFixed(0)}°',
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isAligned ? Colors.white : primary),
               ),
             ),
@@ -146,7 +147,6 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                     tickColor: isDark ? Colors.white38 : Colors.black26,
                   ),
                 ),
-                // Titik bulat kuning emas sebagai patokan sasaran di puncak kompas
                 Positioned(
                   top: 2,
                   child: Container(
@@ -198,14 +198,14 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
             ),
             const SizedBox(height: 18),
             Row(children: [
-              _MetricTile(label: 'Sudut Kiblat', value: '${_qiblaAngle.toStringAsFixed(1)}°', sub: _cardinalLabel(_qiblaAngle), primary: primary),
+              _MetricTile(label: AppLang.t('qibla_angle'), value: '${_qiblaAngle.toStringAsFixed(1)}°', sub: _cardinalLabel(_qiblaAngle), primary: primary),
               const SizedBox(width: 8),
-              _MetricTile(label: 'Arah HP', value: heading == null ? '--' : '${normalizedHeading.toStringAsFixed(0)}°', sub: heading == null ? 'Sensor' : _cardinalLabel(normalizedHeading), primary: primary),
+              _MetricTile(label: AppLang.t('device_heading'), value: heading == null ? '--' : '${normalizedHeading.toStringAsFixed(0)}°', sub: heading == null ? 'Sensor' : _cardinalLabel(normalizedHeading), primary: primary),
               const SizedBox(width: 8),
-              _MetricTile(label: 'Jarak Ka\'bah', value: '${_distanceKm.toStringAsFixed(0)} km', sub: 'Makkah', primary: primary),
+              _MetricTile(label: AppLang.t('kaaba_dist'), value: '${_distanceKm.toStringAsFixed(0)} km', sub: 'Makkah', primary: primary),
             ]),
             const SizedBox(height: 10),
-            Text('Jauhkan HP dari benda logam atau magnetik agar jarum kompas tetap akurat.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Colors.grey[600])),
+            Text(AppLang.t('qibla_tip'), textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Colors.grey[600])),
           ]),
         );
       },
@@ -225,7 +225,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
         toolbarHeight: 50,
         backgroundColor: _darkGreen,
         foregroundColor: Colors.white,
-        title: const Text('Arah Kiblat', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        title: Text(AppLang.t('tab_qibla'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
       ),
       body: SafeArea(child: _buildQiblaBody(primary, isDark)),
     );
