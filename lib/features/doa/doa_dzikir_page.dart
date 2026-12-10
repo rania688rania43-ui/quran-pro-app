@@ -7,7 +7,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class DoaDzikirPage extends StatefulWidget {
-  const DoaDzikirPage({super.key});
+  final bool embedded;
+  const DoaDzikirPage({super.key, this.embedded = false});
 
   @override
   State<DoaDzikirPage> createState() => _DoaDzikirPageState();
@@ -18,6 +19,9 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
   double _qiblaAngle = 295.15;
   double _distanceKm = 7920;
   bool _wasAligned = false;
+
+  static const Color _darkGreen = Color(0xFF1E5641);
+  static const Color _goldActive = Color(0xFFFFD54F);
 
   @override
   void initState() {
@@ -51,141 +55,149 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
     if (d < 292.5) return 'Barat';
     return 'Barat Laut';
   }
+
+  Widget _buildQiblaBody(Color primary, bool isDark) {
+    return StreamBuilder<CompassEvent>(
+      stream: FlutterCompass.events,
+      builder: (_, snapshot) {
+        final heading = snapshot.data?.heading;
+        final accuracy = snapshot.data?.accuracy;
+        final needsCal = heading == null || (accuracy != null && accuracy < 15);
+        final currentHeading = heading ?? 0;
+        final normalizedHeading = (currentHeading % 360 + 360) % 360;
+        final diff = ((_qiblaAngle - currentHeading + 540) % 360) - 180;
+        final isAligned = heading != null && diff.abs() <= 4;
+
+        if (isAligned && !_wasAligned) {
+          HapticFeedback.lightImpact();
+        }
+        _wasAligned = isAligned;
+        final angleRad = (_qiblaAngle - currentHeading) * (math.pi / 180);
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Column(children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(children: [
+                const Icon(Icons.explore_outlined, color: _goldActive, size: 30),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_cityName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                  const SizedBox(height: 2),
+                  Text('Arah Ka\'bah ${_qiblaAngle.toStringAsFixed(1)}° (${_cardinalLabel(_qiblaAngle)})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ])),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            if (needsCal)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: primary.withOpacity(0.08), borderRadius: BorderRadius.circular(12)),
+                child: Row(children: [
+                  Icon(Icons.all_inclusive_rounded, color: primary, size: 20),
+                  const SizedBox(width: 8),
+                  const Expanded(child: Text('Gerakkan HP membentuk angka 8 (∞) perlahan untuk menyelaraskan sensor kompas.', style: TextStyle(fontSize: 11.5))),
+                ]),
+              ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              decoration: BoxDecoration(
+                color: isAligned ? _darkGreen : primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                isAligned ? '✓ Menghadap Arah Ka\'bah' : 'Putar HP hingga panah emas lurus ke atas (${diff.abs().toStringAsFixed(0)}°)',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isAligned ? Colors.white : primary),
+              ),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: 245,
+              height: 245,
+              child: Stack(alignment: Alignment.center, children: [
+                CustomPaint(
+                  size: const Size(236, 236),
+                  painter: _QiblaDialPainter(
+                    ringColor: isAligned ? const Color(0xFF2E7D5B) : primary.withOpacity(0.35),
+                    tickColor: isDark ? Colors.white38 : Colors.black26,
+                  ),
+                ),
+                const Positioned(top: 0, child: Icon(Icons.arrow_drop_down_rounded, size: 34, color: Color(0xFFD4AF37))),
+                Transform.rotate(
+                  angle: angleRad,
+                  child: SizedBox(
+                    width: 206,
+                    height: 206,
+                    child: Stack(alignment: Alignment.center, children: [
+                      Positioned(
+                        top: 8,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1A1A1A),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFD4AF37), width: 1.6),
+                          ),
+                          child: const Icon(Icons.mosque_rounded, color: Color(0xFFD4AF37), size: 17),
+                        ),
+                      ),
+                      CustomPaint(
+                        size: const Size(42, 140),
+                        painter: _QiblaNeedlePainter(active: isAligned),
+                      ),
+                    ]),
+                  ),
+                ),
+                Container(
+                  width: 15,
+                  height: 15,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFD4AF37),
+                    border: Border.all(color: Colors.white, width: 2.5),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 18),
+            Row(children: [
+              _MetricTile(label: 'Sudut Kiblat', value: '${_qiblaAngle.toStringAsFixed(1)}°', sub: _cardinalLabel(_qiblaAngle), primary: primary),
+              const SizedBox(width: 8),
+              _MetricTile(label: 'Arah HP', value: heading == null ? '--' : '${normalizedHeading.toStringAsFixed(0)}°', sub: heading == null ? 'Sensor' : _cardinalLabel(normalizedHeading), primary: primary),
+              const SizedBox(width: 8),
+              _MetricTile(label: 'Jarak Ka\'bah', value: '${_distanceKm.toStringAsFixed(0)} km', sub: 'Makkah', primary: primary),
+            ]),
+            const SizedBox(height: 10),
+            Text('Jauhkan HP dari benda logam atau magnetik agar jarum kompas tetap akurat.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Colors.grey[600])),
+          ]),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    if (widget.embedded) {
+      return _buildQiblaBody(primary, isDark);
+    }
+
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E5641),
+        toolbarHeight: 50,
+        backgroundColor: _darkGreen,
         foregroundColor: Colors.white,
-        title: const Text('Arah Kiblat', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        title: const Text('Arah Kiblat', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
       ),
-      body: SafeArea(
-        child: StreamBuilder<CompassEvent>(
-          stream: FlutterCompass.events,
-          builder: (_, snapshot) {
-            final heading = snapshot.data?.heading;
-            final accuracy = snapshot.data?.accuracy;
-            final needsCal = heading == null || (accuracy != null && accuracy < 15);
-            final currentHeading = heading ?? 0;
-            final normalizedHeading = (currentHeading % 360 + 360) % 360;
-            final diff = ((_qiblaAngle - currentHeading + 540) % 360) - 180;
-            final isAligned = heading != null && diff.abs() <= 4;
-
-            if (isAligned && !_wasAligned) {
-              HapticFeedback.lightImpact();
-            }
-            _wasAligned = isAligned;
-            final angleRad = (_qiblaAngle - currentHeading) * (math.pi / 180);
-
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
-              child: Column(children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF1E5641), Color(0xFF2E7D5B)]),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Row(children: [
-                    const Icon(Icons.explore_outlined, color: Color(0xFFD4AF37), size: 32),
-                    const SizedBox(width: 12),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(_cityName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15.5)),
-                      const SizedBox(height: 3),
-                      Text('Arah Ka\'bah ${_qiblaAngle.toStringAsFixed(1)}° (${_cardinalLabel(_qiblaAngle)})', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
-                    ])),
-                  ]),
-                ),
-                const SizedBox(height: 16),
-                if (needsCal)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(color: primary.withOpacity(0.08), borderRadius: BorderRadius.circular(12)),
-                    child: Row(children: [
-                      Icon(Icons.all_inclusive_rounded, color: primary, size: 20),
-                      const SizedBox(width: 8),
-                      const Expanded(child: Text('Gerakkan HP membentuk angka 8 (∞) perlahan untuk menyelaraskan sensor kompas.', style: TextStyle(fontSize: 11.5))),
-                    ]),
-                  ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isAligned ? const Color(0xFF1E5641) : primary.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    isAligned ? '✓ Menghadap Arah Ka\'bah' : 'Putar HP hingga panah emas lurus ke atas (${diff.abs().toStringAsFixed(0)}°)',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: isAligned ? Colors.white : primary),
-                  ),
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: 265,
-                  height: 265,
-                  child: Stack(alignment: Alignment.center, children: [
-                    CustomPaint(
-                      size: const Size(256, 256),
-                      painter: _QiblaDialPainter(
-                        ringColor: isAligned ? const Color(0xFF2E7D5B) : primary.withOpacity(0.35),
-                        tickColor: isDark ? Colors.white38 : Colors.black26,
-                      ),
-                    ),
-                    const Positioned(top: 0, child: Icon(Icons.arrow_drop_down_rounded, size: 36, color: Color(0xFFD4AF37))),
-                    Transform.rotate(
-                      angle: angleRad,
-                      child: SizedBox(
-                        width: 224,
-                        height: 224,
-                        child: Stack(alignment: Alignment.center, children: [
-                          Positioned(
-                            top: 10,
-                            child: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF1A1A1A),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFFD4AF37), width: 1.6),
-                              ),
-                              child: const Icon(Icons.mosque_rounded, color: Color(0xFFD4AF37), size: 18),
-                            ),
-                          ),
-                          CustomPaint(
-                            size: const Size(44, 152),
-                            painter: _QiblaNeedlePainter(active: isAligned),
-                          ),
-                        ]),
-                      ),
-                    ),
-                    Container(
-                      width: 16,
-                      height: 16,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: const Color(0xFFD4AF37),
-                        border: Border.all(color: Colors.white, width: 2.5),
-                      ),
-                    ),
-                  ]),
-                ),
-                const Spacer(),
-                Row(children: [
-                  _MetricTile(label: 'Sudut Kiblat', value: '${_qiblaAngle.toStringAsFixed(1)}°', sub: _cardinalLabel(_qiblaAngle), primary: primary),
-                  const SizedBox(width: 8),
-                  _MetricTile(label: 'Arah HP', value: heading == null ? '--' : '${normalizedHeading.toStringAsFixed(0)}°', sub: heading == null ? 'Sensor' : _cardinalLabel(normalizedHeading), primary: primary),
-                  const SizedBox(width: 8),
-                  _MetricTile(label: 'Jarak Ka\'bah', value: '${_distanceKm.toStringAsFixed(0)} km', sub: 'Makkah', primary: primary),
-                ]),
-                const SizedBox(height: 12),
-                Text('Jauhkan HP dari benda logam atau magnetik agar jarum kompas tetap akurat.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: Colors.grey[600])),
-              ]),
-            );
-          },
-        ),
-      ),
+      body: SafeArea(child: _buildQiblaBody(primary, isDark)),
     );
   }
 }
