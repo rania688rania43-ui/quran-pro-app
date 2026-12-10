@@ -262,7 +262,7 @@ class _QiblaDialPainter extends CustomPainter {
       final isMajor = deg % 90 == 0;
       final p1 = Offset(center.dx + (radius - (isMajor ? 12 : 7)) * math.cos(rad), center.dy + (radius - (isMajor ? 12 : 7)) * math.sin(rad));
       final p2 = Offset(center.dx + (radius - 2) * math.cos(rad), center.dy + (radius - 2) * math.sin(rad));
-      canvas.drawLine(p1, p2, Paint()..color = isMajor ? _darkGreen : tickColor..strokeWidth = isMajor ? 2.2 : 1.1);
+      canvas.drawLine(p1, p2, Paint()..color = isMajor ? const Color(0xFF1E5641) : tickColor..strokeWidth = isMajor ? 2.2 : 1.1);
     }
   }
 
