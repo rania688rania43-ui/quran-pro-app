@@ -35,11 +35,11 @@ class AdhanScheduler {
       await _bgAdhanPlayer.stop();
       await _bgAdhanPlayer.setAudioContext(AudioContext(
         android: const AudioContextAndroid(
-          isSpeakerphoneOn: true,
+          isSpeakerphoneOn: false,
           stayAwake: true,
-          contentType: AndroidContentType.sonification,
-          usageType: AndroidUsageType.alarm,
-          audioFocus: AndroidAudioFocus.gainTransient,
+          contentType: AndroidContentType.music,
+          usageType: AndroidUsageType.media,
+          audioFocus: AndroidAudioFocus.gain,
         ),
         iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
       ));
