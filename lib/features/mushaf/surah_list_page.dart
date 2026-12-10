@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
+import '../../core/localization/app_lang.dart';
 import '../../core/models/quran_models.dart';
 import '../../core/services/adhan_scheduler.dart';
 import '../audio_player/audio_service.dart';
@@ -111,6 +112,55 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     });
   }
 
+  void _showLanguageDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(children: [
+          const Icon(Icons.language_rounded, color: _darkGreen, size: 22),
+          const SizedBox(width: 8),
+          Expanded(child: Text(AppLang.t('app_language'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+        ]),
+        content: SizedBox(
+          width: 300,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: AppLang.supportedLanguages.map((lang) {
+              final code = lang['code'] as String;
+              final isSel = AppLang.currentCode.value == code;
+              return ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                leading: CircleAvatar(
+                  radius: 14,
+                  backgroundColor: isSel ? _darkGreen : Colors.grey.withOpacity(0.15),
+                  child: Text(code.toUpperCase(), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: isSel ? Colors.white : Colors.grey[700])),
+                ),
+                title: Text(lang['native'] as String, style: TextStyle(fontWeight: isSel ? FontWeight.bold : FontWeight.w500)),
+                subtitle: Text('${lang['name']} • ${lang['edition']}', style: const TextStyle(fontSize: 11)),
+                trailing: isSel ? const Icon(Icons.check_circle_rounded, color: _darkGreen, size: 20) : null,
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await AppLang.setLanguage(code);
+                  try {
+                    await AppLang.setTranslationLanguage(code, onStatus: (msg) {
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text(msg)));
+                    });
+                  } catch (_) {}
+                  if (mounted) setState(() {});
+                },
+              );
+            }).toList(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close'))),
+        ],
+      ),
+    );
+  }
+
   Future<void> _openLastRead() async {
     final prefs = await SharedPreferences.getInstance();
     final sId = prefs.getInt('last_surah_id') ?? _lastSurahId;
@@ -127,7 +177,6 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     await Navigator.push(context, MaterialPageRoute(builder: (_) => SurahDetailPage(surah: target, initialVerse: verseNumber, onToggleTheme: widget.onToggleTheme)));
     await _loadInitialData();
   }
-
   Future<void> _startDownloadSurah(Surah surah) async {
     int done = 0;
     int total = surah.totalVerses;
@@ -186,6 +235,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     );
     if (shouldExit == true) SystemNavigator.pop();
   }
+
   String _normQuery(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
   bool _matchesSmartSurah(Surah s, String rawQuery) {
@@ -205,7 +255,6 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     _filterCtrl.dispose();
     super.dispose();
   }
-
   Widget _buildLastReadBanner() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
@@ -232,7 +281,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Text('Terakhir Baca', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                          Text(AppLang.t('last_read'), style: const TextStyle(color: Colors.white70, fontSize: 11)),
                           const SizedBox(height: 2),
                           Text(
                             'QS. $_lastSurahName',
@@ -242,7 +291,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Ayat $_lastVerseNumber',
+                            '${AppLang.t('verses')} $_lastVerseNumber',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Colors.white70, fontSize: 11.5),
@@ -253,7 +302,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                      child: const Text('Lanjutkan', style: TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
+                      child: Text(AppLang.t('continue_read'), style: const TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
                   ]),
                 ),
@@ -305,14 +354,32 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
           backgroundColor: _darkGreen,
           foregroundColor: Colors.white,
           elevation: 0,
-          title: const Text(
-            'Al-Qur\'an Digital',
+          title: Text(
+            AppLang.t('app_title'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           ),
           actions: [
+            InkWell(
+              onTap: _showLanguageDialog,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.language_rounded, size: 15, color: Colors.white),
+                  const SizedBox(width: 4),
+                  Text(AppLang.currentCode.value.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
+                ]),
+              ),
+            ),
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: Icon(
                 Theme.of(context).brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                 size: 20,
@@ -321,11 +388,13 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
               onPressed: widget.onToggleTheme,
             ),
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.search_rounded, size: 21),
               tooltip: 'Pencarian',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
             ),
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.info_outline_rounded, size: 20),
               tooltip: 'Info & Panduan',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AppInfoPage())),
@@ -389,10 +458,10 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                           setState(() => _showSurahFilter = !_showSurahFilter);
                         }
                       },
-                      tabs: const [
-                        Tab(text: 'Surah'),
-                        Tab(text: 'Juz'),
-                        Tab(text: 'Bookmark'),
+                      tabs: [
+                        Tab(text: AppLang.t('surah')),
+                        Tab(text: AppLang.t('juz')),
+                        Tab(text: AppLang.t('tab_bookmark')),
                       ],
                     ),
                   ),
@@ -405,7 +474,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                             controller: _filterCtrl,
                             autofocus: true,
                             decoration: InputDecoration(
-                              hintText: 'Filter cepat surat (mis. Kahfi, 18)...',
+                              hintText: AppLang.t('search_hint'),
                               prefixIcon: const Icon(Icons.search, size: 18),
                               suffixIcon: IconButton(
                                 icon: const Icon(Icons.close, size: 18),
@@ -449,7 +518,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                                       child: Text('${surah.id}', style: TextStyle(color: primary, fontWeight: FontWeight.bold, fontSize: 12)),
                                     ),
                                     title: Text(surah.nameLatin, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                                    subtitle: Text('${surah.revelationPlace.toUpperCase()} • ${surah.totalVerses} AYAT', style: const TextStyle(fontSize: 11)),
+                                    subtitle: Text('${surah.revelationPlace.toUpperCase()} • ${surah.totalVerses} ${AppLang.t('verses').toUpperCase()}', style: const TextStyle(fontSize: 11)),
                                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                                       Text(vocalizedName, style: TextStyle(fontFamily: 'LPMQ', fontSize: 20, fontWeight: FontWeight.w500, color: primary)),
                                       const SizedBox(width: 8),
@@ -481,8 +550,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                           final item = _juzList[index];
                           return ListTile(
                             leading: CircleAvatar(backgroundColor: primary.withOpacity(0.1), child: Text('${item['juz']}', style: TextStyle(color: primary, fontWeight: FontWeight.bold))),
-                            title: Text('Juz ${item['juz']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                            subtitle: Text('Mulai di ${item['surahName']} • Ayat ${item['ayah']}'),
+                            title: Text('${AppLang.t('juz')} ${item['juz']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text('${item['surahName']} • ${AppLang.t('verses')} ${item['ayah']}'),
                             onTap: () => _openSurahById(item['surahId'], item['surahName'], verseNumber: item['ayah']),
                           );
                         },
@@ -501,7 +570,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                                 final surahObj = _surahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surat $sId', translationId: '', revelationPlace: '', totalVerses: 7));
                                 return ListTile(
                                   leading: const Icon(Icons.bookmark, color: _darkGreen),
-                                  title: Text('${surahObj.nameLatin} • Ayat $vNum', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  title: Text('${surahObj.nameLatin} • ${AppLang.t('verses')} $vNum', style: const TextStyle(fontWeight: FontWeight.bold)),
                                   onTap: () => _openSurahById(sId, surahObj.nameLatin, verseNumber: vNum),
                                 );
                               },
@@ -521,7 +590,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                 children: [
                   _BottomMenuTile(
                     icon: Icons.menu_book_rounded,
-                    label: 'Al-Qur\'an',
+                    label: AppLang.t('tab_quran'),
                     isActive: _bottomNavIndex == 0,
                     onTap: () {
                       if (_bottomNavIndex != 0) {
@@ -534,7 +603,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                   ),
                   _BottomMenuTile(
                     icon: Icons.mosque_rounded,
-                    label: 'Shalat',
+                    label: AppLang.t('tab_prayer'),
                     isActive: _bottomNavIndex == 1,
                     onTap: () => setState(() => _bottomNavIndex = 1),
                   ),
@@ -546,7 +615,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                   ),
                   _BottomMenuTile(
                     icon: Icons.explore_rounded,
-                    label: 'Arah Kiblat',
+                    label: AppLang.t('tab_qibla'),
                     isActive: _bottomNavIndex == 3,
                     onTap: () => setState(() => _bottomNavIndex = 3),
                   ),
