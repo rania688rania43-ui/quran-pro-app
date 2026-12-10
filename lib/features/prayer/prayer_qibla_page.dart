@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:adhan/adhan.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -25,7 +26,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   String _playingTrack = '';
 
   static const Color _darkGreen = Color(0xFF1E5641);
-  static const Color _goldActive = Color(0xFFFFD54F);
 
   static const List<Map<String, dynamic>> _presetCities = [
     {'name': 'Jakarta Selatan, Indonesia', 'lat': -6.2446, 'lng': 106.7835},
@@ -80,6 +80,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       _prayerTimes = AdhanScheduler.computePrayerTimes(lat, lng);
     });
   }
+
   Future<String> _resolveCityName(double lat, double lng) async {
     try {
       final dot = String.fromCharCode(46);
@@ -169,6 +170,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       ),
     );
   }
+
   Future<void> _toggleAdhanSound(String fileName) async {
     if (_isPlayingAdhan && _playingTrack == fileName) {
       await _adhanPlayer.stop();
@@ -268,6 +270,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     if (mode == 'silent') return 'Hening';
     return 'Mati';
   }
+
   String _nextPrayerBannerText(PrayerTimes t) {
     final next = t.nextPrayer();
     if (next == Prayer.fajr) return 'Subuh (${_fmt(t.fajr)})';
@@ -313,35 +316,51 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 16), children: [
       Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        width: double.infinity,
+        height: 92,
         decoration: BoxDecoration(
           gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
           borderRadius: BorderRadius.circular(14),
         ),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${hijri.hDay} ${_hijriMonthIndo(hijri.hMonth)} ${hijri.hYear} H • ${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-              const SizedBox(height: 3),
-              Text('Sholat Berikutnya: ${_nextPrayerBannerText(t)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-              const SizedBox(height: 2),
-              Text(_locationName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
-            ]),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Stack(
+            children: [
+              Positioned.fill(child: CustomPaint(painter: _PrayerPatternPainter())),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('${hijri.hDay} ${_hijriMonthIndo(hijri.hMonth)} ${hijri.hYear} H • ${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                        const SizedBox(height: 2),
+                        Text('Berikutnya: ${_nextPrayerBannerText(t)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                        const SizedBox(height: 2),
+                        Text(_locationName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                      ],
+                    ),
+                  ),
+                  InkWell(
+                    onTap: _showLocationPicker,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.location_on_rounded, color: _darkGreen, size: 14),
+                        SizedBox(width: 3),
+                        Text('Kota', style: TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
+                      ]),
+                    ),
+                  ),
+                ]),
+              ),
+            ],
           ),
-          InkWell(
-            onTap: _showLocationPicker,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: _goldActive, borderRadius: BorderRadius.circular(20)),
-              child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.location_on_rounded, color: Color(0xFF1E3A2F), size: 14),
-                SizedBox(width: 3),
-                Text('Kota', style: TextStyle(color: Color(0xFF1E3A2F), fontSize: 11, fontWeight: FontWeight.bold)),
-              ]),
-            ),
-          ),
-        ]),
+        ),
       ),
       const SizedBox(height: 10),
       Row(children: [
@@ -431,3 +450,38 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     );
   }
 }
+
+class _PrayerPatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = Colors.white.withOpacity(0.07)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+
+    const spacing = 36.0;
+    for (double x = size.width * 0.42; x < size.width + spacing; x += spacing) {
+      for (double y = 0; y < size.height + spacing; y += spacing) {
+        final c = Offset(x, y);
+        canvas.drawCircle(c, 13, p);
+        final path = Path();
+        for (int i = 0; i < 8; i++) {
+          final a = i * math.pi / 4;
+          final r = i.isEven ? 15.0 : 7.0;
+          final pt = Offset(c.dx + r * math.cos(a), c.dy + r * math.sin(a));
+          if (i == 0) {
+            path.moveTo(pt.dx, pt.dy);
+          } else {
+            path.lineTo(pt.dx, pt.dy);
+          }
+        }
+        path.close();
+        canvas.drawPath(path, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PrayerPatternPainter oldDelegate) => false;
+}
+
