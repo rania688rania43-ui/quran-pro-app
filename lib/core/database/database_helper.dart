@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+import '../localization/app_lang.dart';
 import '../models/quran_models.dart';
 
 class DatabaseHelper {
@@ -29,7 +30,7 @@ class DatabaseHelper {
       await File(path).writeAsBytes(bytes, flush: true);
     }
 
-    return await openDatabase(path, readOnly: true);
+    return await openDatabase(path);
   }
 
   Future<List<Surah>> getAllSurahs() async {
@@ -43,7 +44,15 @@ class DatabaseHelper {
     if (kIsWeb) return _webPreviewVerses.where((v) => v.surahId == surahId).toList();
     final db = await instance.database;
     final result = await db.query('verses', where: 'surah_id = ?', whereArgs: [surahId], orderBy: 'verse_number ASC');
-    return result.map((json) => Verse.fromMap(json)).toList();
+    final lang = AppLang.translationLang.value;
+    final colName = 'trans_$lang';
+    return result.map((row) {
+      final map = Map<String, dynamic>.from(row);
+      if (lang != 'id' && map[colName] != null && map[colName].toString().trim().isNotEmpty) {
+        map['translation_id'] = map[colName].toString();
+      }
+      return Verse.fromMap(map);
+    }).toList();
   }
 
   Future<List<Verse>> searchVerses(String keyword) async {
