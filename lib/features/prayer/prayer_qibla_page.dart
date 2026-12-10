@@ -15,15 +15,17 @@ class PrayerQiblaPage extends StatefulWidget {
   State<PrayerQiblaPage> createState() => _PrayerQiblaPageState();
 }
 
-class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
+class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProviderStateMixin {
   String _locationName = 'Jakarta Selatan, Indonesia';
   PrayerTimes? _prayerTimes;
   final AudioPlayer _adhanPlayer = AudioPlayer();
   bool _isPlayingAdhan = false;
   String _playingTrack = '';
   Timer? _minuteTimer;
+  late AnimationController _blinkController;
 
   static const Color _darkGreen = Color(0xFF1E5641);
+  static const Color _goldText = Color(0xFFFFD54F);
 
   final Map<String, String> _prayerModes = {
     'Subuh': 'adzan',
@@ -36,6 +38,11 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   @override
   void initState() {
     super.initState();
+    _blinkController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 950),
+    )..repeat(reverse: true);
+
     _adhanPlayer.setAudioContext(AudioContext(
       android: const AudioContextAndroid(
         isSpeakerphoneOn: true,
@@ -69,7 +76,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       _prayerTimes = AdhanScheduler.computePrayerTimes(lat, lng);
     });
   }
-
   void _showLocationPicker() {
     showDialog(
       context: context,
@@ -108,6 +114,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       ),
     );
   }
+
   Future<void> _toggleAdhanSound(String fileName) async {
     if (_isPlayingAdhan && _playingTrack == fileName) {
       await _adhanPlayer.stop();
@@ -207,6 +214,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     if (mode == 'silent') return 'Hening';
     return 'Mati';
   }
+
   String _formatDurationText(Duration diff, {required bool isPast}) {
     final totalMins = diff.inMinutes.abs();
     if (totalMins == 0) return isPast ? 'Baru saja masuk' : 'Sebentar lagi';
@@ -241,11 +249,11 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
 
   @override
   void dispose() {
+    _blinkController.dispose();
     _minuteTimer?.cancel();
     _adhanPlayer.dispose();
     super.dispose();
   }
-
   Widget _buildBody(Color primary) {
     final hijri = HijriCalendar.now();
     final now = DateTime.now();
@@ -273,176 +281,202 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       }
     }
 
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 16), children: [
-      Container(
-        width: double.infinity,
-        height: 92,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: Stack(
-            children: [
-              Positioned.fill(child: CustomPaint(painter: _PrayerPatternPainter())),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('${hijri.hDay} ${_hijriMonthIndo(hijri.hMonth)} ${hijri.hYear} H • ${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                        const SizedBox(height: 2),
-                        Text('Berikutnya: ${_nextPrayerBannerText(t)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-                        const SizedBox(height: 2),
-                        Text(_locationName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
-                      ],
-                    ),
-                  ),
-                  InkWell(
-                    onTap: _showLocationPicker,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.location_on_rounded, color: _darkGreen, size: 14),
-                        SizedBox(width: 3),
-                        Text('Kota', style: TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
-                      ]),
-                    ),
-                  ),
-                ]),
-              ),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: OutlinedButton.icon(
-          onPressed: () => _toggleAdhanSound('adzan_reguler.mp3'),
-          icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? Icons.stop_circle_outlined : Icons.volume_up_rounded, size: 18),
-          label: Text((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? 'Stop' : 'Tes Adzan', style: const TextStyle(fontSize: 12)),
-        )),
-        const SizedBox(width: 8),
-        Expanded(child: OutlinedButton.icon(
-          onPressed: () async {
-            try {
-              final info = await AdhanScheduler.scheduleTestAdhanIn5Seconds();
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$info — tutup/kunci HP sekarang!')));
-            } catch (err) {
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menjadwalkan: $err')));
-            }
-          },
-          icon: const Icon(Icons.notifications_active_outlined, size: 18),
-          label: const Text('Tes Notifikasi', style: TextStyle(fontSize: 12)),
-        )),
-      ]),
-      const SizedBox(height: 8),
-      ...List.generate(rawSchedule.length, (idx) {
-        final item = rawSchedule[idx];
-        final name = item['name'] as String;
-        final dt = item['dt'] as DateTime;
-        final endDt = item['endDt'] as DateTime;
-        final isPrayer = item['isPrayer'] as bool;
-        final hasBell = _prayerModes.containsKey(name);
-        final mode = _prayerModes[name] ?? 'off';
-
-        final isOngoing = isPrayer && !now.isBefore(dt) && now.isBefore(endDt);
-        final isNext = idx == nextIndex;
-
-        String statusLabel;
-        Color statusColor;
-        if (isOngoing) {
-          statusLabel = _formatDurationText(now.difference(dt), isPast: true);
-          statusColor = _darkGreen;
-        } else if (isNext) {
-          statusLabel = _formatDurationText(dt.difference(now), isPast: false);
-          statusColor = const Color(0xFF2E7D5B);
-        } else if (now.isAfter(dt)) {
-          statusLabel = 'Sudah lewat';
-          statusColor = Colors.grey;
-        } else {
-          statusLabel = _formatDurationText(dt.difference(now), isPast: false);
-          statusColor = Colors.grey[600]!;
-        }
-
-        return Container(
-          margin: const EdgeInsets.symmetric(vertical: 2.5),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      child: Column(children: [
+        Container(
+          width: double.infinity,
+          height: 92,
           decoration: BoxDecoration(
-            color: isOngoing ? _darkGreen.withOpacity(0.10) : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            border: isOngoing ? Border.all(color: _darkGreen.withOpacity(0.45), width: 1.2) : null,
+            gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
+            borderRadius: BorderRadius.circular(14),
           ),
-          child: Column(children: [
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-              title: Row(children: [
-                Text(
-                  name,
-                  style: TextStyle(
-                    fontWeight: isOngoing ? FontWeight.bold : FontWeight.w600,
-                    fontSize: 15,
-                    color: isOngoing ? _darkGreen : null,
-                  ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Stack(
+              children: [
+                Positioned.fill(child: CustomPaint(painter: _PrayerPatternPainter())),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text('${hijri.hDay} ${_hijriMonthIndo(hijri.hMonth)} ${hijri.hYear} H • ${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                          const SizedBox(height: 2),
+                          Text('Berikutnya: ${_nextPrayerBannerText(t)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                          const SizedBox(height: 2),
+                          Text(_locationName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                        ],
+                      ),
+                    ),
+                    InkWell(
+                      onTap: _showLocationPicker,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.location_on_rounded, color: _darkGreen, size: 14),
+                          SizedBox(width: 3),
+                          Text('Kota', style: TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
+                        ]),
+                      ),
+                    ),
+                  ]),
                 ),
-                if (isOngoing) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(color: _darkGreen, borderRadius: BorderRadius.circular(8)),
-                    child: const Text('SEKARANG', style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ]),
-              subtitle: Text(
-                statusLabel,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: (isOngoing || isNext) ? FontWeight.w600 : FontWeight.normal,
-                  color: statusColor,
-                ),
-              ),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(
-                  _fmt(dt),
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.bold,
-                    color: isOngoing ? _darkGreen : null,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                if (hasBell)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => _showBellModeSheet(name, primary),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(_iconForMode(mode), color: mode == 'off' ? Colors.grey : (isOngoing ? _darkGreen : primary), size: 20),
-                        const SizedBox(height: 1),
-                        Text(_labelForMode(mode), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: mode == 'off' ? Colors.grey : (isOngoing ? _darkGreen : primary))),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 36,
+          child: Row(children: [
+            Expanded(child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+              onPressed: () => _toggleAdhanSound('adzan_reguler.mp3'),
+              icon: Icon((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? Icons.stop_circle_outlined : Icons.volume_up_rounded, size: 17),
+              label: Text((_isPlayingAdhan && _playingTrack == 'adzan_reguler.mp3') ? 'Stop' : 'Tes Adzan', style: const TextStyle(fontSize: 12)),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+              onPressed: () async {
+                try {
+                  final info = await AdhanScheduler.scheduleTestAdhanIn5Seconds();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$info — tutup/kunci HP sekarang!')));
+                } catch (err) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menjadwalkan: $err')));
+                }
+              },
+              icon: const Icon(Icons.notifications_active_outlined, size: 17),
+              label: const Text('Tes Notifikasi', style: TextStyle(fontSize: 12)),
+            )),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: AnimatedBuilder(
+            animation: _blinkController,
+            builder: (context, _) {
+              final pulseAlpha = 0.08 + (_blinkController.value * 0.16);
+              return Column(
+                children: List.generate(rawSchedule.length, (idx) {
+                  final item = rawSchedule[idx];
+                  final name = item['name'] as String;
+                  final dt = item['dt'] as DateTime;
+                  final endDt = item['endDt'] as DateTime;
+                  final isPrayer = item['isPrayer'] as bool;
+                  final hasBell = _prayerModes.containsKey(name);
+                  final mode = _prayerModes[name] ?? 'off';
+
+                  final isOngoing = isPrayer && !now.isBefore(dt) && now.isBefore(endDt);
+                  final isNext = idx == nextIndex;
+
+                  String statusLabel;
+                  Color statusColor;
+                  if (isOngoing) {
+                    statusLabel = _formatDurationText(now.difference(dt), isPast: true);
+                    statusColor = _darkGreen;
+                  } else if (isNext) {
+                    statusLabel = _formatDurationText(dt.difference(now), isPast: false);
+                    statusColor = const Color(0xFF2E7D5B);
+                  } else if (now.isAfter(dt)) {
+                    statusLabel = 'Sudah lewat';
+                    statusColor = Colors.grey;
+                  } else {
+                    statusLabel = _formatDurationText(dt.difference(now), isPast: false);
+                    statusColor = Colors.grey[600]!;
+                  }
+
+                  return Expanded(
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: isOngoing ? _darkGreen.withOpacity(pulseAlpha) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        border: isOngoing
+                            ? Border.all(color: _darkGreen.withOpacity(0.35 + _blinkController.value * 0.45), width: 1.3)
+                            : Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.18), width: 0.8)),
+                      ),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Row(children: [
+                                Text(
+                                  name,
+                                  style: TextStyle(
+                                    fontWeight: isOngoing ? FontWeight.bold : FontWeight.w600,
+                                    fontSize: 14,
+                                    color: isOngoing ? _darkGreen : null,
+                                  ),
+                                ),
+                                if (isOngoing) ...[
+                                  const SizedBox(width: 7),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+                                    decoration: BoxDecoration(color: _darkGreen, borderRadius: BorderRadius.circular(6)),
+                                    child: const Text('SEKARANG', style: TextStyle(color: _goldText, fontSize: 9, fontWeight: FontWeight.bold)),
+                                  ),
+                                ],
+                              ]),
+                              const SizedBox(height: 1),
+                              Text(
+                                statusLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: (isOngoing || isNext) ? FontWeight.w600 : FontWeight.normal,
+                                  color: statusColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          _fmt(dt),
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.bold,
+                            color: isOngoing ? _darkGreen : null,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        if (hasBell)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => _showBellModeSheet(name, primary),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(_iconForMode(mode), color: mode == 'off' ? Colors.grey : (isOngoing ? _darkGreen : primary), size: 18),
+                                Text(_labelForMode(mode), style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: mode == 'off' ? Colors.grey : (isOngoing ? _darkGreen : primary))),
+                              ]),
+                            ),
+                          )
+                        else
+                          const SizedBox(width: 40),
                       ]),
                     ),
-                  )
-                else
-                  const SizedBox(width: 44),
-              ]),
-            ),
-            if (!isOngoing) const Divider(height: 1),
-          ]),
-        );
-      }),
-    ]);
+                  );
+                }),
+              );
+            },
+          ),
+        ),
+      ]),
+    );
   }
-
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
