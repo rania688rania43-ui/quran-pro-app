@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
+import '../../core/localization/app_lang.dart';
 import '../../core/models/quran_models.dart';
 import '../../core/utils/tajwid_helper.dart';
 import '../audio_player/audio_service.dart';
@@ -152,7 +153,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
         _lastReadVerseNum = verseNumber;
       });
       if (notify) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Terakhir baca: ${_currentSurah.nameLatin} Ayat $verseNumber')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${AppLang.t('last_read')}: ${_currentSurah.nameLatin} : $verseNumber')));
       }
     }
   }
@@ -176,35 +177,35 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
           builder: (ctx, setDlgState) {
             final maxV = QuranAudioService.surahVerseCounts[selectedSurahId - 1];
             return AlertDialog(
-              title: const Text('Pergi ke'),
+              title: Text(AppLang.t('jump_to')),
               content: SizedBox(
                 width: 300,
                 height: 180,
                 child: Column(children: [
-                  const TabBar(labelColor: Color(0xFF1E5641), tabs: [Tab(text: 'SURAH'), Tab(text: 'JUZ'), Tab(text: 'HALAMAN')]),
+                  TabBar(labelColor: const Color(0xFF1E5641), tabs: [Tab(text: AppLang.t('surah').toUpperCase()), Tab(text: AppLang.t('juz').toUpperCase()), Tab(text: AppLang.t('page').toUpperCase())]),
                   Expanded(
                     child: TabBarView(children: [
                       Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                         DropdownButton<int>(isExpanded: true, value: selectedSurahId, items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}'))).toList(), onChanged: (val) => setDlgState(() { selectedSurahId = val ?? 1; selectedVerse = 1; })),
-                        DropdownButton<int>(isExpanded: true, value: selectedVerse.clamp(1, maxV), items: List.generate(maxV, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('Ayat $v'))).toList(), onChanged: (val) => setDlgState(() => selectedVerse = val ?? 1)),
+                        DropdownButton<int>(isExpanded: true, value: selectedVerse.clamp(1, maxV), items: List.generate(maxV, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('${AppLang.t('verses')} $v'))).toList(), onChanged: (val) => setDlgState(() => selectedVerse = val ?? 1)),
                       ]),
                       Center(
                         child: DropdownButton<int>(
                           value: 1,
-                          items: List.generate(30, (i) => i + 1).map((j) => DropdownMenuItem(value: j, child: Text('Juz $j'))).toList(),
+                          items: List.generate(30, (i) => i + 1).map((j) => DropdownMenuItem(value: j, child: Text('${AppLang.t('juz')} $j'))).toList(),
                           onChanged: (juz) { Navigator.pop(ctx); final sId = ((juz ?? 1) * 3).clamp(1, 114); _loadVerses(_allSurahs.firstWhere((s) => s.id == sId, orElse: () => _currentSurah), targetVerse: 1); },
                         ),
                       ),
                       Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        DropdownButton<int>(isExpanded: true, value: selectedPage, items: List.generate(604, (i) => i + 1).map((p) => DropdownMenuItem(value: p, child: Text('Halaman $p'))).toList(), onChanged: (p) => setDlgState(() => selectedPage = p ?? 1)),
-                        ElevatedButton(onPressed: () { Navigator.pop(ctx); final sId = ((selectedPage / 604) * 114).ceil().clamp(1, 114); _loadVerses(_allSurahs.firstWhere((s) => s.id == sId, orElse: () => _currentSurah), targetVerse: 1); }, child: const Text('Buka Halaman')),
+                        DropdownButton<int>(isExpanded: true, value: selectedPage, items: List.generate(604, (i) => i + 1).map((p) => DropdownMenuItem(value: p, child: Text('${AppLang.t('page')} $p'))).toList(), onChanged: (p) => setDlgState(() => selectedPage = p ?? 1)),
+                        ElevatedButton(onPressed: () { Navigator.pop(ctx); final sId = ((selectedPage / 604) * 114).ceil().clamp(1, 114); _loadVerses(_allSurahs.firstWhere((s) => s.id == sId, orElse: () => _currentSurah), targetVerse: 1); }, child: const Text('OK')),
                       ]),
                     ]),
                   ),
                 ]),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+                TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'))),
                 ElevatedButton(onPressed: () { Navigator.pop(ctx); _loadVerses(_allSurahs.firstWhere((s) => s.id == selectedSurahId, orElse: () => _currentSurah), targetVerse: selectedVerse); }, child: const Text('OK')),
               ],
             );
@@ -215,11 +216,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   }
 
   void _showSpeedDialog() {
-    const options = [{'label': 'Lambat (0.75x)', 'val': 0.75}, {'label': 'Normal (1.0x)', 'val': 1.0}, {'label': 'Agak Cepat (1.25x)', 'val': 1.25}, {'label': 'Cepat (1.5x)', 'val': 1.5}];
+    const options = [{'label': '0.75x', 'val': 0.75}, {'label': '1.0x', 'val': 1.0}, {'label': '1.25x', 'val': 1.25}, {'label': '1.5x', 'val': 1.5}];
     showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Kecepatan Bacaan'),
+        title: Text(AppLang.t('speed')),
         children: options.map((o) => RadioListTile<double>(
           title: Text(o['label'] as String),
           value: o['val'] as double,
@@ -231,11 +232,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   }
 
   void _showRepeatDialog() {
-    const options = [{'label': '1x (Normal)', 'val': 1}, {'label': '2x Ulang', 'val': 2}, {'label': '3x Ulang', 'val': 3}, {'label': '5x Ulang', 'val': 5}, {'label': 'Berulang Terus (∞)', 'val': 0}];
+    const options = [{'label': '1x', 'val': 1}, {'label': '2x', 'val': 2}, {'label': '3x', 'val': 3}, {'label': '5x', 'val': 5}, {'label': '∞', 'val': 0}];
     showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Pengulangan Ayat'),
+        title: Text(AppLang.t('repeat')),
         children: options.map((o) => RadioListTile<int>(
           title: Text(o['label'] as String),
           value: o['val'] as int,
@@ -255,14 +256,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Atur Batas Berhenti Audio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              ListTile(leading: const Icon(Icons.all_inclusive), title: const Text('Lanjut Terus S/d Tamat (An-Nas)'), onTap: () { QuranAudioService.instance.setStopLimit(null, null); Navigator.pop(context); setState(() {}); }),
-              ListTile(leading: const Icon(Icons.flag_outlined), title: Text('Berhenti di Akhir ${_currentSurah.nameLatin}'), onTap: () { QuranAudioService.instance.setStopLimit(-1, null); Navigator.pop(context); setState(() {}); }),
+              Text(AppLang.t('limit'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ListTile(leading: const Icon(Icons.all_inclusive), title: const Text('114 (An-Nas)'), onTap: () { QuranAudioService.instance.setStopLimit(null, null); Navigator.pop(context); setState(() {}); }),
+              ListTile(leading: const Icon(Icons.flag_outlined), title: Text(_currentSurah.nameLatin), onTap: () { QuranAudioService.instance.setStopLimit(-1, null); Navigator.pop(context); setState(() {}); }),
               Row(children: [
-                const Text('Sampai Ayat ke: '),
-                DropdownButton<int>(value: selectedVerse, items: List.generate(_currentSurah.totalVerses, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('Ayat $v'))).toList(), onChanged: (val) { if (val != null) setModalState(() => selectedVerse = val); }),
+                Text('${AppLang.t('verses')}: '),
+                DropdownButton<int>(value: selectedVerse, items: List.generate(_currentSurah.totalVerses, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(), onChanged: (val) { if (val != null) setModalState(() => selectedVerse = val); }),
                 const Spacer(),
-                ElevatedButton(onPressed: () { QuranAudioService.instance.setStopLimit(_currentSurah.id, selectedVerse); Navigator.pop(context); setState(() {}); }, child: const Text('Terapkan')),
+                ElevatedButton(onPressed: () { QuranAudioService.instance.setStopLimit(_currentSurah.id, selectedVerse); Navigator.pop(context); setState(() {}); }, child: const Text('OK')),
               ]),
             ]),
           ),
@@ -278,12 +279,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(padding: const EdgeInsets.all(16), child: Text('QS. ${_currentSurah.nameLatin} : Ayat ${verse.verseNumber}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+          Padding(padding: const EdgeInsets.all(16), child: Text('QS. ${_currentSurah.nameLatin} : ${verse.verseNumber}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
           const Divider(height: 1),
-          ListTile(leading: const Icon(Icons.play_arrow_rounded), title: const Text('Putar Murottal'), onTap: () { Navigator.pop(context); QuranAudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber); }),
-          ListTile(leading: const Icon(Icons.copy_rounded), title: const Text('Salin Ayat & Terjemahan'), onTap: () { Navigator.pop(context); Clipboard.setData(ClipboardData(text: '${verse.textUthmani}\n${verse.translationId} (QS. ${_currentSurah.nameLatin}: ${verse.verseNumber})')); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ayat berhasil disalin'))); }),
-          ListTile(leading: Icon(isBookmarked ? Icons.bookmark_remove : Icons.bookmark_add_outlined), title: Text(isBookmarked ? 'Hapus dari Bookmark' : 'Tambah ke Bookmark'), onTap: () { Navigator.pop(context); _toggleBookmark(verse.verseNumber); }),
-          ListTile(leading: const Icon(Icons.push_pin_outlined), title: const Text('Tandai Terakhir Baca'), onTap: () { Navigator.pop(context); _saveLastRead(verse.verseNumber, notify: true); }),
+          ListTile(leading: const Icon(Icons.play_arrow_rounded), title: const Text('Play Audio'), onTap: () { Navigator.pop(context); QuranAudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber); }),
+          ListTile(leading: const Icon(Icons.copy_rounded), title: const Text('Copy'), onTap: () { Navigator.pop(context); Clipboard.setData(ClipboardData(text: '${verse.textUthmani}\n${verse.translationId} (QS. ${_currentSurah.nameLatin}: ${verse.verseNumber})')); }),
+          ListTile(leading: Icon(isBookmarked ? Icons.bookmark_remove : Icons.bookmark_add_outlined), title: Text(AppLang.t('tab_bookmark')), onTap: () { Navigator.pop(context); _toggleBookmark(verse.verseNumber); }),
+          ListTile(leading: const Icon(Icons.push_pin_outlined), title: Text(AppLang.t('last_read')), onTap: () { Navigator.pop(context); _saveLastRead(verse.verseNumber, notify: true); }),
         ]),
       ),
     );
@@ -303,12 +304,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('Pengaturan Baca & Audio', style: TextStyle(fontWeight: FontWeight.bold)),
+          title: Text(AppLang.t('reading_settings'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           content: SizedBox(
             width: 320,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('Ukuran Huruf Arab', style: TextStyle(fontWeight: FontWeight.w600)),
+                Text(AppLang.t('arabic_size'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                 Row(children: [
                   IconButton(icon: const Icon(Icons.chevron_left_rounded), onPressed: () => _updateArabicFontSize(_arabicFontSize - 2, setModalState)),
                   Expanded(child: Slider(value: _arabicFontSize, min: 20, max: 42, divisions: 11, onChanged: (val) => _updateArabicFontSize(val, setModalState))),
@@ -316,16 +317,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                   IconButton(icon: const Icon(Icons.chevron_right_rounded), onPressed: () => _updateArabicFontSize(_arabicFontSize + 2, setModalState)),
                 ]),
                 const SizedBox(height: 8),
-                const Text('Jenis Penulisan (Rasm)', style: TextStyle(fontWeight: FontWeight.w600)),
+                Text(AppLang.t('rasm_type'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                 const SizedBox(height: 4),
                 DropdownButtonFormField<String>(
                   value: _rasmType,
                   decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-                  items: const [DropdownMenuItem(value: 'uthmani', child: Text('Utsmani (Madinah)')), DropdownMenuItem(value: 'indopak', child: Text('IndoPak (Standar Indonesia)'))],
+                  items: const [DropdownMenuItem(value: 'uthmani', child: Text('Utsmani (Madinah)')), DropdownMenuItem(value: 'indopak', child: Text('IndoPak'))],
                   onChanged: (v) async { if (v != null) { setModalState(() => _rasmType = v); setState(() => _rasmType = v); final prefs = await SharedPreferences.getInstance(); await prefs.setString('rasm_type', v); } },
                 ),
                 const SizedBox(height: 12),
-                const Text('Qari Murattal', style: TextStyle(fontWeight: FontWeight.w600)),
+                Text(AppLang.t('reciter'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                 const SizedBox(height: 4),
                 DropdownButtonFormField<String>(
                   value: QuranAudioService.instance.selectedReciter.value.id,
@@ -340,24 +341,25 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                   },
                 ),
                 const SizedBox(height: 6),
-                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Tajwid Berwarna'), value: _tajwidEnabled, onChanged: (val) async { setModalState(() => _tajwidEnabled = val); setState(() => _tajwidEnabled = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('tajwid_enabled', val); }),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(AppLang.t('tajwid_color'), style: const TextStyle(fontSize: 13.5)), value: _tajwidEnabled, onChanged: (val) async { setModalState(() => _tajwidEnabled = val); setState(() => _tajwidEnabled = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('tajwid_enabled', val); }),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.color_lens_outlined),
-                  title: const Text('Pengaturan & Panduan Hukum Tajwid'),
+                  title: Text(AppLang.t('tajwid_guide'), style: const TextStyle(fontSize: 13)),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const TajwidSettingsPage())).then((_) => setState(() {})); },
                 ),
-                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Tampilkan Teks Latin'), value: _showLatin, onChanged: (val) async { setModalState(() => _showLatin = val); setState(() => _showLatin = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('show_latin', val); }),
-                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Tampilkan Terjemahan Indonesia'), value: _showTranslation, onChanged: (val) async { setModalState(() => _showTranslation = val); setState(() => _showTranslation = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('show_translation', val); }),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(AppLang.t('show_latin'), style: const TextStyle(fontSize: 13.5)), value: _showLatin, onChanged: (val) async { setModalState(() => _showLatin = val); setState(() => _showLatin = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('show_latin', val); }),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(AppLang.t('show_translation'), style: const TextStyle(fontSize: 13.5)), value: _showTranslation, onChanged: (val) async { setModalState(() => _showTranslation = val); setState(() => _showTranslation = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('show_translation', val); }),
               ]),
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Tutup'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(AppLang.t('close')))],
         ),
       ),
     );
   }
+
   @override
   void dispose() {
     QuranAudioService.instance.currentSurahId.removeListener(_onAudioSurahChanged);
@@ -370,7 +372,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     if (_currentSurah.id >= 114 || _allSurahs.isEmpty) return;
     final nextSurah = _allSurahs.firstWhere((s) => s.id == _currentSurah.id + 1, orElse: () => _currentSurah);
     _loadVerses(nextSurah, targetVerse: 1);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text('Lanjut ke QS. ${nextSurah.nameLatin}')));
   }
 
   static const List<String> _vocalizedSurahNames = [
@@ -387,7 +388,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     'الْقَارِعَةِ', 'التَّكَاثُرِ', 'الْعَصْرِ', 'الْهُمَزَةِ', 'الْفِيْلِ', 'قُرَيْشٍ', 'الْمَاعُوْنِ', 'الْكَوْثَرِ', 'الْكٰفِرُوْنَ', 'النَّصْرِ',
     'اللَّهَبِ', 'الْاِخْلَاصِ', 'الْفَلَقِ', 'النَّاسِ',
   ];
-
   String _cleanTranslation(String text) {
     return text
         .replaceAll(RegExp(r'(?<=[a-zA-Z\)\!\?\.,”"])\s*\d+\)'), '')
@@ -414,13 +414,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
         ),
         const SizedBox(height: 2),
         Text(
-          '${_currentSurah.nameLatin} • ${_currentSurah.translationId}',
+          AppLang.currentCode.value == 'id' ? '${_currentSurah.nameLatin} • ${_currentSurah.translationId}' : _currentSurah.nameLatin,
           textAlign: TextAlign.center,
           style: TextStyle(color: titleColor, fontSize: 16, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 2),
         Text(
-          '${_currentSurah.revelationPlace.toUpperCase()} • ${_currentSurah.totalVerses} AYAT',
+          '${_currentSurah.revelationPlace.toUpperCase()} • ${_currentSurah.totalVerses} ${AppLang.t('verses').toUpperCase()}',
           textAlign: TextAlign.center,
           style: TextStyle(color: subColor, fontSize: 11.5, letterSpacing: 0.6),
         ),
@@ -448,6 +448,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ]),
     );
   }
+
   String _verseArabicSource(Verse v) {
     return _rasmType == 'indopak' && v.textIndopak.isNotEmpty ? v.textIndopak : v.textUthmani;
   }
@@ -461,11 +462,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
         style: ElevatedButton.styleFrom(backgroundColor: primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
         onPressed: _goToNextSurah,
         icon: const Icon(Icons.arrow_forward_rounded),
-        label: Text('Lanjutkan ke Surah Berikutnya: ${nextSurah.nameLatin}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+        label: Text('${AppLang.t('next_surah_btn')}: ${nextSurah.nameLatin}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
       ),
     );
   }
-
   Widget _buildMushafPageView(Color primary, Color defaultArabicColor, int activeVerse, bool playing) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
@@ -496,6 +496,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       },
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
@@ -510,10 +511,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
         titleSpacing: 0,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_currentSurah.nameLatin, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5, color: Colors.white)),
-          if (focusedVerseObj != null) Text('Halaman ${focusedVerseObj.page} • Juz ${focusedVerseObj.juz}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          if (focusedVerseObj != null) Text('${AppLang.t('page')} ${focusedVerseObj.page} • ${AppLang.t('juz')} ${focusedVerseObj.juz}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white70)),
         ]),
         actions: [
-          IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.alt_route_rounded), tooltip: 'Pergi ke Surah/Juz/Halaman', onPressed: _showJumpToDialog),
+          IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.alt_route_rounded), onPressed: _showJumpToDialog),
           IconButton(visualDensity: VisualDensity.compact, icon: Icon(_isPageMode ? Icons.view_agenda_outlined : Icons.auto_stories_outlined), onPressed: () { final backToBaris = _isPageMode; setState(() => _isPageMode = !_isPageMode); if (backToBaris) _jumpToFocusedVerse(); }),
           if (widget.onToggleTheme != null) IconButton(visualDensity: VisualDensity.compact, icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined), onPressed: widget.onToggleTheme),
           IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.settings_outlined), onPressed: _showReadingSettings),
@@ -545,7 +546,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                     final altBg = verse.verseNumber.isEven ? (isDark ? Colors.white.withOpacity(0.03) : const Color(0xFFF2ECE0)) : Colors.transparent;
                     final rowBg = isBlinking ? primary.withOpacity(0.25) : (isThisVerseActive ? primary.withOpacity(0.16) : altBg);
                     final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
-
                     return InkWell(
                       key: _verseKeys[verse.verseNumber],
                       onTap: () { setState(() => _focusedVerseNumber = verse.verseNumber); _showVerseActions(verse); },
@@ -594,23 +594,23 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                 builder: (_, dl, __) => dl == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 4), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: primary)), const SizedBox(width: 6), Text(dl, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: primary))])),
               ),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Flexible(child: ValueListenableBuilder<int>(valueListenable: QuranAudioService.instance.currentVerse, builder: (_, vNum, __) => Text('QS. ${playingSurahObj.nameLatin} : Ayat $vNum • ${QuranAudioService.instance.selectedReciter.value.name}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12)))),
+                Flexible(child: ValueListenableBuilder<int>(valueListenable: QuranAudioService.instance.currentVerse, builder: (_, vNum, __) => Text('QS. ${playingSurahObj.nameLatin} : $vNum • ${QuranAudioService.instance.selectedReciter.value.name}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12)))),
                 if (isDifferentSurah) ...[
                   const SizedBox(width: 6),
                   InkWell(
                     onTap: () => _loadVerses(playingSurahObj, targetVerse: QuranAudioService.instance.currentVerse.value),
-                    child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(8)), child: const Text('Buka Surat Ini ➔', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
+                    child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(8)), child: const Text('➔', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
                   ),
                 ],
               ]),
               Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                ValueListenableBuilder<double>(valueListenable: QuranAudioService.instance.playbackSpeed, builder: (_, speed, __) => InkWell(onTap: _showSpeedDialog, child: Column(children: [const Text('Kecepatan', style: TextStyle(fontSize: 9, color: Colors.grey)), Text('${speed}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]))),
-                ValueListenableBuilder<int>(valueListenable: QuranAudioService.instance.repeatTarget, builder: (_, target, __) => InkWell(onTap: _showRepeatDialog, child: Column(children: [const Text('Ulang', style: TextStyle(fontSize: 9, color: Colors.grey)), Text(target == 0 ? 'Terus' : '${target}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]))),
+                ValueListenableBuilder<double>(valueListenable: QuranAudioService.instance.playbackSpeed, builder: (_, speed, __) => InkWell(onTap: _showSpeedDialog, child: Column(children: [Text(AppLang.t('speed'), style: const TextStyle(fontSize: 9, color: Colors.grey)), Text('${speed}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]))),
+                ValueListenableBuilder<int>(valueListenable: QuranAudioService.instance.repeatTarget, builder: (_, target, __) => InkWell(onTap: _showRepeatDialog, child: Column(children: [Text(AppLang.t('repeat'), style: const TextStyle(fontSize: 9, color: Colors.grey)), Text(target == 0 ? '∞' : '${target}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]))),
                 IconButton(icon: const Icon(Icons.skip_previous_rounded), onPressed: QuranAudioService.instance.skipToPrevious),
                 ValueListenableBuilder<bool>(valueListenable: QuranAudioService.instance.isPlaying, builder: (_, playing, __) => IconButton(iconSize: 36, icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded, color: primary), onPressed: QuranAudioService.instance.togglePlayPause)),
                 IconButton(icon: const Icon(Icons.skip_next_rounded), onPressed: QuranAudioService.instance.skipToNext),
-                IconButton(icon: const Icon(Icons.stop_rounded), tooltip: 'Stop', onPressed: QuranAudioService.instance.stop),
-                ValueListenableBuilder<int?>(valueListenable: QuranAudioService.instance.stopTargetSurah, builder: (_, limitSurah, __) => InkWell(onTap: _showStopLimitSheet, child: Column(children: [const Text('Batas', style: TextStyle(fontSize: 9, color: Colors.grey)), Text(limitSurah == null ? 'Tamat' : (limitSurah == -1 ? '1 Surat' : 'Ayat ${QuranAudioService.instance.stopTargetVerse.value}'), style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 11))]))),
+                IconButton(icon: const Icon(Icons.stop_rounded), onPressed: QuranAudioService.instance.stop),
+                ValueListenableBuilder<int?>(valueListenable: QuranAudioService.instance.stopTargetSurah, builder: (_, limitSurah, __) => InkWell(onTap: _showStopLimitSheet, child: Column(children: [Text(AppLang.t('limit'), style: const TextStyle(fontSize: 9, color: Colors.grey)), Text(limitSurah == null ? '114' : (limitSurah == -1 ? '1' : '${QuranAudioService.instance.stopTargetVerse.value}'), style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 11))]))),
               ]),
             ])),
           );
