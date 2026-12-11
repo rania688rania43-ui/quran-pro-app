@@ -17,6 +17,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: 'gradle'
 
       - name: Siapkan Flutter
         uses: subosito/flutter-action@v2
@@ -79,7 +80,6 @@ jobs:
           db.commit()
           db.close()
           '
-
       - name: Bangkitkan Android + Desugaring, Notifikasi Adzan, Background Audio & GPS
         run: |
           flutter create --platforms=android .
@@ -107,6 +107,7 @@ jobs:
               <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+              <uses-permission android:name="com.android.vending.BILLING"/>
           """
           s = s.replace(">", ">" + perms, 1)
           s = s.replace("android:launchMode=\"singleTop\"", "android:launchMode=\"singleTask\"")
@@ -165,4 +166,3 @@ jobs:
         with:
           name: quran-digital-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-
