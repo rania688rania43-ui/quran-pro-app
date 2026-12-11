@@ -17,7 +17,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
 
       - name: Siapkan Flutter
         uses: subosito/flutter-action@v2
@@ -116,7 +115,7 @@ jobs:
                   <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>
               </service>
               <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver" android:exported="true">
-                  <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON"/></intent-filter>
+                  <intent-filter><action android:name="android.media.browse.MediaButtonReceiver"/></intent-filter>
               </receiver>
               <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
               <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
