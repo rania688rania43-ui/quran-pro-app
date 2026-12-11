@@ -201,7 +201,9 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
 
   Widget _buildBody(Color primary) {
     final pt = AdhanScheduler.computePrayerTimes(_lat, _lng, date: _now);
+    final imsakTime = pt.fajr.subtract(const Duration(minutes: 10));
     final list = [
+      {'key': 'Imsak', 'label': AppLang.t('p_imsak'), 'time': imsakTime, 'hasBell': false},
       {'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': pt.fajr, 'hasBell': true},
       {'key': 'Terbit', 'label': AppLang.t('p_terbit'), 'time': pt.sunrise, 'hasBell': false},
       {'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': pt.dhuhr, 'hasBell': true},
@@ -210,9 +212,10 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       {'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': pt.isha, 'hasBell': true},
     ];
 
-    Map<String, dynamic> nextPrayer = list.first;
-    DateTime nextTime = (list.first['time'] as DateTime).add(const Duration(days: 1));
+    Map<String, dynamic> nextPrayer = list[1];
+    DateTime nextTime = (list[1]['time'] as DateTime).add(const Duration(days: 1));
     for (final item in list) {
+      if (item['key'] == 'Imsak' || item['key'] == 'Terbit') continue;
       final t = item['time'] as DateTime;
       if (t.isAfter(_now)) {
         nextPrayer = item;
@@ -221,7 +224,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       }
     }
     final diff = nextTime.difference(_now);
-
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
