@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:adhan/adhan.dart';
+import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -10,6 +11,25 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import '../localization/app_lang.dart';
+
+@pragma('vm:entry-point')
+Future<void> backgroundAdhanAlarmCallback(int id) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final isSubuh = (id % 10) == 1;
+  final prefs = await SharedPreferences.getInstance();
+  final keyName = switch (id % 10) {
+    1 => 'Subuh',
+    2 => 'Dzuhur',
+    3 => 'Ashar',
+    4 => 'Maghrib',
+    _ => 'Isya',
+  };
+  final mode = prefs.getString('prayer_mode_$keyName') ?? 'adzan';
+  if (mode == 'adzan') {
+    await AdhanScheduler.playFullAdhanAudio(isSubuh: isSubuh);
+  }
+}
 
 class AdhanScheduler {
   static final FlutterLocalNotificationsPlugin _notifications =
@@ -18,10 +38,10 @@ class AdhanScheduler {
   static Timer? _alarmWatchdogTimer;
   static String _lastTriggeredKey = '';
 
-  static const String _chAdzanReg = 'adhan_v8_reguler';
-  static const String _chAdzanSubuh = 'adhan_v8_subuh';
-  static const String _chAlarm = 'adhan_v8_alarm';
-  static const String _chSilent = 'adhan_v8_silent';
+  static const String _chAdzanReg = 'adhan_v9_reguler';
+  static const String _chAdzanSubuh = 'adhan_v9_subuh';
+  static const String _chAlarm = 'adhan_v9_alarm';
+  static const String _chSilent = 'adhan_v9_silent';
 
   static String _detectLocalTzName() {
     final offsetHours = DateTime.now().timeZoneOffset.inHours;
@@ -38,7 +58,7 @@ class AdhanScheduler {
           isSpeakerphoneOn: false,
           stayAwake: true,
           contentType: AndroidContentType.music,
-          usageType: AndroidUsageType.media,
+          usageType: AndroidUsageType.alarm,
           audioFocus: AndroidAudioFocus.gain,
         ),
         iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
@@ -55,7 +75,6 @@ class AdhanScheduler {
       await _bgAdhanPlayer.stop();
     } catch (_) {}
   }
-
   static Future<void> init() async {
     tz.initializeTimeZones();
     try {
@@ -81,8 +100,9 @@ class AdhanScheduler {
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (androidPlugin != null) {
       await androidPlugin.requestNotificationsPermission();
-      await Future.delayed(const Duration(milliseconds: 600));
+      await Future.delayed(const Duration(milliseconds: 500));
       await androidPlugin.requestExactAlarmsPermission();
+
       await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
         _chAdzanReg,
         'Adzan Waktu Shalat',
@@ -119,9 +139,17 @@ class AdhanScheduler {
       ));
     }
 
+    await rescheduleFromSavedLocation();
     _startPrayerTimeWatchdog();
   }
 
+  static Future<void> rescheduleFromSavedLocation() async {
+    final prefs = await SharedPreferences.getInstance();
+    final lat = prefs.getDouble('saved_lat') ?? -6.2446;
+    final lng = prefs.getDouble('saved_lng') ?? 106.7835;
+    final pt = computePrayerTimes(lat, lng);
+    await scheduleAllPrayers(pt);
+  }
   static void _startPrayerTimeWatchdog() {
     _alarmWatchdogTimer?.cancel();
     _alarmWatchdogTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
@@ -142,7 +170,7 @@ class AdhanScheduler {
         final t = entry.value;
         final diffSec = now.difference(t).inSeconds;
         final key = '${now.year}-${now.month}-${now.day}-$name';
-        if (diffSec >= 0 && diffSec <= 5 && _lastTriggeredKey != key) {
+        if (diffSec >= 0 && diffSec <= 10 && _lastTriggeredKey != key) {
           _lastTriggeredKey = key;
           final mode = prefs.getString('prayer_mode_$name') ?? 'adzan';
           if (mode == 'adzan') {
@@ -166,14 +194,15 @@ class AdhanScheduler {
     final target = date ?? DateTime.now();
     return PrayerTimes(coords, DateComponents.from(target), params);
   }
+
   static Future<String?> _reverseGeocode(double lat, double lng) async {
     try {
       final dot = String.fromCharCode(46);
       final host = 'nominatim' + dot + 'openstreetmap' + dot + 'org';
       final uri = Uri.parse(
-        'https://$host/reverse?format=jsonv2&lat=$lat&lon=$lng&accept-language=id',
+        'https://$host/reverse?format=jsonv2&lat=$lat&lon=$lng&accept-language=${AppLang.currentCode.value}',
       );
-      final resp = await http.get(uri, headers: {'User-Agent': 'QuranDigitalApp/1.0'}).timeout(const Duration(seconds: 6));
+      final resp = await http.get(uri, headers: {'User-Agent': 'QuranFlowApp/1.0'}).timeout(const Duration(seconds: 6));
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final addr = data['address'] as Map<String, dynamic>? ?? {};
@@ -226,7 +255,6 @@ class AdhanScheduler {
     final pt = computePrayerTimes(lat, lng);
     await scheduleAllPrayers(pt);
   }
-
   static NotificationDetails _detailsForMode(String prayerName, String mode, {bool fallbackSystemSound = false}) {
     if (mode == 'silent') {
       return const NotificationDetails(
@@ -318,35 +346,54 @@ class AdhanScheduler {
       final targetDate = now.add(Duration(days: dayOffset));
       final pt = dayOffset == 0 ? todayTimes : computePrayerTimes(lat, lng, date: targetDate);
       final items = [
-        {'id': 101 + dayOffset * 10, 'name': 'Subuh', 'time': pt.fajr},
-        {'id': 102 + dayOffset * 10, 'name': 'Dzuhur', 'time': pt.dhuhr},
-        {'id': 103 + dayOffset * 10, 'name': 'Ashar', 'time': pt.asr},
-        {'id': 104 + dayOffset * 10, 'name': 'Maghrib', 'time': pt.maghrib},
-        {'id': 105 + dayOffset * 10, 'name': 'Isya', 'time': pt.isha},
+        {'id': 101 + dayOffset * 10, 'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': pt.fajr},
+        {'id': 102 + dayOffset * 10, 'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': pt.dhuhr},
+        {'id': 103 + dayOffset * 10, 'key': 'Ashar', 'label': AppLang.t('p_ashar'), 'time': pt.asr},
+        {'id': 104 + dayOffset * 10, 'key': 'Maghrib', 'label': AppLang.t('p_maghrib'), 'time': pt.maghrib},
+        {'id': 105 + dayOffset * 10, 'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': pt.isha},
       ];
 
       for (final item in items) {
-        final name = item['name'] as String;
-        final mode = prefs.getString('prayer_mode_$name') ?? 'adzan';
+        final alarmId = item['id'] as int;
+        final keyName = item['key'] as String;
+        final labelName = item['label'] as String;
+        final mode = prefs.getString('prayer_mode_$keyName') ?? 'adzan';
+        try {
+          await AndroidAlarmManager.cancel(alarmId);
+        } catch (_) {}
         if (mode == 'off') continue;
 
         final time = item['time'] as DateTime;
         if (time.isAfter(now)) {
           await _zonedScheduleSafe(
-            id: item['id'] as int,
-            title: 'Waktu Shalat $name telah masuk',
-            body: 'Mari tunaikan shalat $name tepat waktu.',
+            id: alarmId,
+            title: '${AppLang.t('notif_title')}: $labelName',
+            body: AppLang.t('notif_body'),
             scheduledDate: tz.TZDateTime.from(time, tz.local),
-            prayerName: name,
+            prayerName: keyName,
             mode: mode,
           );
+          if (mode == 'adzan') {
+            try {
+              await AndroidAlarmManager.oneShotAt(
+                time,
+                alarmId,
+                backgroundAdhanAlarmCallback,
+                exact: true,
+                wakeup: true,
+                alarmClock: true,
+                rescheduleOnReboot: true,
+              );
+            } catch (_) {}
+          }
         }
       }
     }
   }
 
   static Future<String> scheduleTestAdhanIn5Seconds() async {
-    final target = tz.TZDateTime.now(tz.local).add(const Duration(seconds: 5));
+    final targetDate = DateTime.now().add(const Duration(seconds: 5));
+    final target = tz.TZDateTime.from(targetDate, tz.local);
     if (Platform.isAndroid) {
       final androidPlugin = _notifications
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
@@ -356,15 +403,23 @@ class AdhanScheduler {
     }
     await _zonedScheduleSafe(
       id: 999,
-      title: 'Tes Adzan Otomatis',
-      body: 'Alhamdulillah, pengingat waktu shalat berfungsi!',
+      title: AppLang.t('test_notif'),
+      body: AppLang.t('notif_body'),
       scheduledDate: target,
       prayerName: 'Dzuhur',
       mode: 'adzan',
     );
-    Future.delayed(const Duration(seconds: 5), () async {
-      await playFullAdhanAudio(isSubuh: false);
-    });
-    return 'Terjadwal 5 detik dari sekarang';
+    try {
+      await AndroidAlarmManager.oneShotAt(
+        targetDate,
+        992,
+        backgroundAdhanAlarmCallback,
+        exact: true,
+        wakeup: true,
+        alarmClock: true,
+      );
+    } catch (_) {}
+    return AppLang.t('test_notif');
   }
 }
+
