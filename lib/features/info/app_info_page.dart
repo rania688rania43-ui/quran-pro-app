@@ -79,7 +79,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
       });
     } catch (_) {}
   }
-  Future<void> _buySupport(String productId, String fallbackLabel) async {
+  Future<void> _buySupport(String productId) async {
     if (_storeAvailable && _products.isNotEmpty) {
       final match = _products.where((p) => p.id == productId).toList();
       if (match.isNotEmpty) {
@@ -92,7 +92,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         duration: Duration(seconds: 3),
-        content: Text('Google Play Billing aktif setelah rilis resmi di Google Play Store.'),
+        content: Text('Google Play Billing Ready'),
       ),
     );
   }
@@ -102,7 +102,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
       scheme: 'mailto',
       path: _supportEmail,
       queryParameters: {
-        'subject': 'Koreksi Penulisan / Masukan Aplikasi Al-Quran Digital',
+        'subject': 'Correction / Feedback - ${AppLang.t('app_title')}',
       },
     );
     try {
@@ -114,7 +114,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
     await Clipboard.setData(const ClipboardData(text: _supportEmail));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Email disalin: $_supportEmail')),
+        const SnackBar(content: Text(_supportEmail)),
       );
     }
   }
@@ -172,9 +172,9 @@ class _AppInfoPageState extends State<AppInfoPage> {
                       ),
                     ]),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Jazakumullahu Khairan Katsiran. Terima kasih telah mendukung pengembangan dan operasional aplikasi Al-Qur\'an Digital ini.',
-                      style: TextStyle(color: Colors.white, fontSize: 13, height: 1.45, fontWeight: FontWeight.w500),
+                    Text(
+                      AppLang.t('sup_gold_msg'),
+                      style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.45, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
@@ -185,9 +185,9 @@ class _AppInfoPageState extends State<AppInfoPage> {
       );
     }
     final tiers = [
-      {'id': 'support_tier_1', 'title': 'Apresiasi Ringan', 'price': 'Rp 15.000'},
-      {'id': 'support_tier_2', 'title': 'Dukungan Penuh', 'price': 'Rp 50.000'},
-      {'id': 'support_tier_3', 'title': 'Donatur Utama', 'price': 'Rp 150.000'},
+      {'id': 'support_tier_1', 'title': AppLang.t('sup_t1'), 'price': 'Rp 15.000'},
+      {'id': 'support_tier_2', 'title': AppLang.t('sup_t2'), 'price': 'Rp 50.000'},
+      {'id': 'support_tier_3', 'title': AppLang.t('sup_t3'), 'price': 'Rp 150.000'},
     ];
 
     return Container(
@@ -213,10 +213,10 @@ class _AppInfoPageState extends State<AppInfoPage> {
                   Row(children: [
                     const Icon(Icons.volunteer_activism_rounded, color: Color(0xFFFFD54F), size: 22),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Dukung Pengembangan Aplikasi',
-                        style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.bold),
+                        AppLang.t('sup_title'),
+                        style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.bold),
                       ),
                     ),
                     InkWell(
@@ -225,9 +225,9 @@ class _AppInfoPageState extends State<AppInfoPage> {
                     ),
                   ]),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Aplikasi ini 100% gratis tanpa iklan mengganggu. Dukungan sukarela Anda melalui Google Play akan mengaktifkan Kartu Emas Apresiasi.',
-                    style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
+                  Text(
+                    AppLang.t('sup_desc'),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -245,7 +245,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
                               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
-                            onPressed: () => _buySupport(pid, displayPrice),
+                            onPressed: () => _buySupport(pid),
                             child: Column(children: [
                               Text(displayPrice, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5)),
                               const SizedBox(height: 2),
@@ -291,11 +291,11 @@ class _AppInfoPageState extends State<AppInfoPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Koreksi Penulisan & Kontak', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: primary)),
+                  Text(AppLang.t('corr_title'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: primary)),
                   const Divider(height: 18),
-                  const Text(
-                    'Jika menemukan kesalahan penulisan ayat, terjemahan, atau masukan pengembangan aplikasi, silakan hubungi email resmi kami:',
-                    style: TextStyle(fontSize: 13.5, height: 1.5),
+                  Text(
+                    AppLang.t('corr_desc'),
+                    style: const TextStyle(fontSize: 13.5, height: 1.5),
                   ),
                   const SizedBox(height: 12),
                   InkWell(
