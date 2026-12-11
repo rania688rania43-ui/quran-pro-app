@@ -81,31 +81,31 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Row(children: [
-          Icon(Icons.my_location_rounded, color: _darkGreen, size: 22),
-          SizedBox(width: 8),
-          Expanded(child: Text('Perbarui Lokasi GPS', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+        title: Row(children: [
+          const Icon(Icons.my_location_rounded, color: _darkGreen, size: 22),
+          const SizedBox(width: 8),
+          Expanded(child: Text(AppLang.t('city'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
         ]),
         content: Text(
-          'Lokasi saat ini:\n$_locationName\n\nPerbarui titik koordinat GPS sekarang agar jadwal shalat menyesuaikan posisi terbaru Anda?',
+          'GPS:\n$_locationName',
           style: const TextStyle(fontSize: 13.5, height: 1.4),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
+            child: Text(AppLang.t('cancel')),
           ),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(backgroundColor: _darkGreen, foregroundColor: Colors.white),
             icon: const Icon(Icons.gps_fixed_rounded, size: 16),
-            label: const Text('Perbarui Sekarang'),
+            label: const Text('GPS Sync'),
             onPressed: () async {
               Navigator.pop(ctx);
               await AdhanScheduler.syncLocationAndSchedule(forceGps: true, context: context);
               await _loadInstantFromSaved();
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Lokasi diperbarui: $_locationName')),
+                  SnackBar(content: Text(_locationName)),
                 );
               }
             },
@@ -129,17 +129,17 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
       await _adhanPlayer.play(AssetSource('audio/$fileName'));
       setState(() { _isPlayingAdhan = true; _playingTrack = fileName; });
     } catch (err) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal memutar adzan: $err')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $err')));
     }
   }
 
   void _showBellModeSheet(String prayerKey, String displayPrayerName, Color primary) {
     String selectedMode = _prayerModes[prayerKey] ?? 'adzan';
     final options = [
-      {'mode': 'adzan', 'title': AppLang.t('mode_adzan'), 'sub': prayerKey == 'Subuh' ? 'Full Fajr Adhan' : 'Full Adhan audio', 'icon': Icons.volume_up_rounded},
-      {'mode': 'alarm', 'title': AppLang.t('mode_alarm'), 'sub': 'Default device alarm tone', 'icon': Icons.notifications_active_rounded},
-      {'mode': 'silent', 'title': AppLang.t('mode_silent'), 'sub': 'Vibrate only without sound', 'icon': Icons.vibration_rounded},
-      {'mode': 'off', 'title': AppLang.t('mode_off'), 'sub': 'Disable alert for this prayer', 'icon': Icons.notifications_off_outlined},
+      {'mode': 'adzan', 'title': AppLang.t('mode_adzan'), 'icon': Icons.volume_up_rounded},
+      {'mode': 'alarm', 'title': AppLang.t('mode_alarm'), 'icon': Icons.notifications_active_rounded},
+      {'mode': 'silent', 'title': AppLang.t('mode_silent'), 'icon': Icons.vibration_rounded},
+      {'mode': 'off', 'title': AppLang.t('mode_off'), 'icon': Icons.notifications_off_outlined},
     ];
 
     showModalBottomSheet(
@@ -167,14 +167,11 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                     child: Row(children: [
                       Icon(o['icon'] as IconData, color: isSel ? primary : Colors.grey, size: 22),
                       const SizedBox(width: 12),
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(o['title'] as String, style: TextStyle(fontSize: 14, fontWeight: isSel ? FontWeight.bold : FontWeight.w500)),
-                        Text(o['sub'] as String, style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
-                      ])),
+                      Expanded(child: Text(o['title'] as String, style: TextStyle(fontSize: 14.5, fontWeight: isSel ? FontWeight.bold : FontWeight.w500))),
                       if (isSel) Icon(Icons.check_circle_rounded, color: primary, size: 20),
                     ]),
                   ),
@@ -183,7 +180,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
               const Divider(),
               OutlinedButton.icon(
                 icon: const Icon(Icons.done_all_rounded, size: 17),
-                label: const Text('Apply to All Prayers', style: TextStyle(fontSize: 12.5)),
+                label: const Text('Apply All', style: TextStyle(fontSize: 12.5)),
                 onPressed: () async {
                   final prefs = await SharedPreferences.getInstance();
                   for (final k in _prayerModes.keys) {
@@ -226,7 +223,6 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
     if (hours > 0) return '$hours ${AppLang.t('hour_short')} $suffix';
     return '$mins ${AppLang.t('min_short')} $suffix';
   }
-
   String _nextPrayerBannerText(PrayerTimes t) {
     final next = t.nextPrayer();
     if (next == Prayer.fajr) return '${AppLang.t('p_subuh')} (${_fmt(t.fajr)})';
@@ -255,6 +251,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
     _adhanPlayer.dispose();
     super.dispose();
   }
+
   Widget _buildBody(Color primary) {
     final hijri = HijriCalendar.now();
     final now = DateTime.now();
@@ -274,20 +271,24 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
     ];
 
     int nextIndex = -1;
+    bool hasAnyOngoing = false;
     for (int i = 0; i < rawSchedule.length; i++) {
       final dt = rawSchedule[i]['dt'] as DateTime;
-      if (dt.isAfter(now)) {
+      final endDt = rawSchedule[i]['endDt'] as DateTime;
+      final isPrayer = rawSchedule[i]['isPrayer'] as bool;
+      if (isPrayer && !now.isBefore(dt) && now.isBefore(endDt)) {
+        hasAnyOngoing = true;
+      }
+      if (nextIndex == -1 && dt.isAfter(now)) {
         nextIndex = i;
-        break;
       }
     }
-
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
       child: Column(children: [
         Container(
           width: double.infinity,
-          height: 84,
+          height: 92,
           decoration: BoxDecoration(
             gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
             borderRadius: BorderRadius.circular(14),
@@ -298,18 +299,18 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
               children: [
                 Positioned.fill(child: CustomPaint(painter: _PrayerPatternPainter())),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   child: Row(children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('${hijri.hDay} ${_hijriMonthIndo(hijri.hMonth)} ${hijri.hYear} H • ${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.white70, fontSize: 10.5)),
+                          Text('${hijri.hDay} ${_hijriMonthIndo(hijri.hMonth)} ${hijri.hYear} H • ${now.day}/${now.month}/${now.year}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
                           const SizedBox(height: 2),
-                          Text('${AppLang.t('next_prayer')}: ${_nextPrayerBannerText(t)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15.5)),
+                          Text('${AppLang.t('next_prayer')}: ${_nextPrayerBannerText(t)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16.5)),
                           const SizedBox(height: 2),
-                          Text(_locationName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                          Text(_locationName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
                         ],
                       ),
                     ),
@@ -317,11 +318,11 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                       onTap: _showLocationPicker,
                       borderRadius: BorderRadius.circular(20),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           const Icon(Icons.location_on_rounded, color: _darkGreen, size: 14),
-                          const SizedBox(width: 3),
+                          const SizedBox(width: 4),
                           Text(AppLang.t('city'), style: const TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
                         ]),
                       ),
@@ -349,7 +350,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                 try {
                   final info = await AdhanScheduler.scheduleTestAdhanIn5Seconds();
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$info — tutup/kunci HP sekarang!')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$info (5s)')));
                 } catch (err) {
                   if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $err')));
@@ -379,6 +380,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
 
                   final isOngoing = isPrayer && !now.isBefore(dt) && now.isBefore(endDt);
                   final isNext = idx == nextIndex;
+                  final shouldBlink = isOngoing || (!hasAnyOngoing && isNext);
 
                   String statusLabel;
                   Color statusColor;
@@ -387,7 +389,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                     statusColor = _darkGreen;
                   } else if (isNext) {
                     statusLabel = _formatDurationText(dt.difference(now), isPast: false);
-                    statusColor = const Color(0xFF2E7D5B);
+                    statusColor = _darkGreen;
                   } else if (now.isAfter(dt)) {
                     statusLabel = AppLang.t('passed');
                     statusColor = Colors.grey;
@@ -401,9 +403,9 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                       margin: const EdgeInsets.symmetric(vertical: 1.5),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: BoxDecoration(
-                        color: isOngoing ? _darkGreen.withOpacity(pulseAlpha) : Colors.transparent,
+                        color: shouldBlink ? _darkGreen.withOpacity(pulseAlpha) : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
-                        border: isOngoing
+                        border: shouldBlink
                             ? Border.all(color: _darkGreen.withOpacity(0.35 + _blinkController.value * 0.45), width: 1.3)
                             : Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.18), width: 0.8)),
                       ),
@@ -416,9 +418,9 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                               Text(
                                 displayName,
                                 style: TextStyle(
-                                  fontWeight: isOngoing ? FontWeight.bold : FontWeight.w600,
+                                  fontWeight: shouldBlink ? FontWeight.bold : FontWeight.w600,
                                   fontSize: 13.5,
-                                  color: isOngoing ? _darkGreen : null,
+                                  color: shouldBlink ? _darkGreen : null,
                                 ),
                               ),
                               Text(
@@ -427,7 +429,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  fontWeight: (isOngoing || isNext) ? FontWeight.w600 : FontWeight.normal,
+                                  fontWeight: shouldBlink ? FontWeight.w600 : FontWeight.normal,
                                   color: statusColor,
                                 ),
                               ),
@@ -439,24 +441,26 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: isOngoing ? _darkGreen : null,
+                            color: shouldBlink ? _darkGreen : null,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        if (hasBell)
-                          InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () => _showBellModeSheet(prayerKey, displayName, primary),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                Icon(_iconForMode(mode), color: mode == 'off' ? Colors.grey : (isOngoing ? _darkGreen : primary), size: 17),
-                                Text(_labelForMode(mode), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: mode == 'off' ? Colors.grey : (isOngoing ? _darkGreen : primary))),
-                              ]),
-                            ),
-                          )
-                        else
-                          const SizedBox(width: 40),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 54,
+                          child: hasBell
+                              ? InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => _showBellModeSheet(prayerKey, displayName, primary),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                      Icon(_iconForMode(mode), color: mode == 'off' ? Colors.grey : (shouldBlink ? _darkGreen : primary), size: 17),
+                                      Text(_labelForMode(mode), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: mode == 'off' ? Colors.grey : (shouldBlink ? _darkGreen : primary))),
+                                    ]),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                       ]),
                     ),
                   );
@@ -477,7 +481,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with SingleTickerProv
     }
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 48,
+        toolbarHeight: 50,
         backgroundColor: _darkGreen,
         foregroundColor: Colors.white,
         title: Text(AppLang.t('tab_prayer'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
