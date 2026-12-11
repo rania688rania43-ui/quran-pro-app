@@ -30,8 +30,6 @@ jobs:
           import os, glob, shutil
 
           all_audio = [f for f in glob.glob("assets/audio/**/*", recursive=True) if os.path.isfile(f) and not f.lower().endswith(".txt")]
-          print("File audio ditemukan:", all_audio)
-
           reg_src = next((f for f in all_audio if "reguler" in os.path.basename(f).lower()), all_audio[0] if all_audio else None)
           sub_src = next((f for f in all_audio if "subuh" in os.path.basename(f).lower()), reg_src)
 
@@ -39,8 +37,6 @@ jobs:
               shutil.copy2(reg_src, "assets/audio/adzan_reguler.mp3")
           if sub_src and os.path.abspath(sub_src) != os.path.abspath("assets/audio/adzan_subuh.mp3"):
               shutil.copy2(sub_src, "assets/audio/adzan_subuh.mp3")
-
-          print("Audio siap di assets/audio:", os.listdir("assets/audio"))
           '
           python3 -c '
           import sqlite3, urllib.request, json
@@ -52,7 +48,6 @@ jobs:
                   cur.execute(f"ALTER TABLE verses ADD COLUMN {col} TEXT")
               except Exception:
                   pass
-
           cur.execute("UPDATE verses SET text_indopak = text_uthmani WHERE text_uthmani IS NOT NULL AND LENGTH(text_uthmani) > 0")
 
           dot = chr(46)
@@ -72,14 +67,12 @@ jobs:
               for idx, tr in enumerate(data2.get("translations", [])):
                   if idx < len(verses_all):
                       cur.execute("UPDATE verses SET transliteration = ? WHERE id = ?", (tr["text"], verses_all[idx][0]))
-              print("OK data tambahan https://quran.com berhasil ditanamkan")
           except Exception as e:
-              print("Lewati unduhan tambahan (gunakan database lokal utama):", e)
-
+              print("Lewati unduhan tambahan:", e)
           db.commit()
           db.close()
           '
-      - name: Bangkitkan Android + Native Adhan Service, Ikon Quran Flow & GPS
+      - name: Bangkitkan Android + Native Adhan Service & Ikon Quran Flow
         run: |
           flutter create --platforms=android .
           flutter pub get
@@ -91,38 +84,28 @@ jobs:
           [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://android.com" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
           python3 -c '
-          import os, glob, re
+          import os, glob, re, textwrap
 
-          kt_files = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)
-          kt_path = kt_files[0]
+          kt_path = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)[0]
           kt_dir = os.path.dirname(kt_path)
           pkg_line = open(kt_path).readline().strip()
 
-          native_kt = pkg_line + """
-
+          helper_code = pkg_line + "\n" + textwrap.dedent("""
           import android.app.*
           import android.content.*
-          import android.media.*
-          import android.os.*
-          import androidx.core.app.NotificationCompat
-          import com.ryanheise.audioservice.AudioServiceActivity
-          import io.flutter.embedding.engine.FlutterEngine
-          import io.flutter.plugin.common.MethodChannel
           import org.json.JSONArray
           import org.json.JSONObject
 
           object AdhanNativeHelper {
               const val PREFS = "quran_flow_native_adhan"
-              const val CH_ID = "quran_flow_fg_adhan_v1"
+              const val CH_ID = "quran_flow_fg_adhan_v2"
 
               fun saveAndScheduleAll(ctx: Context, alarms: List<Map<String, Any>>, stopLabel: String) {
                   val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                  val oldJson = sp.getString("alarms_json", "[]") ?: "[]"
-                  val oldArr = JSONArray(oldJson)
+                  val oldArr = JSONArray(sp.getString("alarms_json", "[]") ?: "[]")
                   val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                   for (i in 0 until oldArr.length()) {
-                      val o = oldArr.getJSONObject(i)
-                      val oldId = o.optInt("id", 0)
+                      val oldId = oldArr.getJSONObject(i).optInt("id", 0)
                       if (oldId > 0) {
                           val pi = PendingIntent.getBroadcast(
                               ctx, oldId, Intent(ctx, AdhanAlarmReceiver::class.java),
@@ -139,6 +122,7 @@ jobs:
                       obj.put("title", m["title"].toString())
                       obj.put("body", m["body"].toString())
                       obj.put("isSubuh", m["isSubuh"] == true)
+                      obj.put("audioPath", (m["audioPath"] ?: "").toString())
                       arr.put(obj)
                   }
                   sp.edit().putString("alarms_json", arr.toString()).putString("stop_label", stopLabel).apply()
@@ -153,20 +137,20 @@ jobs:
                   val now = System.currentTimeMillis()
                   for (i in 0 until arr.length()) {
                       val o = arr.getJSONObject(i)
-                      val id = o.getInt("id")
                       val trig = o.getLong("triggerAtMillis")
                       if (trig > now) {
-                          scheduleSingle(ctx, am, id, trig, o.getString("title"), o.getString("body"), o.getBoolean("isSubuh"), stopLabel)
+                          scheduleSingle(ctx, am, o.getInt("id"), trig, o.getString("title"), o.getString("body"), o.getBoolean("isSubuh"), o.optString("audioPath", ""), stopLabel)
                       }
                   }
               }
 
-              fun scheduleSingle(ctx: Context, am: AlarmManager, id: Int, trig: Long, title: String, body: String, isSubuh: Boolean, stopLabel: String) {
+              fun scheduleSingle(ctx: Context, am: AlarmManager, id: Int, trig: Long, title: String, body: String, isSubuh: Boolean, audioPath: String, stopLabel: String) {
                   val intent = Intent(ctx, AdhanAlarmReceiver::class.java).apply {
                       putExtra("id", id)
                       putExtra("title", title)
                       putExtra("body", body)
                       putExtra("isSubuh", isSubuh)
+                      putExtra("audioPath", audioPath)
                       putExtra("stopLabel", stopLabel)
                   }
                   val pi = PendingIntent.getBroadcast(
@@ -183,25 +167,25 @@ jobs:
                   }
               }
           }
-          """
-          open(os.path.join(kt_dir, "AdhanNativeHelper.kt"), "w").write(native_kt)
+          """)
+          open(os.path.join(kt_dir, "AdhanNativeHelper.kt"), "w").write(helper_code)
           '
-      - name: Lengkapi MainActivity, Receiver & Rakit APK Release Quran Flow
+      - name: Tulis MainActivity & AdhanPlayerService (MP3 FilesDir)
         run: |
           python3 -c '
-          import os, glob, re
+          import os, glob, textwrap
 
-          kt_files = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)
-          kt_path = kt_files[0]
+          kt_path = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)[0]
           kt_dir = os.path.dirname(kt_path)
           pkg_line = open(kt_path).readline().strip()
 
-          main_kt = pkg_line + """
-
+          main_code = pkg_line + "\n" + textwrap.dedent("""
           import android.app.AlarmManager
           import android.content.Context
           import android.content.Intent
+          import android.net.Uri
           import android.os.Build
+          import android.provider.Settings
           import com.ryanheise.audioservice.AudioServiceActivity
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
@@ -223,14 +207,17 @@ jobs:
                                   val title = call.argument<String>("title") ?: "Adhan"
                                   val body = call.argument<String>("body") ?: ""
                                   val stopLabel = call.argument<String>("stopLabel") ?: "Stop"
+                                  val audioPath = call.argument<String>("audioPath") ?: ""
                                   val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                                  AdhanNativeHelper.scheduleSingle(this, am, 999, trig, title, body, false, stopLabel)
+                                  AdhanNativeHelper.scheduleSingle(this, am, 999, trig, title, body, false, audioPath, stopLabel)
                                   result.success(true)
                               }
                               "playNow" -> {
                                   val isSubuh = call.argument<Boolean>("isSubuh") ?: false
+                                  val audioPath = call.argument<String>("audioPath") ?: ""
                                   val i = Intent(this, AdhanPlayerService::class.java).apply {
                                       putExtra("isSubuh", isSubuh)
+                                      putExtra("audioPath", audioPath)
                                       putExtra("title", "Quran Flow")
                                       putExtra("body", "Adhan")
                                   }
@@ -241,20 +228,38 @@ jobs:
                                   stopService(Intent(this, AdhanPlayerService::class.java))
                                   result.success(true)
                               }
+                              "openAppSettings" -> {
+                                  val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                      data = Uri.fromParts("package", packageName, null)
+                                      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                  }
+                                  startActivity(intent)
+                                  result.success(true)
+                              }
                               else -> result.notImplemented()
                           }
                       }
               }
           }
-          """
-          open(kt_path, "w").write(main_kt)
-          svc_kt = pkg_line + """
+          """)
+          open(kt_path, "w").write(main_code)
+          '
+      - name: Tulis AdhanPlayerService, Manifest & Rakit APK Release
+        run: |
+          python3 -c '
+          import os, glob, re, textwrap
 
+          kt_path = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)[0]
+          kt_dir = os.path.dirname(kt_path)
+          pkg_line = open(kt_path).readline().strip()
+
+          svc_code = pkg_line + "\n" + textwrap.dedent("""
           import android.app.*
           import android.content.*
           import android.media.*
           import android.os.*
           import androidx.core.app.NotificationCompat
+          import java.io.File
 
           class AdhanAlarmReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
@@ -269,13 +274,10 @@ jobs:
                       putExtra("title", intent.getStringExtra("title") ?: "Quran Flow")
                       putExtra("body", intent.getStringExtra("body") ?: "")
                       putExtra("isSubuh", intent.getBooleanExtra("isSubuh", false))
+                      putExtra("audioPath", intent.getStringExtra("audioPath") ?: "")
                       putExtra("stopLabel", intent.getStringExtra("stopLabel") ?: "Stop")
                   }
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      context.startForegroundService(svc)
-                  } else {
-                      context.startService(svc)
-                  }
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(svc) else context.startService(svc)
               }
           }
 
@@ -283,13 +285,11 @@ jobs:
               private var player: MediaPlayer? = null
 
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-                  if (intent?.action == "STOP_ADHAN") {
-                      stopSelf()
-                      return START_NOT_STICKY
-                  }
+                  if (intent?.action == "STOP_ADHAN") { stopSelf(); return START_NOT_STICKY }
                   val title = intent?.getStringExtra("title") ?: "Quran Flow"
                   val body = intent?.getStringExtra("body") ?: ""
                   val isSubuh = intent?.getBooleanExtra("isSubuh", false) ?: false
+                  val audioPath = intent?.getStringExtra("audioPath") ?: ""
                   val stopLabel = intent?.getStringExtra("stopLabel") ?: "Stop"
 
                   val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -298,38 +298,34 @@ jobs:
                       ch.setSound(null, null)
                       nm.createNotificationChannel(ch)
                   }
-                  val stopIntent = PendingIntent.getService(
-                      this, 777, Intent(this, AdhanPlayerService::class.java).apply { action = "STOP_ADHAN" },
-                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                  )
-                  val openIntent = PendingIntent.getActivity(
-                      this, 778, Intent(this, MainActivity::class.java),
-                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                  )
+                  val stopIntent = PendingIntent.getService(this, 777, Intent(this, AdhanPlayerService::class.java).apply { action = "STOP_ADHAN" }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                  val openIntent = PendingIntent.getActivity(this, 778, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                   val notif = NotificationCompat.Builder(this, AdhanNativeHelper.CH_ID)
-                      .setContentTitle(title)
-                      .setContentText(body)
-                      .setSmallIcon(applicationInfo.icon)
-                      .setContentIntent(openIntent)
-                      .addAction(android.R.drawable.ic_media_pause, stopLabel, stopIntent)
-                      .setPriority(NotificationCompat.PRIORITY_MAX)
-                      .setOngoing(true)
-                      .build()
+                      .setContentTitle(title).setContentText(body).setSmallIcon(applicationInfo.icon)
+                      .setContentIntent(openIntent).addAction(android.R.drawable.ic_media_pause, stopLabel, stopIntent)
+                      .setPriority(NotificationCompat.PRIORITY_MAX).setOngoing(true).build()
                   startForeground(7701, notif)
+
                   try {
                       player?.release()
-                      val resId = resources.getIdentifier(if (isSubuh) "adzan_subuh" else "adzan_reguler", "raw", packageName)
-                      if (resId != 0) {
-                          player = MediaPlayer.create(this, resId)?.apply {
-                              setAudioAttributes(
-                                  AudioAttributes.Builder()
-                                      .setUsage(AudioAttributes.USAGE_MEDIA)
-                                      .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                      .build()
-                              )
+                      val file = if (audioPath.isNotEmpty() && File(audioPath).exists()) File(audioPath) else null
+                      if (file != null) {
+                          player = MediaPlayer().apply {
+                              setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                              setDataSource(file.absolutePath)
                               setVolume(1.0f, 1.0f)
                               setOnCompletionListener { stopSelf() }
+                              prepare()
                               start()
+                          }
+                      } else {
+                          val resId = resources.getIdentifier(if (isSubuh) "adzan_subuh" else "adzan_reguler", "raw", packageName)
+                          if (resId != 0) {
+                              player = MediaPlayer.create(this, resId)?.apply {
+                                  setVolume(1.0f, 1.0f)
+                                  setOnCompletionListener { stopSelf() }
+                                  start()
+                              }
                           }
                       }
                   } catch (_: Exception) { stopSelf() }
@@ -344,70 +340,29 @@ jobs:
 
               override fun onBind(intent: Intent?): IBinder? = null
           }
-          """
-          open(os.path.join(kt_dir, "AdhanPlayerService.kt"), "w").write(svc_kt)
+          """)
+          open(os.path.join(kt_dir, "AdhanPlayerService.kt"), "w").write(svc_code)
 
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Quran Flow\"", s, count=1)
-          perms = """
-              <uses-permission android:name="android.permission.INTERNET"/>
-              <uses-permission android:name="android.permission.WAKE_LOCK"/>
-              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
-              <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
-              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
-              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-              <uses-permission android:name="com.android.vending.BILLING"/>
-          """
+          perms = "\n    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.WAKE_LOCK\"/>\n    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\"/>\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>\n    <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.USE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>\n    <uses-permission android:name=\"com.android.vending.BILLING\"/>\n"
           s = s.replace(">", ">" + perms, 1)
           s = s.replace("android:launchMode=\"singleTop\"", "android:launchMode=\"singleTask\"")
-          svc = """
-              <service android:name=".AdhanPlayerService" android:foregroundServiceType="mediaPlayback" android:exported="false"/>
-              <receiver android:name=".AdhanAlarmReceiver" android:exported="true">
-                  <intent-filter>
-                      <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                      <action android:name="android.intent.action.TIME_SET"/>
-                      <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
-                      <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
-                  </intent-filter>
-              </receiver>
-              <service android:name="com.ryanheise.audioservice.AudioService" android:foregroundServiceType="mediaPlayback" android:exported="true">
-                  <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>
-              </service>
-              <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver" android:exported="true">
-                  <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON"/></intent-filter>
-              </receiver>
-              <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
-          </application>"""
+          svc = "\n    <service android:name=\".AdhanPlayerService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"false\"/>\n    <receiver android:name=\".AdhanAlarmReceiver\" android:exported=\"true\">\n        <intent-filter>\n            <action android:name=\"android.intent.action.BOOT_COMPLETED\"/>\n            <action android:name=\"android.intent.action.TIME_SET\"/>\n            <action android:name=\"android.intent.action.TIMEZONE_CHANGED\"/>\n            <action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/>\n        </intent-filter>\n    </receiver>\n    <service android:name=\"com.ryanheise.audioservice.AudioService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"true\">\n        <intent-filter><action android:name=\"android.media.browse.MediaBrowserService\"/></intent-filter>\n    </service>\n    <receiver android:name=\"com.ryanheise.audioservice.MediaButtonReceiver\" android:exported=\"true\">\n        <intent-filter><action android:name=\"android.intent.action.MEDIA_BUTTON\"/></intent-filter>\n    </receiver>\n    <receiver android:exported=\"false\" android:name=\"com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver\"/>\n</application>"
           s = s.replace("</application>", svc)
           open(p, "w").write(s)
 
-          open("android/app/proguard-rules.pro", "w").write("""
-          -keep class com.dexterous.** { *; }
-          -keep class com.ryanheise.** { *; }
-          -keep class com.google.gson.** { *; }
-          -keep class * extends com.google.gson.reflect.TypeToken { *; }
-          -keepclassmembers class * { @com.google.gson.annotations.SerializedName <fields>; }
-          -keepattributes Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations
-          """)
           if os.path.exists("android/app/build.gradle.kts"):
               ag = open("android/app/build.gradle.kts").read()
               ag = ag.replace("compileOptions {", "androidResources {\n        noCompress += \"mp3\"\n    }\n    compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
-              ag = ag.replace("getByName(\"release\") {", "getByName(\"release\") {\n            isMinifyEnabled = false\n            isShrinkResources = false\n            proguardFiles(getDefaultProguardFile(\"proguard-android-optimize.txt\"), \"proguard-rules.pro\")")
+              ag = ag.replace("getByName(\"release\") {", "getByName(\"release\") {\n            isMinifyEnabled = false\n            isShrinkResources = false")
               ag += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
               open("android/app/build.gradle.kts", "w").write(ag)
           if os.path.exists("android/build.gradle.kts"):
               root_g = open("android/build.gradle.kts").read()
-              patch = "\nsubprojects { pluginManager.withPlugin(\"com.android.library\") { extensions.configure<com.android.build.gradle.BaseExtension> { compileSdkVersion(36) } }; tasks.matching { it.name.contains(\"lintVital\") }.configureEach { enabled = false } }\n"
-              open("android/build.gradle.kts", "w").write(root_g + patch)
+              open("android/build.gradle.kts", "w").write(root_g + "\nsubprojects { pluginManager.withPlugin(\"com.android.library\") { extensions.configure<com.android.build.gradle.BaseExtension> { compileSdkVersion(36) } }; tasks.matching { it.name.contains(\"lintVital\") }.configureEach { enabled = false } }\n")
           '
-          mkdir -p android/app/src/main/res/raw
-          [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
-          [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
           flutter build apk --release --no-shrink
 
       - name: Simpan hasil file APK untuk diunduh
