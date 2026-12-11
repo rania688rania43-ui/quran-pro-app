@@ -39,14 +39,29 @@ class AdhanScheduler {
       final dir = await getApplicationSupportDirectory();
       final regFile = File('${dir.path}/adzan_reguler.mp3');
       final subFile = File('${dir.path}/adzan_subuh.mp3');
+      
+      // Cek nama file asli dari GitHub Anda (.mpeg)
       if (!await regFile.exists() || await regFile.length() == 0) {
-        final data = await rootBundle.load('assets/audio/adzan_reguler.mp3');
-        await regFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
+        try {
+          final data = await rootBundle.load('assets/audio/adzan_reguler.mp3.mpeg');
+          await regFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
+        } catch (_) {
+          // Fallback jika ternyata namanya sudah .mp3
+          final data = await rootBundle.load('assets/audio/adzan_reguler.mp3');
+          await regFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
+        }
       }
+      
       if (!await subFile.exists() || await subFile.length() == 0) {
-        final data = await rootBundle.load('assets/audio/adzan_subuh.mp3');
-        await subFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
+        try {
+          final data = await rootBundle.load('assets/audio/adzan_subuh.mp3.mpeg');
+          await subFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
+        } catch (_) {
+          final data = await rootBundle.load('assets/audio/adzan_subuh.mp3');
+          await subFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
+        }
       }
+      
       _regulerAudioPath = regFile.path;
       _subuhAudioPath = subFile.path;
     } catch (_) {}
