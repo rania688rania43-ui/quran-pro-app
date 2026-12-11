@@ -12,18 +12,7 @@ import 'features/mushaf/surah_list_page.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppLang.init();
-  await AdhanScheduler.init();
   await TajwidHelper.loadRulePrefs();
-  try {
-    await AudioService.init(
-      builder: () => QuranAudioService.instance,
-      config: const AudioServiceConfig(
-        androidNotificationChannelId: 'com.quranpro.app.channel.audio',
-        androidNotificationChannelName: 'Pemutar Murottal Al-Quran',
-        androidNotificationOngoing: true,
-      ),
-    );
-  } catch (_) {}
   final prefs = await SharedPreferences.getInstance();
   final accepted = prefs.getBool('privacy_accepted_v1') ?? false;
   runApp(QuranProApp(initialAccepted: accepted));
@@ -47,6 +36,23 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
     _privacyAccepted = widget.initialAccepted;
     WidgetsBinding.instance.addObserver(this);
     _loadSavedTheme();
+    _initBackgroundServices();
+  }
+
+  Future<void> _initBackgroundServices() async {
+    try {
+      await AdhanScheduler.init().timeout(const Duration(seconds: 4));
+    } catch (_) {}
+    try {
+      await AudioService.init(
+        builder: () => QuranAudioService.instance,
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'com.quranpro.app.channel.audio',
+          androidNotificationChannelName: 'Pemutar Murottal Al-Quran',
+          androidNotificationOngoing: true,
+        ),
+      ).timeout(const Duration(seconds: 4));
+    } catch (_) {}
   }
 
   @override
