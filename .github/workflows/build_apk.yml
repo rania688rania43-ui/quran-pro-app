@@ -81,28 +81,20 @@ jobs:
             dart run flutter_launcher_icons
           fi
           
-          # --- PERBAIKAN UTAMA DI SINI ---
-          # 1. Pastikan folder raw ada dan file audio disalin
           mkdir -p android/app/src/main/res/raw
           [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
           [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
           
-          # 2. Kunci file audio agar tidak dihapus saat build (noCompress & keep)
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
           
-          # 3. Modifikasi build.gradle.kts agar tidak menghapus res/raw
           python3 -c '
           import os
           if os.path.exists("android/app/build.gradle.kts"):
               ag = open("android/app/build.gradle.kts").read()
-              # Tambahkan noCompress
               if "androidResources {" not in ag:
                   ag = ag.replace("compileOptions {", "androidResources {\n        noCompress += \"mp3\"\n    }\n    compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
-              
-              # Pastikan minify mati agar file tidak dihapus
               if "isMinifyEnabled = false" not in ag:
                   ag = ag.replace("getByName(\"release\") {", "getByName(\"release\") {\n            isMinifyEnabled = false\n            isShrinkResources = false")
-              
               ag += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
               open("android/app/build.gradle.kts", "w").write(ag)
           '
@@ -116,7 +108,6 @@ jobs:
           kt_dir = os.path.dirname(kt_path)
           pkg_line = open(kt_path).readline().strip()
 
-          # Tulis MainActivity
           main_code = pkg_line + "\n" + textwrap.dedent("""
           import android.app.AlarmManager
           import android.app.NotificationManager
@@ -177,7 +168,6 @@ jobs:
           kt_dir = os.path.dirname(kt_path)
           pkg_line = open(kt_path).readline().strip()
 
-          # Tulis AdhanAlarmReceiver
           rcv_code = pkg_line + "\n" + textwrap.dedent("""
           import android.app.*
           import android.content.*
@@ -302,7 +292,6 @@ jobs:
           open(p, "w").write(s)
           '
 
-          # Jalankan Build
           flutter build apk --release --no-shrink
 
       - name: Simpan hasil file APK
