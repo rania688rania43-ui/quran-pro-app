@@ -24,8 +24,9 @@ class AdhanScheduler {
   static String _regulerAudioPath = '';
   static String _subuhAudioPath = '';
 
-static const String _chAlarm = 'adhan_v13_alarm_fix';
-static const String _chSilent = 'adhan_v13_silent_fix';
+  // Perubahan Bagian 2: Ganti ID Channel agar suara tidak tersangkut cache sistem
+  static const String _chAlarm = 'adhan_v13_alarm_fix';
+  static const String _chSilent = 'adhan_v13_silent_fix';
 
   static String _detectLocalTzName() {
     final offsetHours = DateTime.now().timeZoneOffset.inHours;
@@ -34,19 +35,18 @@ static const String _chSilent = 'adhan_v13_silent_fix';
     return 'Asia/Jakarta';
   }
 
+  // Perubahan Bagian 1: Membaca nama file yang benar (.mp3.mpeg)
   static Future<void> _prepareAdhanAudioFiles() async {
     try {
       final dir = await getApplicationSupportDirectory();
       final regFile = File('${dir.path}/adzan_reguler.mp3');
       final subFile = File('${dir.path}/adzan_subuh.mp3');
       
-      // Cek nama file asli dari GitHub Anda (.mpeg)
       if (!await regFile.exists() || await regFile.length() == 0) {
         try {
           final data = await rootBundle.load('assets/audio/adzan_reguler.mp3.mpeg');
           await regFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
         } catch (_) {
-          // Fallback jika ternyata namanya sudah .mp3
           final data = await rootBundle.load('assets/audio/adzan_reguler.mp3');
           await regFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
         }
@@ -87,6 +87,7 @@ static const String _chSilent = 'adhan_v13_silent_fix';
       }
     } catch (_) {}
   }
+  
   static Future<void> init() async {
     tz.initializeTimeZones();
     try {
@@ -113,14 +114,14 @@ static const String _chSilent = 'adhan_v13_silent_fix';
     final androidPlugin = _notifications
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (androidPlugin != null) {
-await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
-     _chAlarm,
-     'Alarm Pengingat Shalat (Fix)',
-     description: 'Nada alarm standar HP saat masuk waktu shalat',
-     importance: Importance.max,
-     playSound: true,
-     audioAttributesUsage: AudioAttributesUsage.alarm,
-   ));
+      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
+        _chAlarm,
+        'Alarm Pengingat Shalat (Fix)',
+        description: 'Nada alarm standar HP saat masuk waktu shalat',
+        importance: Importance.max,
+        playSound: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      ));
       await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
         _chSilent,
         'Pengingat Shalat Hening',
@@ -161,6 +162,7 @@ await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
     final pt = computePrayerTimes(lat, lng);
     await scheduleAllPrayers(pt);
   }
+  
   static void _startPrayerTimeWatchdog() {
     _alarmWatchdogTimer?.cancel();
     _alarmWatchdogTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
@@ -266,6 +268,7 @@ await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
     final pt = computePrayerTimes(lat, lng);
     await scheduleAllPrayers(pt);
   }
+  
   static NotificationDetails _detailsForMode(String mode) {
     if (mode == 'silent') {
       return const NotificationDetails(
@@ -324,6 +327,7 @@ await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
 
         final time = item['time'] as DateTime;
         if (time.isAfter(now)) {
+          // Perubahan Bagian 3: Hanya mode silent yang pakai Flutter Notif
           if (mode == 'adzan') {
             nativeSchedules.add({
               'id': alarmId,
@@ -333,7 +337,7 @@ await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
               'isSubuh': keyName == 'Subuh',
               'audioPath': keyName == 'Subuh' ? _subuhAudioPath : _regulerAudioPath,
             });
-          } else {
+          } else if (mode == 'silent') {
             try {
               await _notifications.zonedSchedule(
                 alarmId,
