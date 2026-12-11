@@ -21,10 +21,10 @@ class _PlaylistPageState extends State<PlaylistPage> {
 
   static const Color _darkGreen = Color(0xFF1E5641);
 
-  static final List<Map<String, dynamic>> _presetPlaylists = [
+  static List<Map<String, dynamic>> get _presetPlaylists => [
     {
-      'title': 'Ayat Perlindungan & Ruqyah Syar\'iyyah',
-      'subtitle': '6 bacaan • Al-Fatihah, Ayat Kursi, 3 Qul',
+      'title': AppLang.t('pl_1_t'),
+      'subtitle': AppLang.t('pl_1_s'),
       'segments': [
         {'surahId': 1, 'surahName': 'Al-Fatihah', 'start': 1, 'end': 7, 'repeat': 1},
         {'surahId': 2, 'surahName': 'Al-Baqarah (Ayat Kursi)', 'start': 255, 'end': 255, 'repeat': 1},
@@ -35,24 +35,24 @@ class _PlaylistPageState extends State<PlaylistPage> {
       ],
     },
     {
-      'title': 'Sunnah Malam Jum\'at & Sebelum Tidur',
-      'subtitle': '2 bacaan • Al-Kahf (1-10) & Al-Mulk (Full)',
+      'title': AppLang.t('pl_2_t'),
+      'subtitle': AppLang.t('pl_2_s'),
       'segments': [
         {'surahId': 18, 'surahName': 'Al-Kahf (1-10)', 'start': 1, 'end': 10, 'repeat': 1},
         {'surahId': 67, 'surahName': 'Al-Mulk (Full)', 'start': 1, 'end': 30, 'repeat': 1},
       ],
     },
     {
-      'title': 'Pembuka Rezeki & Keberkahan Pagi',
-      'subtitle': '2 bacaan • Al-Waqi\'ah & Ar-Rahman (Full)',
+      'title': AppLang.t('pl_3_t'),
+      'subtitle': AppLang.t('pl_3_s'),
       'segments': [
         {'surahId': 56, 'surahName': 'Al-Waqi\'ah (Full)', 'start': 1, 'end': 96, 'repeat': 1},
         {'surahId': 55, 'surahName': 'Ar-Rahman (Full)', 'start': 1, 'end': 78, 'repeat': 1},
       ],
     },
     {
-      'title': 'Hafalan Juz \'Amma (Surat Pendek)',
-      'subtitle': '6 bacaan • Ad-Dhuha s/d Al-Kautsar',
+      'title': AppLang.t('pl_4_t'),
+      'subtitle': AppLang.t('pl_4_s'),
       'segments': [
         {'surahId': 93, 'surahName': 'Ad-Dhuha', 'start': 1, 'end': 11, 'repeat': 1},
         {'surahId': 94, 'surahName': 'Asy-Syarh', 'start': 1, 'end': 8, 'repeat': 1},
@@ -107,7 +107,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
               if (customIndex != null)
                 IconButton(
                   icon: const Icon(Icons.edit_rounded, color: Colors.blue),
-                  tooltip: 'Edit Playlist',
                   onPressed: () { Navigator.pop(ctx); _openPlaylistEditor(editIndex: customIndex); },
                 ),
             ]),
@@ -139,7 +138,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(backgroundColor: _darkGreen, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
               icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Play Playlist'),
+              label: const Text('Play'),
               onPressed: () { Navigator.pop(ctx); _playPlaylist(pl); },
             ),
           ]),
@@ -167,12 +166,12 @@ class _PlaylistPageState extends State<PlaylistPage> {
           final maxV = QuranAudioService.surahVerseCounts[selSurah - 1];
           final surahObj = _allSurahs.firstWhere((s) => s.id == selSurah, orElse: () => Surah(id: selSurah, nameArabic: '', nameLatin: 'Surah $selSurah', translationId: '', revelationPlace: '', totalVerses: maxV));
           return AlertDialog(
-            title: Text(editIndex == null ? AppLang.t('create_btn') : 'Edit Playlist'),
+            title: Text(AppLang.t('create_btn')),
             content: SizedBox(
               width: 330,
               child: SingleChildScrollView(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Playlist Name', border: OutlineInputBorder())),
+                  TextField(controller: titleCtrl, decoration: InputDecoration(labelText: AppLang.t('playlist_title'), border: const OutlineInputBorder())),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<int>(
                     value: selSurah,
@@ -181,19 +180,19 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}'))).toList(),
                     onChanged: (v) => setDlgState(() { selSurah = v ?? 1; startV = 1; endV = QuranAudioService.surahVerseCounts[selSurah - 1]; }),
                   ),
-                  SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Full Surah'), value: isFull, onChanged: (v) => setDlgState(() { isFull = v; if (v) { startV = 1; endV = maxV; } })),
+                  SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Full'), value: isFull, onChanged: (v) => setDlgState(() { isFull = v; if (v) { startV = 1; endV = maxV; } })),
                   if (!isFull) Row(children: [
                     Expanded(child: DropdownButton<int>(isExpanded: true, value: startV.clamp(1, maxV), items: List.generate(maxV, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('${AppLang.t('verses')} $v'))).toList(), onChanged: (v) => setDlgState(() => startV = v ?? 1))),
                     const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('-')),
                     Expanded(child: DropdownButton<int>(isExpanded: true, value: endV.clamp(startV, maxV), items: List.generate(maxV - startV + 1, (i) => startV + i).map((v) => DropdownMenuItem(value: v, child: Text('${AppLang.t('verses')} $v'))).toList(), onChanged: (v) => setDlgState(() => endV = v ?? maxV))),
                   ]),
                   Row(children: [
-                    const Text('Repeat: '),
+                    Text('${AppLang.t('repeat')}: '),
                     DropdownButton<int>(value: rep, items: [1, 2, 3, 5, 10].map((r) => DropdownMenuItem(value: r, child: Text('${r}x'))).toList(), onChanged: (v) => setDlgState(() => rep = v ?? 1)),
                     const Spacer(),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Add'),
+                      label: const Text('+'),
                       onPressed: () => setDlgState(() {
                         drafts.add({'surahId': selSurah, 'surahName': surahObj.nameLatin, 'start': isFull ? 1 : startV, 'end': isFull ? maxV : endV, 'repeat': rep});
                       }),
@@ -219,7 +218,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
               ElevatedButton(
                 onPressed: () async {
                   if (titleCtrl.text.trim().isEmpty || drafts.isEmpty) return;
-                  final updatedPl = {'title': titleCtrl.text.trim(), 'subtitle': '${drafts.length} items', 'segments': drafts};
+                  final updatedPl = {'title': titleCtrl.text.trim(), 'subtitle': '${drafts.length}', 'segments': drafts};
                   final prefs = await SharedPreferences.getInstance();
                   if (editIndex == null) {
                     _customPlaylists.add(updatedPl);
@@ -230,7 +229,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   if (ctx.mounted) Navigator.pop(ctx);
                   setState(() {});
                 },
-                child: const Text('Save'),
+                child: const Text('OK'),
               ),
             ],
           );
@@ -261,7 +260,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
             ),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
               PopupMenuButton<ReciterOption>(
-                tooltip: AppLang.t('reciter'),
                 onSelected: (r) async { await QuranAudioService.instance.setReciter(r); if (mounted) setState(() {}); },
                 itemBuilder: (_) => QuranAudioService.reciters.map((r) => PopupMenuItem(value: r, child: Text(r.name))).toList(),
                 child: Column(children: [const Text('Qari', style: TextStyle(fontSize: 9, color: Colors.grey)), Icon(Icons.record_voice_over_rounded, size: 18, color: primary)]),
@@ -271,7 +269,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 builder: (_, spd, __) => PopupMenuButton<double>(
                   onSelected: (v) async { await QuranAudioService.instance.setSpeed(v); if (mounted) setState(() {}); },
                   itemBuilder: (_) => [0.75, 1.0, 1.25, 1.5].map((s) => PopupMenuItem(value: s, child: Text('${s}x'))).toList(),
-                  child: Column(children: [const Text('Speed', style: TextStyle(fontSize: 9, color: Colors.grey)), Text('${spd}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
+                  child: Column(children: [Text(AppLang.t('speed'), style: const TextStyle(fontSize: 9, color: Colors.grey)), Text('${spd}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
                 ),
               ),
               ValueListenableBuilder<int>(
@@ -279,7 +277,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 builder: (_, rep, __) => PopupMenuButton<int>(
                   onSelected: (v) { QuranAudioService.instance.playlistRepeatTarget.value = v; setState(() {}); },
                   itemBuilder: (_) => [{'l': '1x', 'v': 1}, {'l': '2x', 'v': 2}, {'l': '3x', 'v': 3}, {'l': '∞', 'v': 0}].map((o) => PopupMenuItem(value: o['v'] as int, child: Text(o['l'] as String))).toList(),
-                  child: Column(children: [const Text('Repeat', style: TextStyle(fontSize: 9, color: Colors.grey)), Text(rep == 0 ? '∞' : '${rep}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
+                  child: Column(children: [Text(AppLang.t('repeat'), style: const TextStyle(fontSize: 9, color: Colors.grey)), Text(rep == 0 ? '∞' : '${rep}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
                 ),
               ),
               IconButton(icon: const Icon(Icons.skip_previous_rounded), onPressed: QuranAudioService.instance.skipToPrevious),
@@ -360,10 +358,9 @@ class _PlaylistPageState extends State<PlaylistPage> {
               onTap: () => _showPlaylistDetailsPopup(pl, isCustom ? index : null),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (isCustom) ...[
-                  IconButton(icon: const Icon(Icons.edit_outlined, size: 19, color: Colors.blue), tooltip: 'Edit', onPressed: () => _openPlaylistEditor(editIndex: index)),
+                  IconButton(icon: const Icon(Icons.edit_outlined, size: 19, color: Colors.blue), onPressed: () => _openPlaylistEditor(editIndex: index)),
                   IconButton(
                     icon: const Icon(Icons.delete_outline, size: 19, color: Colors.redAccent),
-                    tooltip: 'Delete',
                     onPressed: () async {
                       final prefs = await SharedPreferences.getInstance();
                       _customPlaylists.removeAt(index);
@@ -433,4 +430,376 @@ class _PlaylistPatternPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PlaylistPatternPainter oldDelegate) => false;
+}
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:adhan/adhan.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest_all.dart' as tz;
+import 'package:timezone/timezone.dart' as tz;
+import '../localization/app_lang.dart';
+
+class AdhanScheduler {
+  static final FlutterLocalNotificationsPlugin _notifications =
+      FlutterLocalNotificationsPlugin();
+  static final AudioPlayer _bgAdhanPlayer = AudioPlayer();
+  static Timer? _alarmWatchdogTimer;
+  static String _lastTriggeredKey = '';
+
+  static const String _chAdzanReg = 'adhan_v8_reguler';
+  static const String _chAdzanSubuh = 'adhan_v8_subuh';
+  static const String _chAlarm = 'adhan_v8_alarm';
+  static const String _chSilent = 'adhan_v8_silent';
+
+  static String _detectLocalTzName() {
+    final offsetHours = DateTime.now().timeZoneOffset.inHours;
+    if (offsetHours == 8) return 'Asia/Makassar';
+    if (offsetHours == 9) return 'Asia/Jayapura';
+    return 'Asia/Jakarta';
+  }
+
+  static Future<void> playFullAdhanAudio({bool isSubuh = false}) async {
+    try {
+      await _bgAdhanPlayer.stop();
+      await _bgAdhanPlayer.setAudioContext(AudioContext(
+        android: const AudioContextAndroid(
+          isSpeakerphoneOn: false,
+          stayAwake: true,
+          contentType: AndroidContentType.music,
+          usageType: AndroidUsageType.media,
+          audioFocus: AndroidAudioFocus.gain,
+        ),
+        iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
+      ));
+      await _bgAdhanPlayer.setReleaseMode(ReleaseMode.stop);
+      await _bgAdhanPlayer.setVolume(1.0);
+      final file = isSubuh ? 'audio/adzan_subuh.mp3' : 'audio/adzan_reguler.mp3';
+      await _bgAdhanPlayer.play(AssetSource(file));
+    } catch (_) {}
+  }
+
+  static Future<void> stopFullAdhanAudio() async {
+    try {
+      await _bgAdhanPlayer.stop();
+    } catch (_) {}
+  }
+
+  static Future<void> init() async {
+    tz.initializeTimeZones();
+    try {
+      tz.setLocalLocation(tz.getLocation(_detectLocalTzName()));
+    } catch (_) {
+      tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
+    }
+
+    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const iosSettings = DarwinInitializationSettings(
+      requestAlertPermission: true,
+      requestBadgePermission: true,
+      requestSoundPermission: true,
+    );
+    await _notifications.initialize(
+      const InitializationSettings(android: androidSettings, iOS: iosSettings),
+      onDidReceiveNotificationResponse: (details) async {
+        await stopFullAdhanAudio();
+      },
+    );
+
+    final androidPlugin = _notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin != null) {
+      await androidPlugin.requestNotificationsPermission();
+      await Future.delayed(const Duration(milliseconds: 600));
+      await androidPlugin.requestExactAlarmsPermission();
+      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
+        _chAdzanReg,
+        'Adzan Waktu Shalat',
+        description: 'Suara adzan otomatis saat masuk waktu shalat',
+        importance: Importance.max,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound('adzan_reguler'),
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      ));
+      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
+        _chAdzanSubuh,
+        'Adzan Shalat Subuh',
+        description: 'Suara adzan Subuh otomatis saat masuk waktu Subuh',
+        importance: Importance.max,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound('adzan_subuh'),
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      ));
+      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
+        _chAlarm,
+        'Alarm Pengingat Shalat',
+        description: 'Nada alarm standar HP saat masuk waktu shalat',
+        importance: Importance.max,
+        playSound: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      ));
+      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
+        _chSilent,
+        'Pengingat Shalat Hening',
+        description: 'Notifikasi getar tanpa suara saat masuk waktu shalat',
+        importance: Importance.high,
+        playSound: false,
+        enableVibration: true,
+      ));
+    }
+
+    _startPrayerTimeWatchdog();
+  }
+
+  static void _startPrayerTimeWatchdog() {
+    _alarmWatchdogTimer?.cancel();
+    _alarmWatchdogTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
+      final prefs = await SharedPreferences.getInstance();
+      final lat = prefs.getDouble('saved_lat') ?? -6.2446;
+      final lng = prefs.getDouble('saved_lng') ?? 106.7835;
+      final now = DateTime.now();
+      final pt = computePrayerTimes(lat, lng, date: now);
+      final map = {
+        'Subuh': pt.fajr,
+        'Dzuhur': pt.dhuhr,
+        'Ashar': pt.asr,
+        'Maghrib': pt.maghrib,
+        'Isya': pt.isha,
+      };
+      for (final entry in map.entries) {
+        final name = entry.key;
+        final t = entry.value;
+        final diffSec = now.difference(t).inSeconds;
+        final key = '${now.year}-${now.month}-${now.day}-$name';
+        if (diffSec >= 0 && diffSec <= 5 && _lastTriggeredKey != key) {
+          _lastTriggeredKey = key;
+          final mode = prefs.getString('prayer_mode_$name') ?? 'adzan';
+          if (mode == 'adzan') {
+            await playFullAdhanAudio(isSubuh: name == 'Subuh');
+          }
+        }
+      }
+    });
+  }
+
+  static PrayerTimes computePrayerTimes(double lat, double lng, {DateTime? date}) {
+    final coords = Coordinates(lat, lng);
+    final params = CalculationMethod.singapore.getParameters();
+    params.madhab = Madhab.shafi;
+    params.adjustments.fajr = 3;
+    params.adjustments.sunrise = -3;
+    params.adjustments.dhuhr = 2;
+    params.adjustments.asr = 3;
+    params.adjustments.maghrib = 2;
+    params.adjustments.isha = 2;
+    final target = date ?? DateTime.now();
+    return PrayerTimes(coords, DateComponents.from(target), params);
+  }
+  static Future<String?> _reverseGeocode(double lat, double lng) async {
+    try {
+      final dot = String.fromCharCode(46);
+      final host = 'nominatim' + dot + 'openstreetmap' + dot + 'org';
+      final uri = Uri.parse(
+        'https://$host/reverse?format=jsonv2&lat=$lat&lon=$lng&accept-language=${AppLang.currentCode.value}',
+      );
+      final resp = await http.get(uri, headers: {'User-Agent': 'QuranDigitalApp/1.0'}).timeout(const Duration(seconds: 6));
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        final addr = data['address'] as Map<String, dynamic>? ?? {};
+        final sub = (addr['suburb'] ?? addr['village'] ?? addr['town'] ?? addr['city_district'] ?? '').toString();
+        final city = (addr['city'] ?? addr['county'] ?? addr['state'] ?? '').toString();
+        final joined = [sub, city].where((e) => e.isNotEmpty).join(', ');
+        if (joined.isNotEmpty) return joined;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<void> syncLocationAndSchedule({bool forceGps = false, BuildContext? context}) async {
+    final prefs = await SharedPreferences.getInstance();
+    double lat = prefs.getDouble('saved_lat') ?? -6.2446;
+    double lng = prefs.getDouble('saved_lng') ?? 106.7835;
+
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (serviceEnabled) {
+        LocationPermission permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.whileInUse ||
+            permission == LocationPermission.always) {
+          Position? pos;
+          if (!forceGps) {
+            pos = await Geolocator.getLastKnownPosition();
+          }
+          pos ??= await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              timeLimit: Duration(seconds: 8),
+            ),
+          );
+          lat = pos.latitude;
+          lng = pos.longitude;
+          await prefs.setDouble('saved_lat', lat);
+          await prefs.setDouble('saved_lng', lng);
+
+          final cityName = await _reverseGeocode(lat, lng);
+          if (cityName != null && cityName.isNotEmpty) {
+            await prefs.setString('saved_city_name', cityName);
+          }
+        }
+      }
+    } catch (_) {}
+
+    final pt = computePrayerTimes(lat, lng);
+    await scheduleAllPrayers(pt);
+  }
+
+  static NotificationDetails _detailsForMode(String prayerName, String mode, {bool fallbackSystemSound = false}) {
+    if (mode == 'silent') {
+      return const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _chSilent,
+          'Pengingat Shalat Hening',
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: false,
+          enableVibration: true,
+        ),
+        iOS: DarwinNotificationDetails(presentSound: false),
+      );
+    }
+    if (mode == 'alarm' || fallbackSystemSound) {
+      return const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _chAlarm,
+          'Alarm Pengingat Shalat',
+          importance: Importance.max,
+          priority: Priority.max,
+          playSound: true,
+          fullScreenIntent: true,
+          audioAttributesUsage: AudioAttributesUsage.alarm,
+        ),
+        iOS: DarwinNotificationDetails(presentSound: true),
+      );
+    }
+    final isSubuh = prayerName == 'Subuh';
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        isSubuh ? _chAdzanSubuh : _chAdzanReg,
+        isSubuh ? 'Adzan Shalat Subuh' : 'Adzan Waktu Shalat',
+        importance: Importance.max,
+        priority: Priority.max,
+        playSound: true,
+        fullScreenIntent: true,
+        sound: RawResourceAndroidNotificationSound(isSubuh ? 'adzan_subuh' : 'adzan_reguler'),
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentSound: true,
+        sound: isSubuh ? 'adzan_subuh.mp3' : 'adzan_reguler.mp3',
+      ),
+    );
+  }
+
+  static Future<void> _zonedScheduleSafe({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+    required String prayerName,
+    required String mode,
+  }) async {
+    try {
+      await _notifications.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDate,
+        _detailsForMode(prayerName, mode),
+        androidScheduleMode: AndroidScheduleMode.alarmClock,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (_) {
+      await _notifications.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDate,
+        _detailsForMode(prayerName, mode, fallbackSystemSound: true),
+        androidScheduleMode: AndroidScheduleMode.alarmClock,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    }
+  }
+
+  static Future<void> scheduleAllPrayers(PrayerTimes todayTimes) async {
+    await _notifications.cancelAll();
+    final prefs = await SharedPreferences.getInstance();
+    final lat = prefs.getDouble('saved_lat') ?? -6.2446;
+    final lng = prefs.getDouble('saved_lng') ?? 106.7835;
+    final now = DateTime.now();
+
+    for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
+      final targetDate = now.add(Duration(days: dayOffset));
+      final pt = dayOffset == 0 ? todayTimes : computePrayerTimes(lat, lng, date: targetDate);
+      final items = [
+        {'id': 101 + dayOffset * 10, 'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': pt.fajr},
+        {'id': 102 + dayOffset * 10, 'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': pt.dhuhr},
+        {'id': 103 + dayOffset * 10, 'key': 'Ashar', 'label': AppLang.t('p_ashar'), 'time': pt.asr},
+        {'id': 104 + dayOffset * 10, 'key': 'Maghrib', 'label': AppLang.t('p_maghrib'), 'time': pt.maghrib},
+        {'id': 105 + dayOffset * 10, 'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': pt.isha},
+      ];
+
+      for (final item in items) {
+        final keyName = item['key'] as String;
+        final labelName = item['label'] as String;
+        final mode = prefs.getString('prayer_mode_$keyName') ?? 'adzan';
+        if (mode == 'off') continue;
+
+        final time = item['time'] as DateTime;
+        if (time.isAfter(now)) {
+          await _zonedScheduleSafe(
+            id: item['id'] as int,
+            title: '${AppLang.t('notif_title')}: $labelName',
+            body: AppLang.t('notif_body'),
+            scheduledDate: tz.TZDateTime.from(time, tz.local),
+            prayerName: keyName,
+            mode: mode,
+          );
+        }
+      }
+    }
+  }
+
+  static Future<String> scheduleTestAdhanIn5Seconds() async {
+    final target = tz.TZDateTime.now(tz.local).add(const Duration(seconds: 5));
+    if (Platform.isAndroid) {
+      final androidPlugin = _notifications
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.requestNotificationsPermission();
+      await Future.delayed(const Duration(milliseconds: 400));
+      await androidPlugin?.requestExactAlarmsPermission();
+    }
+    await _zonedScheduleSafe(
+      id: 999,
+      title: AppLang.t('test_notif'),
+      body: AppLang.t('notif_body'),
+      scheduledDate: target,
+      prayerName: 'Dzuhur',
+      mode: 'adzan',
+    );
+    Future.delayed(const Duration(seconds: 5), () async {
+      await playFullAdhanAudio(isSubuh: false);
+    });
+    return AppLang.t('test_notif');
+  }
 }
