@@ -24,7 +24,6 @@ class AdhanScheduler {
   static String _regulerAudioPath = '';
   static String _subuhAudioPath = '';
 
-  // Perubahan Bagian 2: Ganti ID Channel agar suara tidak tersangkut cache sistem
   static const String _chAlarm = 'adhan_v13_alarm_fix';
   static const String _chSilent = 'adhan_v13_silent_fix';
 
@@ -35,7 +34,6 @@ class AdhanScheduler {
     return 'Asia/Jakarta';
   }
 
-  // Perubahan Bagian 1: Membaca nama file yang benar (.mp3.mpeg)
   static Future<void> _prepareAdhanAudioFiles() async {
     try {
       final dir = await getApplicationSupportDirectory();
@@ -327,7 +325,6 @@ class AdhanScheduler {
 
         final time = item['time'] as DateTime;
         if (time.isAfter(now)) {
-          // Perubahan Bagian 3: Hanya mode silent yang pakai Flutter Notif
           if (mode == 'adzan') {
             nativeSchedules.add({
               'id': alarmId,
