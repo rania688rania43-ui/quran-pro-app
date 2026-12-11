@@ -1,4 +1,3 @@
-import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,13 +6,11 @@ import 'core/services/adhan_scheduler.dart';
 import 'core/theme/quran_theme.dart';
 import 'core/utils/tajwid_helper.dart';
 import 'features/audio_player/audio_service.dart';
+import 'features/info/app_info_page.dart';
 import 'features/mushaf/surah_list_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await AndroidAlarmManager.initialize();
-  } catch (_) {}
   await AppLang.init();
   await AdhanScheduler.init();
   await TajwidHelper.loadRulePrefs();
@@ -27,22 +24,27 @@ Future<void> main() async {
       ),
     );
   } catch (_) {}
-  runApp(const QuranProApp());
+  final prefs = await SharedPreferences.getInstance();
+  final accepted = prefs.getBool('privacy_accepted_v1') ?? false;
+  runApp(QuranProApp(initialAccepted: accepted));
 }
 
 class QuranProApp extends StatefulWidget {
-  const QuranProApp({super.key});
+  final bool initialAccepted;
+  const QuranProApp({super.key, required this.initialAccepted});
 
   @override
   State<QuranProApp> createState() => _QuranProAppState();
 }
 
 class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
-  int _themeModeIndex = 0; // 0 = Terang Krem, 1 = Sepia, 2 = Gelap
+  int _themeModeIndex = 0;
+  late bool _privacyAccepted;
 
   @override
   void initState() {
     super.initState();
+    _privacyAccepted = widget.initialAccepted;
     WidgetsBinding.instance.addObserver(this);
     _loadSavedTheme();
   }
@@ -56,6 +58,7 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
 
   Future<void> _loadSavedTheme() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _themeModeIndex = prefs.getInt('theme_mode_index') ?? 0;
     });
@@ -73,7 +76,6 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
     if (_themeModeIndex == 2) return QuranTheme.darkTheme;
     return QuranTheme.lightTheme;
   }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -90,9 +92,110 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
           title: AppLang.t('app_title'),
           debugShowCheckedModeBanner: false,
           theme: _activeTheme,
-          home: SurahListPage(onToggleTheme: _cycleTheme),
+          home: _privacyAccepted
+              ? SurahListPage(onToggleTheme: _cycleTheme)
+              : _WelcomePrivacyScreen(
+                  onAccepted: () async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('privacy_accepted_v1', true);
+                    if (mounted) setState(() => _privacyAccepted = true);
+                  },
+                ),
         );
       },
+    );
+  }
+}
+
+class _WelcomePrivacyScreen extends StatelessWidget {
+  final VoidCallback onAccepted;
+  const _WelcomePrivacyScreen({required this.onAccepted});
+
+  @override
+  Widget build(BuildContext context) {
+    const darkGreen = Color(0xFF1E5641);
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const SizedBox(height: 16),
+              const Text(
+                'Selamat Datang',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: 0.3),
+              ),
+              Column(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: Image.asset(
+                      'assets/app_icon.png',
+                      width: 112,
+                      height: 112,
+                      errorBuilder: (_, __, ___) => Container(
+                        width: 112,
+                        height: 112,
+                        decoration: BoxDecoration(color: darkGreen, borderRadius: BorderRadius.circular(24)),
+                        child: const Icon(Icons.menu_book_rounded, color: Colors.white, size: 54),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  const Icon(Icons.lock_rounded, color: Colors.grey, size: 28),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text(
+                        'Dengan menggunakan aplikasi ini Anda setuju dengan ',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13.5, height: 1.5, color: Colors.black54),
+                      ),
+                      InkWell(
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AppInfoPage())),
+                        child: const Text(
+                          'Kebijakan Privasi',
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: darkGreen),
+                        ),
+                      ),
+                      const Text(
+                        ' aplikasi Quran Flow.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13.5, height: 1.5, color: Colors.black54),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF233240),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                  ),
+                  onPressed: onAccepted,
+                  icon: const SizedBox.shrink(),
+                  label: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('SETUJU & LANJUT', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, letterSpacing: 0.8)),
+                      SizedBox(width: 10),
+                      Icon(Icons.arrow_forward_rounded, size: 19),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
