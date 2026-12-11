@@ -24,8 +24,8 @@ class AdhanScheduler {
   static String _regulerAudioPath = '';
   static String _subuhAudioPath = '';
 
-  static const String _chAlarm = 'adhan_v12_alarm';
-  static const String _chSilent = 'adhan_v12_silent';
+static const String _chAlarm = 'adhan_v13_alarm_fix';
+static const String _chSilent = 'adhan_v13_silent_fix';
 
   static String _detectLocalTzName() {
     final offsetHours = DateTime.now().timeZoneOffset.inHours;
@@ -113,14 +113,14 @@ class AdhanScheduler {
     final androidPlugin = _notifications
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (androidPlugin != null) {
-      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
-        _chAlarm,
-        'Alarm Pengingat Shalat',
-        description: 'Nada alarm standar HP saat masuk waktu shalat',
-        importance: Importance.max,
-        playSound: true,
-        audioAttributesUsage: AudioAttributesUsage.alarm,
-      ));
+await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
+     _chAlarm,
+     'Alarm Pengingat Shalat (Fix)',
+     description: 'Nada alarm standar HP saat masuk waktu shalat',
+     importance: Importance.max,
+     playSound: true,
+     audioAttributesUsage: AudioAttributesUsage.alarm,
+   ));
       await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
         _chSilent,
         'Pengingat Shalat Hening',
