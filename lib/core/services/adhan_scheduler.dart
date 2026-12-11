@@ -16,9 +16,10 @@ import '../localization/app_lang.dart';
 @pragma('vm:entry-point')
 Future<void> backgroundAdhanAlarmCallback(int id) async {
   WidgetsFlutterBinding.ensureInitialized();
-  final isSubuh = (id % 10) == 1;
   final prefs = await SharedPreferences.getInstance();
-  final keyName = switch (id % 10) {
+  final mod = id % 10;
+  final isSubuh = mod == 1;
+  final keyName = switch (mod) {
     1 => 'Subuh',
     2 => 'Dzuhur',
     3 => 'Ashar',
@@ -27,7 +28,23 @@ Future<void> backgroundAdhanAlarmCallback(int id) async {
   };
   final mode = prefs.getString('prayer_mode_$keyName') ?? 'adzan';
   if (mode == 'adzan') {
-    await AdhanScheduler.playFullAdhanAudio(isSubuh: isSubuh);
+    try {
+      final bgPlayer = AudioPlayer();
+      await bgPlayer.setAudioContext(AudioContext(
+        android: const AudioContextAndroid(
+          isSpeakerphoneOn: false,
+          stayAwake: true,
+          contentType: AndroidContentType.music,
+          usageType: AndroidUsageType.media,
+          audioFocus: AndroidAudioFocus.gain,
+        ),
+        iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
+      ));
+      await bgPlayer.setReleaseMode(ReleaseMode.stop);
+      await bgPlayer.setVolume(1.0);
+      final file = isSubuh ? 'audio/adzan_subuh.mp3' : 'audio/adzan_reguler.mp3';
+      await bgPlayer.play(AssetSource(file));
+    } catch (_) {}
   }
 }
 
@@ -38,10 +55,10 @@ class AdhanScheduler {
   static Timer? _alarmWatchdogTimer;
   static String _lastTriggeredKey = '';
 
-  static const String _chAdzanReg = 'adhan_v9_reguler';
-  static const String _chAdzanSubuh = 'adhan_v9_subuh';
-  static const String _chAlarm = 'adhan_v9_alarm';
-  static const String _chSilent = 'adhan_v9_silent';
+  static const String _chAdzanReg = 'adhan_v10_reguler';
+  static const String _chAdzanSubuh = 'adhan_v10_subuh';
+  static const String _chAlarm = 'adhan_v10_alarm';
+  static const String _chSilent = 'adhan_v10_silent';
 
   static String _detectLocalTzName() {
     final offsetHours = DateTime.now().timeZoneOffset.inHours;
@@ -58,7 +75,7 @@ class AdhanScheduler {
           isSpeakerphoneOn: false,
           stayAwake: true,
           contentType: AndroidContentType.music,
-          usageType: AndroidUsageType.alarm,
+          usageType: AndroidUsageType.media,
           audioFocus: AndroidAudioFocus.gain,
         ),
         iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
@@ -110,7 +127,7 @@ class AdhanScheduler {
         importance: Importance.max,
         playSound: true,
         sound: RawResourceAndroidNotificationSound('adzan_reguler'),
-        audioAttributesUsage: AudioAttributesUsage.alarm,
+        audioAttributesUsage: AudioAttributesUsage.media,
       ));
       await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
         _chAdzanSubuh,
@@ -119,7 +136,7 @@ class AdhanScheduler {
         importance: Importance.max,
         playSound: true,
         sound: RawResourceAndroidNotificationSound('adzan_subuh'),
-        audioAttributesUsage: AudioAttributesUsage.alarm,
+        audioAttributesUsage: AudioAttributesUsage.media,
       ));
       await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
         _chAlarm,
@@ -293,7 +310,7 @@ class AdhanScheduler {
         playSound: true,
         fullScreenIntent: true,
         sound: RawResourceAndroidNotificationSound(isSubuh ? 'adzan_subuh' : 'adzan_reguler'),
-        audioAttributesUsage: AudioAttributesUsage.alarm,
+        audioAttributesUsage: AudioAttributesUsage.media,
       ),
       iOS: DarwinNotificationDetails(
         presentSound: true,
@@ -422,4 +439,3 @@ class AdhanScheduler {
     return AppLang.t('test_notif');
   }
 }
-
