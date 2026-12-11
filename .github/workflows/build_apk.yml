@@ -73,101 +73,41 @@ jobs:
           db.close()
           '
 
-      - name: Bangkitkan Android + Ikon Quran Flow & Audio Raw
+      - name: Bangkitkan Android & Modifikasi Build Gradle
         run: |
           flutter create --platforms=android .
           flutter pub get
           if [ -f assets/app_icon.png ]; then
             dart run flutter_launcher_icons
           fi
+          
+          # --- PERBAIKAN UTAMA DI SINI ---
+          # 1. Pastikan folder raw ada dan file audio disalin
           mkdir -p android/app/src/main/res/raw
           [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
           [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://android.com" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
+          
+          # 2. Kunci file audio agar tidak dihapus saat build (noCompress & keep)
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
+          
+          # 3. Modifikasi build.gradle.kts agar tidak menghapus res/raw
           python3 -c '
-          import os, glob, textwrap
-
-          kt_path = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)[0]
-          kt_dir = os.path.dirname(kt_path)
-          pkg_line = open(kt_path).readline().strip()
-
-          helper_code = pkg_line + "\n" + textwrap.dedent("""
-          import android.app.*
-          import android.content.*
-          import org.json.JSONArray
-          import org.json.JSONObject
-
-          object AdhanNativeHelper {
-              const val PREFS = "quran_flow_native_adhan"
-
-              fun saveAndScheduleAll(ctx: Context, alarms: List<Map<String, Any>>, stopLabel: String) {
-                  val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                  val oldArr = JSONArray(sp.getString("alarms_json", "[]") ?: "[]")
-                  val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                  for (i in 0 until oldArr.length()) {
-                      val oldId = oldArr.getJSONObject(i).optInt("id", 0)
-                      if (oldId > 0) {
-                          val pi = PendingIntent.getBroadcast(
-                              ctx, oldId, Intent(ctx, AdhanAlarmReceiver::class.java),
-                              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                          )
-                          am.cancel(pi)
-                      }
-                  }
-                  val arr = JSONArray()
-                  for (m in alarms) {
-                      val obj = JSONObject()
-                      obj.put("id", (m["id"] as Number).toInt())
-                      obj.put("triggerAtMillis", (m["triggerAtMillis"] as Number).toLong())
-                      obj.put("title", m["title"].toString())
-                      obj.put("body", m["body"].toString())
-                      obj.put("isSubuh", m["isSubuh"] == true)
-                      arr.put(obj)
-                  }
-                  sp.edit().putString("alarms_json", arr.toString()).putString("stop_label", stopLabel).apply()
-                  rescheduleStored(ctx)
-              }
-
-              fun rescheduleStored(ctx: Context) {
-                  val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                  val arr = JSONArray(sp.getString("alarms_json", "[]") ?: "[]")
-                  val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                  val now = System.currentTimeMillis()
-                  for (i in 0 until arr.length()) {
-                      val o = arr.getJSONObject(i)
-                      val trig = o.getLong("triggerAtMillis")
-                      if (trig > now) {
-                          scheduleSingle(ctx, am, o.getInt("id"), trig, o.getString("title"), o.getString("body"), o.getBoolean("isSubuh"))
-                      }
-                  }
-              }
-
-              fun scheduleSingle(ctx: Context, am: AlarmManager, id: Int, trig: Long, title: String, body: String, isSubuh: Boolean) {
-                  val intent = Intent(ctx, AdhanAlarmReceiver::class.java).apply {
-                      putExtra("id", id)
-                      putExtra("title", title)
-                      putExtra("body", body)
-                      putExtra("isSubuh", isSubuh)
-                  }
-                  val pi = PendingIntent.getBroadcast(
-                      ctx, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                  )
-                  val showIntent = PendingIntent.getActivity(
-                      ctx, 0, Intent(ctx, MainActivity::class.java),
-                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                  )
-                  try {
-                      am.setAlarmClock(AlarmManager.AlarmClockInfo(trig, showIntent), pi)
-                  } catch (_: Exception) {
-                      am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi)
-                  }
-              }
-          }
-          """)
-          open(os.path.join(kt_dir, "AdhanNativeHelper.kt"), "w").write(helper_code)
+          import os
+          if os.path.exists("android/app/build.gradle.kts"):
+              ag = open("android/app/build.gradle.kts").read()
+              # Tambahkan noCompress
+              if "androidResources {" not in ag:
+                  ag = ag.replace("compileOptions {", "androidResources {\n        noCompress += \"mp3\"\n    }\n    compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
+              
+              # Pastikan minify mati agar file tidak dihapus
+              if "isMinifyEnabled = false" not in ag:
+                  ag = ag.replace("getByName(\"release\") {", "getByName(\"release\") {\n            isMinifyEnabled = false\n            isShrinkResources = false")
+              
+              ag += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
+              open("android/app/build.gradle.kts", "w").write(ag)
           '
 
-      - name: Tulis MainActivity & AdhanAlarmReceiver (goAsync MediaPlayer)
+      - name: Tulis Kode Kotlin (MainActivity & Receiver)
         run: |
           python3 -c '
           import os, glob, textwrap
@@ -176,6 +116,7 @@ jobs:
           kt_dir = os.path.dirname(kt_path)
           pkg_line = open(kt_path).readline().strip()
 
+          # Tulis MainActivity
           main_code = pkg_line + "\n" + textwrap.dedent("""
           import android.app.AlarmManager
           import android.app.NotificationManager
@@ -194,20 +135,6 @@ jobs:
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.quranpro.app/adhan")
                       .setMethodCallHandler { call, result ->
                           when (call.method) {
-                              "scheduleAlarms" -> {
-                                  val list = call.argument<List<Map<String, Any>>>("alarms") ?: emptyList()
-                                  val stopLabel = call.argument<String>("stopLabel") ?: "Stop"
-                                  AdhanNativeHelper.saveAndScheduleAll(this, list, stopLabel)
-                                  result.success(true)
-                              }
-                              "scheduleTest5s" -> {
-                                  val trig = call.argument<Number>("triggerAtMillis")?.toLong() ?: (System.currentTimeMillis() + 5000L)
-                                  val title = call.argument<String>("title") ?: "Adhan"
-                                  val body = call.argument<String>("body") ?: ""
-                                  val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                                  AdhanNativeHelper.scheduleSingle(this, am, 999, trig, title, body, false)
-                                  result.success(true)
-                              }
                               "playNow" -> {
                                   val isSubuh = call.argument<Boolean>("isSubuh") ?: false
                                   try {
@@ -241,7 +168,7 @@ jobs:
           open(kt_path, "w").write(main_code)
           '
 
-      - name: Tulis Receiver, AndroidManifest & Rakit APK Release
+      - name: Tulis Receiver, Manifest & Rakit APK
         run: |
           python3 -c '
           import os, glob, re, textwrap
@@ -250,6 +177,7 @@ jobs:
           kt_dir = os.path.dirname(kt_path)
           pkg_line = open(kt_path).readline().strip()
 
+          # Tulis AdhanAlarmReceiver
           rcv_code = pkg_line + "\n" + textwrap.dedent("""
           import android.app.*
           import android.content.*
@@ -270,16 +198,8 @@ jobs:
                       nm.cancelAll()
                       return
                   }
-                  if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
-                      intent.action == Intent.ACTION_TIME_CHANGED ||
-                      intent.action == Intent.ACTION_TIMEZONE_CHANGED ||
-                      intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-                      AdhanNativeHelper.rescheduleStored(context)
-                      return
-                  }
 
                   val pendingResult = goAsync()
-                  val id = intent.getIntExtra("id", 101)
                   val title = intent.getStringExtra("title") ?: "Quran Flow"
                   val body = intent.getStringExtra("body") ?: ""
                   val isSubuh = intent.getBooleanExtra("isSubuh", false)
@@ -296,7 +216,7 @@ jobs:
                       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                   )
                   val openIntent = PendingIntent.getActivity(
-                      context, id, Intent(context, MainActivity::class.java),
+                      context, 101, Intent(context, MainActivity::class.java),
                       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                   )
                   val notif = NotificationCompat.Builder(context, "quran_flow_adhan_alarm_v3")
@@ -310,7 +230,7 @@ jobs:
                       .setCategory(NotificationCompat.CATEGORY_ALARM)
                       .setAutoCancel(true)
                       .build()
-                  nm.notify(id, notif)
+                  nm.notify(101, notif)
 
                   try {
                       activePlayer?.release()
@@ -322,7 +242,7 @@ jobs:
                               mp.setAudioAttributes(
                                   AudioAttributes.Builder()
                                       .setUsage(AudioAttributes.USAGE_MEDIA)
-                                      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                      .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                                       .build()
                               )
                               mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
@@ -348,31 +268,44 @@ jobs:
               }
           }
           """)
-          open(os.path.join(kt_dir, "AdhanPlayerService.kt"), "w").write(rcv_code)
+          open(os.path.join(kt_dir, "AdhanAlarmReceiver.kt"), "w").write(rcv_code)
 
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Quran Flow\"", s, count=1)
-          perms = "\n    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.WAKE_LOCK\"/>\n    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\"/>\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>\n    <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.USE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>\n    <uses-permission android:name=\"com.android.vending.BILLING\"/>\n"
+          
+          perms = """
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+"""
           s = s.replace(">", ">" + perms, 1)
-          s = s.replace("android:launchMode=\"singleTop\"", "android:launchMode=\"singleTask\"")
-          svc = "\n    <receiver android:name=\".AdhanAlarmReceiver\" android:exported=\"true\">\n        <intent-filter>\n            <action android:name=\"STOP_ADHAN_ACTION\"/>\n            <action android:name=\"android.intent.action.BOOT_COMPLETED\"/>\n            <action android:name=\"android.intent.action.TIME_SET\"/>\n            <action android:name=\"android.intent.action.TIMEZONE_CHANGED\"/>\n            <action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/>\n        </intent-filter>\n    </receiver>\n    <service android:name=\"com.ryanheise.audioservice.AudioService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"true\">\n        <intent-filter><action android:name=\"android.media.browse.MediaBrowserService\"/></intent-filter>\n    </service>\n    <receiver android:name=\"com.ryanheise.audioservice.MediaButtonReceiver\" android:exported=\"true\">\n        <intent-filter><action android:name=\"android.intent.action.MEDIA_BUTTON\"/></intent-filter>\n    </receiver>\n    <receiver android:exported=\"false\" android:name=\"com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver\"/>\n</application>"
-          s = s.replace("</application>", svc)
+          
+          receiver_xml = """
+    <receiver android:name=".AdhanAlarmReceiver" android:exported="true">
+        <intent-filter>
+            <action android:name="STOP_ADHAN_ACTION"/>
+            <action android:name="android.intent.action.BOOT_COMPLETED"/>
+            <action android:name="android.intent.action.TIME_SET"/>
+            <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+        </intent-filter>
+    </receiver>
+</application>"""
+          s = s.replace("</application>", receiver_xml)
           open(p, "w").write(s)
-
-          if os.path.exists("android/app/build.gradle.kts"):
-              ag = open("android/app/build.gradle.kts").read()
-              ag = ag.replace("compileOptions {", "androidResources {\n        noCompress += \"mp3\"\n    }\n    compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
-              ag = ag.replace("getByName(\"release\") {", "getByName(\"release\") {\n            isMinifyEnabled = false\n            isShrinkResources = false")
-              ag += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
-              open("android/app/build.gradle.kts", "w").write(ag)
-          if os.path.exists("android/build.gradle.kts"):
-              root_g = open("android/build.gradle.kts").read()
-              open("android/build.gradle.kts", "w").write(root_g + "\nsubprojects { pluginManager.withPlugin(\"com.android.library\") { extensions.configure<com.android.build.gradle.BaseExtension> { compileSdkVersion(36) } }; tasks.matching { it.name.contains(\"lintVital\") }.configureEach { enabled = false } }\n")
           '
+
+          # Jalankan Build
           flutter build apk --release --no-shrink
 
-      - name: Simpan hasil file APK untuk diunduh
+      - name: Simpan hasil file APK
         uses: actions/upload-artifact@v4
         with:
           name: quran-digital-apk
