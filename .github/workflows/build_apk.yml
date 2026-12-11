@@ -79,16 +79,19 @@ jobs:
           db.commit()
           db.close()
           '
-      - name: Bangkitkan Android + Desugaring, Notifikasi Adzan, Background Audio & GPS
+      - name: Bangkitkan Android + Ikon Quran Flow, Notifikasi Adzan, Background Audio & GPS
         run: |
           flutter create --platforms=android .
+          flutter pub get
+          if [ -f assets/app_icon.png ]; then
+            dart run flutter_launcher_icons
+          fi
           mkdir -p android/app/src/main/res/raw
           [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
           [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://android.com" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
-          ls -lh android/app/src/main/res/raw/
           python3 -c '
-          import os, glob
+          import os, glob, re
 
           for kt in glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True):
               pkg_line = open(kt).readline().strip()
@@ -96,6 +99,7 @@ jobs:
 
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
+          s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Quran Flow\"", s, count=1)
           perms = """
               <uses-permission android:name="android.permission.INTERNET"/>
               <uses-permission android:name="android.permission.WAKE_LOCK"/>
@@ -115,7 +119,7 @@ jobs:
                   <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>
               </service>
               <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver" android:exported="true">
-                  <intent-filter><action android:name="android.media.browse.MediaButtonReceiver"/></intent-filter>
+                  <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON"/></intent-filter>
               </receiver>
               <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
               <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
@@ -151,14 +155,12 @@ jobs:
               open("android/build.gradle.kts", "w").write(root_g + patch)
           '
 
-      - name: Unduh paket & Rakit APK Release
+      - name: Rakit APK Release Quran Flow
         run: |
-          flutter pub get
           mkdir -p android/app/src/main/res/raw
           [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
           [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
           flutter build apk --release --no-shrink
-          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -E "raw|adzan" || true
 
       - name: Simpan hasil file APK untuk diunduh
         uses: actions/upload-artifact@v4
