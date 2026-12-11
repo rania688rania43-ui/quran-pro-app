@@ -53,17 +53,6 @@ class AdhanScheduler {
   }
 
   static Future<void> playFullAdhanAudio({bool isSubuh = false}) async {
-    await _prepareAdhanAudioFiles();
-    try {
-      await stopFullAdhanAudio();
-      if (Platform.isAndroid) {
-        await _nativeChannel.invokeMethod('playNow', {
-          'isSubuh': isSubuh,
-          'audioPath': isSubuh ? _subuhAudioPath : _regulerAudioPath,
-        });
-        return;
-      }
-    } catch (_) {}
     try {
       await _bgAdhanPlayer.stop();
       await _bgAdhanPlayer.setReleaseMode(ReleaseMode.stop);
@@ -75,12 +64,12 @@ class AdhanScheduler {
 
   static Future<void> stopFullAdhanAudio() async {
     try {
+      await _bgAdhanPlayer.stop();
+    } catch (_) {}
+    try {
       if (Platform.isAndroid) {
         await _nativeChannel.invokeMethod('stopNow');
       }
-    } catch (_) {}
-    try {
-      await _bgAdhanPlayer.stop();
     } catch (_) {}
   }
   static Future<void> init() async {
