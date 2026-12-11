@@ -97,6 +97,7 @@ class AppLang {
   static bool get isRtl => currentCode.value == 'ar' || currentCode.value == 'ur';
 
   static String t(String key) {
+    if (key == 'app_title') return 'Quran Flow';
     final lang = currentCode.value;
     return _dict[lang]?[key] ?? _dict['en']?[key] ?? _dict['id']?[key] ?? key;
   }
