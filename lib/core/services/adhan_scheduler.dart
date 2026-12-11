@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -20,9 +21,11 @@ class AdhanScheduler {
   static final AudioPlayer _bgAdhanPlayer = AudioPlayer();
   static Timer? _alarmWatchdogTimer;
   static String _lastTriggeredKey = '';
+  static String _regulerAudioPath = '';
+  static String _subuhAudioPath = '';
 
-  static const String _chAlarm = 'adhan_v11_alarm';
-  static const String _chSilent = 'adhan_v11_silent';
+  static const String _chAlarm = 'adhan_v12_alarm';
+  static const String _chSilent = 'adhan_v12_silent';
 
   static String _detectLocalTzName() {
     final offsetHours = DateTime.now().timeZoneOffset.inHours;
@@ -31,11 +34,33 @@ class AdhanScheduler {
     return 'Asia/Jakarta';
   }
 
+  static Future<void> _prepareAdhanAudioFiles() async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      final regFile = File('${dir.path}/adzan_reguler.mp3');
+      final subFile = File('${dir.path}/adzan_subuh.mp3');
+      if (!await regFile.exists() || await regFile.length() == 0) {
+        final data = await rootBundle.load('assets/audio/adzan_reguler.mp3');
+        await regFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      }
+      if (!await subFile.exists() || await subFile.length() == 0) {
+        final data = await rootBundle.load('assets/audio/adzan_subuh.mp3');
+        await subFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      }
+      _regulerAudioPath = regFile.path;
+      _subuhAudioPath = subFile.path;
+    } catch (_) {}
+  }
+
   static Future<void> playFullAdhanAudio({bool isSubuh = false}) async {
+    await _prepareAdhanAudioFiles();
     try {
       await stopFullAdhanAudio();
       if (Platform.isAndroid) {
-        await _nativeChannel.invokeMethod('playNow', {'isSubuh': isSubuh});
+        await _nativeChannel.invokeMethod('playNow', {
+          'isSubuh': isSubuh,
+          'audioPath': isSubuh ? _subuhAudioPath : _regulerAudioPath,
+        });
         return;
       }
     } catch (_) {}
@@ -66,11 +91,13 @@ class AdhanScheduler {
       tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
     }
 
+    await _prepareAdhanAudioFiles();
+
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
     await _notifications.initialize(
       const InitializationSettings(android: androidSettings, iOS: iosSettings),
@@ -82,10 +109,6 @@ class AdhanScheduler {
     final androidPlugin = _notifications
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (androidPlugin != null) {
-      await androidPlugin.requestNotificationsPermission();
-      await Future.delayed(const Duration(milliseconds: 400));
-      await androidPlugin.requestExactAlarmsPermission();
-
       await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
         _chAlarm,
         'Alarm Pengingat Shalat',
@@ -108,7 +131,26 @@ class AdhanScheduler {
     _startPrayerTimeWatchdog();
   }
 
+  static Future<bool> requestNotificationAndAlarmPermissions() async {
+    if (!Platform.isAndroid) return true;
+    final androidPlugin = _notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin == null) return true;
+    final notifGranted = await androidPlugin.requestNotificationsPermission() ?? true;
+    await Future.delayed(const Duration(milliseconds: 300));
+    await androidPlugin.requestExactAlarmsPermission();
+    return notifGranted;
+  }
+
+  static Future<void> openBatteryAndAlarmSettings() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _nativeChannel.invokeMethod('openAppSettings');
+    } catch (_) {}
+  }
+
   static Future<void> rescheduleFromSavedLocation() async {
+    await _prepareAdhanAudioFiles();
     final prefs = await SharedPreferences.getInstance();
     final lat = prefs.getDouble('saved_lat') ?? -6.2446;
     final lng = prefs.getDouble('saved_lng') ?? 106.7835;
@@ -189,7 +231,7 @@ class AdhanScheduler {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (serviceEnabled) {
         LocationPermission permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.denied) {
+        if (permission == LocationPermission.denied && forceGps) {
           permission = await Geolocator.requestPermission();
         }
         if (permission == LocationPermission.whileInUse ||
@@ -249,6 +291,7 @@ class AdhanScheduler {
   }
 
   static Future<void> scheduleAllPrayers(PrayerTimes todayTimes) async {
+    await _prepareAdhanAudioFiles();
     await _notifications.cancelAll();
     final prefs = await SharedPreferences.getInstance();
     final lat = prefs.getDouble('saved_lat') ?? -6.2446;
@@ -284,6 +327,7 @@ class AdhanScheduler {
               'title': '${AppLang.t('notif_title')}: $labelName',
               'body': AppLang.t('notif_body'),
               'isSubuh': keyName == 'Subuh',
+              'audioPath': keyName == 'Subuh' ? _subuhAudioPath : _regulerAudioPath,
             });
           } else {
             try {
@@ -314,19 +358,17 @@ class AdhanScheduler {
   }
 
   static Future<String> scheduleTestAdhanIn5Seconds() async {
+    await _prepareAdhanAudioFiles();
+    await requestNotificationAndAlarmPermissions();
     final targetDate = DateTime.now().add(const Duration(seconds: 5));
     if (Platform.isAndroid) {
-      final androidPlugin = _notifications
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      await androidPlugin?.requestNotificationsPermission();
-      await Future.delayed(const Duration(milliseconds: 300));
-      await androidPlugin?.requestExactAlarmsPermission();
       try {
         await _nativeChannel.invokeMethod('scheduleTest5s', {
           'triggerAtMillis': targetDate.millisecondsSinceEpoch,
           'title': AppLang.t('test_notif'),
           'body': AppLang.t('notif_body'),
           'stopLabel': AppLang.t('stop'),
+          'audioPath': _regulerAudioPath,
         });
       } catch (_) {}
     }
