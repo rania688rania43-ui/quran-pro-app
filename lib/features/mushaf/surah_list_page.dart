@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/localization/app_lang.dart';
 import '../../core/models/quran_models.dart';
-import '../../core/services/adhan_scheduler.dart';
 import '../audio_player/audio_service.dart';
 import '../doa/doa_dzikir_page.dart';
 import '../info/app_info_page.dart';
@@ -92,7 +91,6 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _loadInitialData();
-    AdhanScheduler.syncLocationAndSchedule(context: context);
   }
 
   Future<void> _loadInitialData() async {
