@@ -113,52 +113,27 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   }
 
   void _showLanguageDialog() {
+    final activeCode = AppLang.currentCode.value;
+    final activeList = AppLang.supportedLanguages.where((e) => e['code'] == activeCode).toList();
+    final othersList = AppLang.supportedLanguages.where((e) => e['code'] != activeCode).toList()
+      ..sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
+    final orderedLangs = [...activeList, ...othersList];
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Row(children: [
-          const Icon(Icons.language_rounded, color: _darkGreen, size: 22),
-          const SizedBox(width: 8),
-          Expanded(child: Text(AppLang.t('app_language'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
-        ]),
-        content: SizedBox(
-          width: 310,
-          height: 360,
-          child: ListView.builder(
-            itemCount: AppLang.supportedLanguages.length,
-            itemBuilder: (_, idx) {
-              final lang = AppLang.supportedLanguages[idx];
-              final code = lang['code'] as String;
-              final isSel = AppLang.currentCode.value == code;
-              return ListTile(
-                dense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                leading: CircleAvatar(
-                  radius: 14,
-                  backgroundColor: isSel ? _darkGreen : Colors.grey.withOpacity(0.15),
-                  child: Text(code.toUpperCase(), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: isSel ? Colors.white : Colors.grey[700])),
-                ),
-                title: Text(lang['native'] as String, style: TextStyle(fontWeight: isSel ? FontWeight.bold : FontWeight.w500)),
-                subtitle: Text('${lang['name']} • ${lang['edition']}', style: const TextStyle(fontSize: 11)),
-                trailing: isSel ? const Icon(Icons.check_circle_rounded, color: _darkGreen, size: 20) : null,
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await AppLang.setLanguage(code);
-                  try {
-                    await AppLang.setTranslationLanguage(code, onStatus: (msg) {
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text(msg)));
-                    });
-                  } catch (_) {}
-                  if (mounted) setState(() {});
-                },
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close'))),
-        ],
+      builder: (ctx) => _LanguagePickerDialog(
+        orderedLangs: orderedLangs,
+        activeCode: activeCode,
+        onSelect: (code) async {
+          Navigator.pop(ctx);
+          await AppLang.setLanguage(code);
+          try {
+            await AppLang.setTranslationLanguage(code, onStatus: (msg) {
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text(msg)));
+            });
+          } catch (_) {}
+          if (mounted) setState(() {});
+        },
       ),
     );
   }
@@ -624,6 +599,91 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
           ),
         ),
       ),
+    );
+  }
+}
+
+class _LanguagePickerDialog extends StatefulWidget {
+  final List<Map<String, dynamic>> orderedLangs;
+  final String activeCode;
+  final void Function(String code) onSelect;
+
+  const _LanguagePickerDialog({
+    required this.orderedLangs,
+    required this.activeCode,
+    required this.onSelect,
+  });
+
+  @override
+  State<_LanguagePickerDialog> createState() => _LanguagePickerDialogState();
+}
+
+class _LanguagePickerDialogState extends State<_LanguagePickerDialog> with SingleTickerProviderStateMixin {
+  late AnimationController _pulseCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 850))..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pulseCtrl.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) {
+    const darkGreen = Color(0xFF1E5641);
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      title: Row(children: [
+        const Icon(Icons.language_rounded, color: darkGreen, size: 22),
+        const SizedBox(width: 8),
+        Expanded(child: Text(AppLang.t('app_language'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+      ]),
+      content: SizedBox(
+        width: 310,
+        height: 360,
+        child: AnimatedBuilder(
+          animation: _pulseCtrl,
+          builder: (_, __) {
+            final alpha = 0.08 + (_pulseCtrl.value * 0.16);
+            return ListView.builder(
+              itemCount: widget.orderedLangs.length,
+              itemBuilder: (_, idx) {
+                final lang = widget.orderedLangs[idx];
+                final code = lang['code'] as String;
+                final isSel = code == widget.activeCode;
+                return Container(
+                  margin: const EdgeInsets.symmetric(vertical: 2),
+                  decoration: BoxDecoration(
+                    color: isSel ? darkGreen.withOpacity(alpha) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    border: isSel ? Border.all(color: darkGreen.withOpacity(0.35 + _pulseCtrl.value * 0.45), width: 1.2) : null,
+                  ),
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    leading: CircleAvatar(
+                      radius: 14,
+                      backgroundColor: isSel ? darkGreen : Colors.grey.withOpacity(0.15),
+                      child: Text(code.toUpperCase(), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: isSel ? Colors.white : Colors.grey[700])),
+                    ),
+                    title: Text(lang['native'] as String, style: TextStyle(fontWeight: isSel ? FontWeight.bold : FontWeight.w500, color: isSel ? darkGreen : null)),
+                    subtitle: Text('${lang['name']} • ${lang['edition']}', style: const TextStyle(fontSize: 11)),
+                    trailing: isSel ? const Icon(Icons.check_circle_rounded, color: darkGreen, size: 20) : null,
+                    onTap: () => widget.onSelect(code),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(AppLang.t('close'))),
+      ],
     );
   }
 }
