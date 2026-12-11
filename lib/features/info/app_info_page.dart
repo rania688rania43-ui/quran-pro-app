@@ -49,6 +49,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('is_gold_supporter', true);
     await prefs.setString('gold_supporter_tier', tierLabel);
+    AppLang.isAdFree.value = true;
     if (!mounted) return;
     setState(() {
       _isSupporter = true;
@@ -97,6 +98,41 @@ class _AppInfoPageState extends State<AppInfoPage> {
     );
   }
 
+  void _showRepeatSupportSheet() {
+    final tiers = [
+      {'id': 'support_tier_1', 'title': AppLang.t('sup_t1'), 'price': 'Rp 15.000'},
+      {'id': 'support_tier_2', 'title': AppLang.t('sup_t2'), 'price': 'Rp 50.000'},
+      {'id': 'support_tier_3', 'title': AppLang.t('sup_t3'), 'price': 'Rp 150.000'},
+    ];
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(AppLang.t('sup_again'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            ...tiers.map((tier) {
+              final pid = tier['id']!;
+              final prod = _products.where((p) => p.id == pid).toList();
+              final displayPrice = prod.isNotEmpty ? prod.first.price : tier['price']!;
+              return ListTile(
+                leading: const Icon(Icons.workspace_premium_rounded, color: _goldDark),
+                title: Text(tier['title']!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                trailing: Text(displayPrice, style: const TextStyle(fontWeight: FontWeight.bold, color: _darkGreen)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _buySupport(pid);
+                },
+              );
+            }),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Future<void> _sendCorrectionEmail() async {
     final uri = Uri(
       scheme: 'mailto',
@@ -124,7 +160,6 @@ class _AppInfoPageState extends State<AppInfoPage> {
     _purchaseSub?.cancel();
     super.dispose();
   }
-
   Widget _buildSupportOrGoldCard() {
     if (_isSupporter) {
       return Container(
@@ -164,7 +199,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
                             ),
                             Text(
-                              _supporterTier.isEmpty ? 'GOLD SUPPORTER' : 'GOLD SUPPORTER • $_supporterTier',
+                              _supporterTier.isEmpty ? 'GOLD CARD • AD-FREE' : 'GOLD CARD • $_supporterTier',
                               style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8),
                             ),
                           ],
@@ -176,6 +211,20 @@ class _AppInfoPageState extends State<AppInfoPage> {
                       AppLang.t('sup_gold_msg'),
                       style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.45, fontWeight: FontWeight.w500),
                     ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white70),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        ),
+                        onPressed: _showRepeatSupportSheet,
+                        icon: const Icon(Icons.favorite_border_rounded, size: 15),
+                        label: Text(AppLang.t('sup_again'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -184,12 +233,15 @@ class _AppInfoPageState extends State<AppInfoPage> {
         ),
       );
     }
+
     final tiers = [
       {'id': 'support_tier_1', 'title': AppLang.t('sup_t1'), 'price': 'Rp 15.000'},
       {'id': 'support_tier_2', 'title': AppLang.t('sup_t2'), 'price': 'Rp 50.000'},
       {'id': 'support_tier_3', 'title': AppLang.t('sup_t3'), 'price': 'Rp 150.000'},
     ];
 
+    final cardTitle = AppLang.adsEnabled ? AppLang.t('sup_adfree_title') : AppLang.t('sup_title');
+    final cardDesc = AppLang.adsEnabled ? AppLang.t('sup_adfree_desc') : AppLang.t('sup_desc');
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
@@ -211,11 +263,11 @@ class _AppInfoPageState extends State<AppInfoPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    const Icon(Icons.volunteer_activism_rounded, color: Color(0xFFFFD54F), size: 22),
+                    const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD54F), size: 22),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        AppLang.t('sup_title'),
+                        cardTitle,
                         style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -226,7 +278,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
                   ]),
                   const SizedBox(height: 6),
                   Text(
-                    AppLang.t('sup_desc'),
+                    cardDesc,
                     style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
                   ),
                   const SizedBox(height: 12),
@@ -264,6 +316,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
