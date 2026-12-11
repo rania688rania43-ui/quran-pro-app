@@ -1,5 +1,5 @@
 name: quran_pro_app
-description: Aplikasi Al-Quran Digital Offline-First dengan Terjemahan Kemenag RI.
+description: Quran Flow - Aplikasi Al-Quran Digital Offline-First.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -32,6 +32,14 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.14.1
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/app_icon.png"
+  adaptive_icon_background: "#1E5641"
+  adaptive_icon_foreground: "assets/app_icon.png"
 
 flutter:
   uses-material-design: true
@@ -39,6 +47,7 @@ flutter:
     - assets/db/quran_kemenag.sqlite
     - assets/fonts/
     - assets/audio/
+    - assets/app_icon.png
   fonts:
     - family: LPMQ
       fonts:
