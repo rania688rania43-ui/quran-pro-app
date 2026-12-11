@@ -102,7 +102,7 @@ class AppLang {
   }
   static const Map<String, Map<String, String>> _dict = {
     'id': {
-      'app_title': "Al-Qur'an Digital", 'tab_quran': "Al-Qur'an", 'tab_prayer': 'Shalat', 'tab_playlist': 'Playlist', 'tab_qibla': 'Arah Kiblat', 'tab_bookmark': 'Bookmark',
+      'app_title': 'Quran Flow', 'tab_quran': "Al-Qur'an", 'tab_prayer': 'Shalat', 'tab_playlist': 'Playlist', 'tab_qibla': 'Arah Kiblat', 'tab_bookmark': 'Bookmark',
       'last_read': 'Terakhir Baca', 'continue_read': 'Lanjutkan', 'search_hint': 'Filter cepat surat (mis. Kahfi, 18)...',
       'surah': 'Surah', 'juz': 'Juz', 'page': 'Halaman', 'verses': 'Ayat', 'next_prayer': 'Berikutnya', 'city': 'Kota',
       'test_adhan': 'Tes Adzan', 'test_notif': 'Tes Notifikasi', 'stop': 'Stop', 'ongoing': 'Sekarang', 'passed': 'Sudah lewat',
@@ -133,7 +133,7 @@ class AppLang {
       'next_surah_btn': 'Lanjutkan ke Surah Berikutnya', 'jump_to': 'Pergi ke', 'speed': 'Kecepatan', 'repeat': 'Ulang', 'limit': 'Batas',
     },
     'en': {
-      'app_title': 'Digital Quran', 'tab_quran': 'Quran', 'tab_prayer': 'Prayer', 'tab_playlist': 'Playlist', 'tab_qibla': 'Qibla', 'tab_bookmark': 'Bookmarks',
+      'app_title': 'Quran Flow', 'tab_quran': 'Quran', 'tab_prayer': 'Prayer', 'tab_playlist': 'Playlist', 'tab_qibla': 'Qibla', 'tab_bookmark': 'Bookmarks',
       'last_read': 'Last Read', 'continue_read': 'Continue', 'search_hint': 'Quick filter surah (e.g. Kahf, 18)...',
       'surah': 'Surah', 'juz': 'Juz', 'page': 'Page', 'verses': 'Verses', 'next_prayer': 'Next', 'city': 'City',
       'test_adhan': 'Test Adhan', 'test_notif': 'Test Alert', 'stop': 'Stop', 'ongoing': 'Now', 'passed': 'Passed',
