@@ -42,7 +42,7 @@ class AdhanScheduler {
       
       if (!await regFile.exists() || await regFile.length() == 0) {
         try {
-          final data = await rootBundle.load('assets/audio/adzan_reguler.mp3.mpeg');
+          final data = await rootBundle.load('assets/audio/adzan_reguler.mp3');
           await regFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
         } catch (_) {
           final data = await rootBundle.load('assets/audio/adzan_reguler.mp3');
@@ -52,7 +52,7 @@ class AdhanScheduler {
       
       if (!await subFile.exists() || await subFile.length() == 0) {
         try {
-          final data = await rootBundle.load('assets/audio/adzan_subuh.mp3.mpeg');
+          final data = await rootBundle.load('assets/audio/adzan_subuh.mp3');
           await subFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
         } catch (_) {
           final data = await rootBundle.load('assets/audio/adzan_subuh.mp3');
