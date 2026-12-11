@@ -286,7 +286,7 @@ jobs:
 
                   val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      val ch = NotificationChannel("quran_flow_adhan_alarm_v3", "Adzan Quran Flow", NotificationManager.IMPORTANCE_HIGH)
+                      val ch = NotificationChannel("quran_flow_adhan_alarm_v4", "Adzan Quran Flow", NotificationManager.IMPORTANCE_HIGH)
                       ch.enableVibration(true)
                       nm.createNotificationChannel(ch)
                   }
@@ -299,7 +299,7 @@ jobs:
                       context, id, Intent(context, MainActivity::class.java),
                       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                   )
-                  val notif = NotificationCompat.Builder(context, "quran_flow_adhan_alarm_v3")
+                  val notif = NotificationCompat.Builder(context, "quran_flow_adhan_alarm_v4")
                       .setContentTitle(title)
                       .setContentText(body)
                       .setSmallIcon(context.applicationInfo.icon)
