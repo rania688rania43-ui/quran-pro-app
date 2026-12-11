@@ -287,7 +287,6 @@ jobs:
                   val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                       val ch = NotificationChannel("quran_flow_adhan_alarm_v3", "Adzan Quran Flow", NotificationManager.IMPORTANCE_HIGH)
-                      ch.setSound(null, null)
                       ch.enableVibration(true)
                       nm.createNotificationChannel(ch)
                   }
@@ -322,7 +321,7 @@ jobs:
                               val mp = MediaPlayer()
                               mp.setAudioAttributes(
                                   AudioAttributes.Builder()
-                                      .setUsage(AudioAttributes.USAGE_ALARM)
+                                      .setUsage(AudioAttributes.USAGE_MEDIA)
                                       .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                                       .build()
                               )
@@ -378,4 +377,3 @@ jobs:
         with:
           name: quran-digital-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-
