@@ -278,18 +278,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        Center(
-          child: TextButton.icon(
-            onPressed: () => AdhanScheduler.openBatteryAndAlarmSettings(),
-            icon: const Icon(Icons.settings_suggest_outlined, size: 16, color: _darkGreen),
-            label: const Text(
-              'Adzan / Notifikasi tidak muncul? Atur Baterai & Alarm',
-              style: TextStyle(fontSize: 12, color: _darkGreen, decoration: TextDecoration.underline),
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 12),
         ...list.map((item) {
           final key = item['key'] as String;
           final label = item['label'] as String;
