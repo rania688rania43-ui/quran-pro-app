@@ -370,12 +370,12 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
               ] else ...[
                 Text(
                   'Menuju waktu ${nextPrayer['label']}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   _formatCountdown(remaining),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22, letterSpacing: 1.0),
+                  style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 15.5, letterSpacing: 0.8),
                 ),
               ],
             ],
