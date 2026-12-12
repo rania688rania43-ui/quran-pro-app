@@ -27,6 +27,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
 
   List<Surah> _surahs = [];
   List<String> _bookmarks = [];
+  Set<String> _selectedBookmarks = {};
+  bool _isBookmarkSelectMode = false;
   Set<int> _downloadedSurahs = {};
   bool _isLoading = true;
   bool _showSurahFilter = false;
@@ -106,8 +108,40 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
       _lastSurahName = prefs.getString('last_surah_name') ?? 'Al-Fatihah';
       _lastVerseNumber = prefs.getInt('last_verse_number') ?? 1;
       _bookmarks = prefs.getStringList('bookmarks') ?? [];
+      _selectedBookmarks.removeWhere((k) => !_bookmarks.contains(k));
+      if (_bookmarks.isEmpty) _isBookmarkSelectMode = false;
       _isLoading = false;
     });
+  }
+
+  Future<void> _confirmDeleteSelectedBookmarks() async {
+    if (_selectedBookmarks.isEmpty) return;
+    final count = _selectedBookmarks.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Hapus Bookmark', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Text('Apakah Anda yakin ingin menghapus $count bookmark yang ditandai?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppLang.t('cancel'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      final prefs = await SharedPreferences.getInstance();
+      setState(() {
+        _bookmarks.removeWhere((item) => _selectedBookmarks.contains(item));
+        _selectedBookmarks.clear();
+        _isBookmarkSelectMode = false;
+      });
+      await prefs.setStringList('bookmarks', _bookmarks);
+    }
   }
 
   void _showLanguageDialog() {
@@ -135,7 +169,6 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
       ),
     );
   }
-
   Future<void> _openLastRead() async {
     final prefs = await SharedPreferences.getInstance();
     final sId = prefs.getInt('last_surah_id') ?? _lastSurahId;
@@ -152,6 +185,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     await Navigator.push(context, MaterialPageRoute(builder: (_) => SurahDetailPage(surah: target, initialVerse: verseNumber, onToggleTheme: widget.onToggleTheme)));
     await _loadInitialData();
   }
+
   Future<void> _startDownloadSurah(Surah surah) async {
     int done = 0;
     int total = surah.totalVerses;
@@ -210,7 +244,6 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     );
     if (shouldExit == true) SystemNavigator.pop();
   }
-
   String _normQuery(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
   bool _matchesSmartSurah(Surah s, String rawQuery) {
@@ -230,6 +263,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     _filterCtrl.dispose();
     super.dispose();
   }
+
   Widget _buildLastReadBanner() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
@@ -298,7 +332,124 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     }
     return const DoaDzikirPage(embedded: true);
   }
+  Widget _buildBookmarkTab() {
+    if (_bookmarks.isEmpty) {
+      return const Center(child: Text('-', style: TextStyle(color: Colors.grey)));
+    }
+    final allSelected = _selectedBookmarks.length == _bookmarks.length;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 12, 4),
+          child: Row(
+            children: [
+              if (_isBookmarkSelectMode) ...[
+                TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      if (allSelected) {
+                        _selectedBookmarks.clear();
+                      } else {
+                        _selectedBookmarks = Set<String>.from(_bookmarks);
+                      }
+                    });
+                  },
+                  icon: Icon(allSelected ? Icons.deselect : Icons.select_all_rounded, size: 18, color: _darkGreen),
+                  label: Text(allSelected ? 'Batal Semua' : 'Pilih Semua', style: const TextStyle(fontSize: 12, color: _darkGreen, fontWeight: FontWeight.bold)),
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _isBookmarkSelectMode = false;
+                    _selectedBookmarks.clear();
+                  }),
+                  child: Text(AppLang.t('cancel'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                ),
+                const SizedBox(width: 4),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red.shade700,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  ),
+                  onPressed: _selectedBookmarks.isEmpty ? null : _confirmDeleteSelectedBookmarks,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                  label: Text('Hapus (${_selectedBookmarks.length})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+              ] else ...[
+                Text('${_bookmarks.length} ${AppLang.t('tab_bookmark')}', style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600)),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: () => setState(() {
+                    _isBookmarkSelectMode = true;
+                    _selectedBookmarks.clear();
+                  }),
+                  icon: const Icon(Icons.checklist_rounded, size: 18, color: _darkGreen),
+                  label: const Text('Tandai', style: TextStyle(fontSize: 12, color: _darkGreen, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: ListView.separated(
+            key: const PageStorageKey<String>('bookmark_list_scroll'),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            itemCount: _bookmarks.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final keyStr = _bookmarks[index];
+              final parts = keyStr.split(':');
+              final sId = int.tryParse(parts[0]) ?? 1;
+              final vNum = int.tryParse(parts.length > 1 ? parts[1] : '1') ?? 1;
+              final surahObj = _surahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surah $sId', translationId: '', revelationPlace: '', totalVerses: 7));
+              final isChecked = _selectedBookmarks.contains(keyStr);
 
+              return ListTile(
+                leading: _isBookmarkSelectMode
+                    ? Checkbox(
+                        activeColor: _darkGreen,
+                        value: isChecked,
+                        onChanged: (v) {
+                          setState(() {
+                            if (v == true) {
+                              _selectedBookmarks.add(keyStr);
+                            } else {
+                              _selectedBookmarks.remove(keyStr);
+                            }
+                          });
+                        },
+                      )
+                    : const Icon(Icons.bookmark, color: _darkGreen),
+                title: Text('${surahObj.nameLatin} • ${AppLang.t('verses')} $vNum', style: const TextStyle(fontWeight: FontWeight.bold)),
+                onLongPress: () {
+                  setState(() {
+                    _isBookmarkSelectMode = true;
+                    _selectedBookmarks.add(keyStr);
+                  });
+                },
+                onTap: () {
+                  if (_isBookmarkSelectMode) {
+                    setState(() {
+                      if (isChecked) {
+                        _selectedBookmarks.remove(keyStr);
+                      } else {
+                        _selectedBookmarks.add(keyStr);
+                      }
+                    });
+                  } else {
+                    _openSurahById(sId, surahObj.nameLatin, verseNumber: vNum);
+                  }
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
@@ -310,7 +461,9 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_showSurahFilter) {
+        if (_isBookmarkSelectMode) {
+          setState(() { _isBookmarkSelectMode = false; _selectedBookmarks.clear(); });
+        } else if (_showSurahFilter) {
           setState(() { _showSurahFilter = false; _filterCtrl.clear(); _surahQuery = ''; });
         } else if (_bottomNavIndex != 0) {
           setState(() {
@@ -396,21 +549,50 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                   builder: (_, visible, __) {
                     if (!visible || _bottomNavIndex == 2) return const SizedBox.shrink();
                     final activeSId = QuranAudioService.instance.currentSurahId.value;
-                    final activeVNum = QuranAudioService.instance.currentVerse.value;
                     final sObj = _surahs.firstWhere((s) => s.id == activeSId, orElse: () => Surah(id: activeSId, nameArabic: '', nameLatin: 'Surah $activeSId', translationId: '', revelationPlace: '', totalVerses: 7));
-                    return InkWell(
-                      onTap: () => _openSurahById(activeSId, sObj.nameLatin, verseNumber: activeVNum),
-                      child: Container(
-                        width: double.infinity,
-                        color: const Color(0xFF2E7D5B),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-                        child: Row(children: [
-                          const Icon(Icons.volume_up_rounded, color: Colors.white, size: 17),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text('QS. ${sObj.nameLatin} : $activeVNum', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
-                          const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
-                        ]),
-                      ),
+                    return Container(
+                      width: double.infinity,
+                      color: const Color(0xFF2E7D5B),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: Row(children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => _openSurahById(activeSId, sObj.nameLatin, verseNumber: QuranAudioService.instance.currentVerse.value),
+                            child: Row(children: [
+                              const Icon(Icons.volume_up_rounded, color: Colors.white, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: ValueListenableBuilder<int>(
+                                  valueListenable: QuranAudioService.instance.currentVerse,
+                                  builder: (_, vNum, __) => Text(
+                                    'QS. ${sObj.nameLatin} • ${AppLang.t('verses')} $vNum',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: QuranAudioService.instance.isPlaying,
+                          builder: (_, playing, __) => InkWell(
+                            onTap: QuranAudioService.instance.togglePlayPause,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              child: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 21),
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: QuranAudioService.instance.stop,
+                          child: const Padding(
+                            padding: EdgeInsets.only(left: 4, top: 2, bottom: 2),
+                            child: Icon(Icons.close_rounded, color: Colors.white70, size: 19),
+                          ),
+                        ),
+                      ]),
                     );
                   },
                 ),
@@ -528,25 +710,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                           );
                         },
                       ),
-                      _bookmarks.isEmpty
-                          ? const Center(child: Text('-', style: TextStyle(color: Colors.grey)))
-                          : ListView.separated(
-                              key: const PageStorageKey<String>('bookmark_list_scroll'),
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              itemCount: _bookmarks.length,
-                              separatorBuilder: (_, __) => const Divider(height: 1),
-                              itemBuilder: (context, index) {
-                                final parts = _bookmarks[index].split(':');
-                                final sId = int.tryParse(parts[0]) ?? 1;
-                                final vNum = int.tryParse(parts.length > 1 ? parts[1] : '1') ?? 1;
-                                final surahObj = _surahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surah $sId', translationId: '', revelationPlace: '', totalVerses: 7));
-                                return ListTile(
-                                  leading: const Icon(Icons.bookmark, color: _darkGreen),
-                                  title: Text('${surahObj.nameLatin} • ${AppLang.t('verses')} $vNum', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                  onTap: () => _openSurahById(sId, surahObj.nameLatin, verseNumber: vNum),
-                                );
-                              },
-                            ),
+                      _buildBookmarkTab(),
                     ]),
                   ),
                 ] else
@@ -600,7 +764,6 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     );
   }
 }
-
 class _LanguagePickerDialog extends StatefulWidget {
   final List<Map<String, dynamic>> orderedLangs;
   final String activeCode;
@@ -630,6 +793,7 @@ class _LanguagePickerDialogState extends State<_LanguagePickerDialog> with Singl
     _pulseCtrl.dispose();
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) {
     const darkGreen = Color(0xFF1E5641);
@@ -685,7 +849,6 @@ class _LanguagePickerDialogState extends State<_LanguagePickerDialog> with Singl
     );
   }
 }
-
 class _BottomMenuTile extends StatelessWidget {
   final IconData icon;
   final String label;
