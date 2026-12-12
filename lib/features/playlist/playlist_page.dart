@@ -238,6 +238,85 @@ class _PlaylistPageState extends State<PlaylistPage> {
     );
   }
 
+  void _showPlaylistAudioGearPopup() {
+    const speedOpts = [0.75, 1.0, 1.25, 1.5];
+    const repeatOpts = [
+      {'label': '1x', 'val': 1},
+      {'label': '2x', 'val': 2},
+      {'label': '3x', 'val': 3},
+      {'label': '∞', 'val': 0},
+    ];
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Row(children: [
+            const Icon(Icons.settings_rounded, color: _darkGreen, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text('${AppLang.t('speed')} & ${AppLang.t('repeat')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+          ]),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(AppLang.t('reciter'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<String>(
+              value: QuranAudioService.instance.selectedReciter.value.id,
+              isExpanded: true,
+              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+              items: QuranAudioService.reciters.map((r) => DropdownMenuItem(value: r.id, child: Text(r.name, overflow: TextOverflow.ellipsis))).toList(),
+              onChanged: (id) async {
+                final rec = QuranAudioService.reciters.firstWhere((r) => r.id == id);
+                await QuranAudioService.instance.setReciter(rec);
+                setDlgState(() {});
+                if (mounted) setState(() {});
+              },
+            ),
+            const SizedBox(height: 14),
+            Text(AppLang.t('speed'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: speedOpts.map((s) {
+                final active = QuranAudioService.instance.playbackSpeed.value == s;
+                return ChoiceChip(
+                  label: Text('${s}x'),
+                  selected: active,
+                  selectedColor: _darkGreen.withOpacity(0.18),
+                  onSelected: (_) async {
+                    await QuranAudioService.instance.setSpeed(s);
+                    setDlgState(() {});
+                    if (mounted) setState(() {});
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 14),
+            Text(AppLang.t('repeat'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: repeatOpts.map((r) {
+                final val = r['val'] as int;
+                final active = QuranAudioService.instance.playlistRepeatTarget.value == val;
+                return ChoiceChip(
+                  label: Text(r['label'] as String),
+                  selected: active,
+                  selectedColor: _darkGreen.withOpacity(0.18),
+                  onSelected: (_) {
+                    QuranAudioService.instance.playlistRepeatTarget.value = val;
+                    setDlgState(() {});
+                    if (mounted) setState(() {});
+                  },
+                );
+              }).toList(),
+            ),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close')))],
+        ),
+      ),
+    );
+  }
+
   Widget _buildMiniPlayer(Color primary) {
     return ValueListenableBuilder<bool>(
       valueListenable: QuranAudioService.instance.isPlayerVisible,
@@ -255,35 +334,15 @@ class _PlaylistPageState extends State<PlaylistPage> {
               builder: (_, vNum, __) {
                 final sId = QuranAudioService.instance.currentSurahId.value;
                 final sName = _allSurahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surah $sId', translationId: '', revelationPlace: '', totalVerses: 7)).nameLatin;
-                return Text('QS. $sName : ${AppLang.t('verses')} $vNum • ${QuranAudioService.instance.selectedReciter.value.name}', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 11.5));
+                return Text('QS. $sName : ${AppLang.t('verses')} $vNum • ${QuranAudioService.instance.selectedReciter.value.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 11.5));
               },
             ),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              PopupMenuButton<ReciterOption>(
-                onSelected: (r) async { await QuranAudioService.instance.setReciter(r); if (mounted) setState(() {}); },
-                itemBuilder: (_) => QuranAudioService.reciters.map((r) => PopupMenuItem(value: r, child: Text(r.name))).toList(),
-                child: Column(children: [const Text('Qari', style: TextStyle(fontSize: 9, color: Colors.grey)), Icon(Icons.record_voice_over_rounded, size: 18, color: primary)]),
-              ),
-              ValueListenableBuilder<double>(
-                valueListenable: QuranAudioService.instance.playbackSpeed,
-                builder: (_, spd, __) => PopupMenuButton<double>(
-                  onSelected: (v) async { await QuranAudioService.instance.setSpeed(v); if (mounted) setState(() {}); },
-                  itemBuilder: (_) => [0.75, 1.0, 1.25, 1.5].map((s) => PopupMenuItem(value: s, child: Text('${s}x'))).toList(),
-                  child: Column(children: [Text(AppLang.t('speed'), style: const TextStyle(fontSize: 9, color: Colors.grey)), Text('${spd}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
-                ),
-              ),
-              ValueListenableBuilder<int>(
-                valueListenable: QuranAudioService.instance.playlistRepeatTarget,
-                builder: (_, rep, __) => PopupMenuButton<int>(
-                  onSelected: (v) { QuranAudioService.instance.playlistRepeatTarget.value = v; setState(() {}); },
-                  itemBuilder: (_) => [{'l': '1x', 'v': 1}, {'l': '2x', 'v': 2}, {'l': '3x', 'v': 3}, {'l': '∞', 'v': 0}].map((o) => PopupMenuItem(value: o['v'] as int, child: Text(o['l'] as String))).toList(),
-                  child: Column(children: [Text(AppLang.t('repeat'), style: const TextStyle(fontSize: 9, color: Colors.grey)), Text(rep == 0 ? '∞' : '${rep}x', style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 12))]),
-                ),
-              ),
+              IconButton(icon: Icon(Icons.settings_rounded, color: primary, size: 22), onPressed: _showPlaylistAudioGearPopup),
               IconButton(icon: const Icon(Icons.skip_previous_rounded), onPressed: QuranAudioService.instance.skipToPrevious),
               ValueListenableBuilder<bool>(
                 valueListenable: QuranAudioService.instance.isPlaying,
-                builder: (_, playing, __) => IconButton(iconSize: 32, icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded, color: primary), onPressed: QuranAudioService.instance.togglePlayPause),
+                builder: (_, playing, __) => IconButton(iconSize: 34, icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded, color: primary), onPressed: QuranAudioService.instance.togglePlayPause),
               ),
               IconButton(icon: const Icon(Icons.skip_next_rounded), onPressed: QuranAudioService.instance.skipToNext),
               IconButton(icon: const Icon(Icons.stop_rounded), onPressed: QuranAudioService.instance.stop),
