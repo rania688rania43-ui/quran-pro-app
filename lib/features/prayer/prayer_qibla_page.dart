@@ -143,15 +143,21 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
       }
     }
     setState(() => _isSyncing = true);
-    await AdhanScheduler.syncLocationAndSchedule(forceGps: forceGps, context: context);
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _lat = prefs.getDouble('saved_lat') ?? _lat;
-      _lng = prefs.getDouble('saved_lng') ?? _lng;
-      _cityName = prefs.getString('saved_city_name') ?? _cityName;
-      _isSyncing = false;
-    });
+    try {
+      await AdhanScheduler.syncLocationAndSchedule(forceGps: forceGps, context: context)
+          .timeout(const Duration(seconds: 7));
+    } catch (_) {
+    } finally {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(() {
+          _lat = prefs.getDouble('saved_lat') ?? _lat;
+          _lng = prefs.getDouble('saved_lng') ?? _lng;
+          _cityName = prefs.getString('saved_city_name') ?? _cityName;
+          _isSyncing = false;
+        });
+      }
+    }
   }
 
   Future<void> _setPrayerMode(String prayerKey, String mode) async {
