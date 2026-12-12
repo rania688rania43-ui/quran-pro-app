@@ -146,6 +146,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       _tajwidEnabled = prefs.getBool('tajwid_enabled') ?? true;
       _showTranslation = prefs.getBool('show_translation') ?? true;
       _showLatin = prefs.getBool('show_latin') ?? false;
+      _isPageMode = prefs.getBool('is_page_mode') ?? false;
       _rasmType = prefs.getString('rasm_type') ?? 'indopak';
       _isLoading = false;
     });
@@ -424,16 +425,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
             width: 320,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (!_isPageMode) ...[
-                  Text(AppLang.t('arabic_size'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
-                  Row(children: [
-                    IconButton(icon: const Icon(Icons.chevron_left_rounded), onPressed: () => _updateArabicFontSize(_arabicFontSize - 2, setModalState)),
-                    Expanded(child: Slider(value: _arabicFontSize, min: 20, max: 42, divisions: 11, onChanged: (val) => _updateArabicFontSize(val, setModalState))),
-                    Text('${_arabicFontSize.round()}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    IconButton(icon: const Icon(Icons.chevron_right_rounded), onPressed: () => _updateArabicFontSize(_arabicFontSize + 2, setModalState)),
-                  ]),
-                  const SizedBox(height: 8),
-                ],
+                Text(AppLang.t('arabic_size'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                Row(children: [
+                  IconButton(icon: const Icon(Icons.chevron_left_rounded), onPressed: () => _updateArabicFontSize(_arabicFontSize - 2, setModalState)),
+                  Expanded(child: Slider(value: _arabicFontSize, min: 20, max: 42, divisions: 11, onChanged: (val) => _updateArabicFontSize(val, setModalState))),
+                  Text('${_arabicFontSize.round()}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  IconButton(icon: const Icon(Icons.chevron_right_rounded), onPressed: () => _updateArabicFontSize(_arabicFontSize + 2, setModalState)),
+                ]),
+                const SizedBox(height: 8),
                 Text(AppLang.t('rasm_type'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                 const SizedBox(height: 4),
                 DropdownButtonFormField<String>(
@@ -466,8 +465,20 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const TajwidSettingsPage())).then((_) => setState(() {})); },
                 ),
-                SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(AppLang.t('show_latin'), style: const TextStyle(fontSize: 13.5)), value: _showLatin, onChanged: (val) async { setModalState(() => _showLatin = val); setState(() => _showLatin = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('show_latin', val); }),
-                SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(AppLang.t('show_translation'), style: const TextStyle(fontSize: 13.5)), value: _showTranslation, onChanged: (val) async { setModalState(() => _showTranslation = val); setState(() => _showTranslation = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('show_translation', val); }),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(AppLang.t('show_latin'), style: TextStyle(fontSize: 13.5, color: _isPageMode ? Colors.grey : null)),
+                  subtitle: _isPageMode ? const Text('Nonaktif saat di Mode Mushaf', style: TextStyle(fontSize: 11, color: Colors.grey)) : null,
+                  value: _showLatin,
+                  onChanged: _isPageMode ? null : (val) async { setModalState(() => _showLatin = val); setState(() => _showLatin = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('show_latin', val); },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(AppLang.t('show_translation'), style: TextStyle(fontSize: 13.5, color: _isPageMode ? Colors.grey : null)),
+                  subtitle: _isPageMode ? const Text('Nonaktif saat di Mode Mushaf', style: TextStyle(fontSize: 11, color: Colors.grey)) : null,
+                  value: _showTranslation,
+                  onChanged: _isPageMode ? null : (val) async { setModalState(() => _showTranslation = val); setState(() => _showTranslation = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('show_translation', val); },
+                ),
               ]),
             ),
           ),
@@ -507,7 +518,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     'الْاَنْبِيَاۤءِ', 'الْحَجِّ', 'الْمُؤْمِنُوْنَ', 'النُّوْرِ', 'الْفُرْقَانِ', 'الشُّعَرَاۤءِ', 'النَّمْلِ', 'الْقَصَصِ', 'الْعَنْكَبُوْتِ', 'الرُّوْمِ',
     'لُقْمٰنَ', 'السَّجْدَةِ', 'الْاَحْزَابِ', 'سَبَاٍ', 'فَاطِرٍ', 'يٰسۤ', 'الصّٰۤفّٰتِ', 'صۤ', 'الزُّمَرِ', 'غَافِرٍ',
     'فُصِّلَتْ', 'الشُّوْرٰى', 'الزُّخْرُفِ', 'الدُّخَانِ', 'الْجَاثِيَةِ', 'الْاَحْقَافِ', 'مُحَمَّدٍ', 'الْفَتْحِ', 'الْحُجُرٰتِ', 'قۤ',
-    'الذّٰرِيٰتِ', 'الطُّوْرِ', 'النَّجْمِ', 'الْقَمَرِ', 'الرَّحْمٰنِ', 'الْوَاقِعَةِ', 'الْحَدِيْدِ', 'الْمُجَادَلَةِ', 'الْحَشْرِ', 'الْمُمْتَحَنَةِ',
+    'الذّٰرِيٰتِ', 'الطُّوْرِ', 'النَّجْمِ', 'الْقَمَرِ', 'الرَّحْمٰنِ', 'الْوَاقِعَةِ', 'الْحَدِيْدِ', 'الْْمُجَادَلَةِ', 'الْحَشْرِ', 'الْمُمْتَحَنَةِ',
     'الصَّفِّ', 'الْجُمُعَةِ', 'الْمُنٰفِقُوْنَ', 'التَّغَابُنِ', 'الطَّلَاقِ', 'التَّحْرِيْمِ', 'الْمُلْكِ', 'الْقَلَمِ', 'الْحَاۤقَّةِ', 'الْمَعَارِجِ',
     'نُوْحٍ', 'الْجِنِّ', 'الْمُزَّمِّلِ', 'الْمُدَّثِّرِ', 'الْقِيٰمَةِ', 'الْاِنْسَانِ', 'الْمُرْسَلٰتِ', 'النَّبَاِ', 'النّٰزِعٰتِ', 'عَبَسَ',
     'التَّكْوِيْرِ', 'الْاِنْفِطَارِ', 'الْمُطَفِّفِيْنَ', 'الْاِنْشِقَاقِ', 'الْبُرُوْجِ', 'الطَّارِقِ', 'الْاَعْلٰى', 'الْغَاشِيَةِ', 'الْفَجْرِ', 'الْبَلَدِ',
@@ -531,30 +542,35 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   InlineSpan _buildAyahEndOrnament(int verseNum, Color primary, double fontSize) {
     final arNum = _toArabicDigits(verseNum);
     final isThreeDigits = verseNum >= 100;
-    final ornamentSize = fontSize * 1.18;
-    final numSize = isThreeDigits ? fontSize * 0.42 : fontSize * 0.52;
+    final boxW = fontSize * 1.18;
+    final boxH = fontSize * 1.18;
+    final numSize = isThreeDigits ? fontSize * 0.40 : fontSize * 0.50;
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Container(
+        width: boxW,
+        height: boxH,
+        margin: const EdgeInsets.symmetric(horizontal: 4),
         child: Stack(
           alignment: Alignment.center,
           children: [
             Text(
               '۝',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'LPMQ',
-                fontSize: ornamentSize,
+                fontSize: fontSize * 1.16,
                 color: primary,
                 height: 1.0,
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.only(top: 1.5),
+            Align(
+              alignment: const Alignment(0.0, 0.14),
               child: Text(
                 arNum,
                 maxLines: 1,
                 softWrap: false,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'LPMQ',
                   fontSize: numSize,
@@ -671,13 +687,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     );
   }
 
-  Widget _buildMushafPageView(Color primary, Color defaultArabicColor, int activeVerse) {
+  Widget _buildMushafPageView(Color primary, Color defaultArabicColor, int activeVerse, bool isDark) {
     for (final r in _tapRecognizers) {
       r.dispose();
     }
     _tapRecognizers.clear();
-    const mushafFontSize = 25.0;
-    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: mushafFontSize, height: 2.1, fontWeight: FontWeight.w500, color: defaultArabicColor);
+    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
     final spans = <InlineSpan>[];
 
     for (final v in _verses) {
@@ -708,8 +723,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
           ));
         }
       }
-      spans.add(_buildAyahEndOrnament(v.verseNumber, primary, mushafFontSize));
+      spans.add(_buildAyahEndOrnament(v.verseNumber, primary, _arabicFontSize));
     }
+
+    final stripeColor = isDark ? Colors.white.withOpacity(0.03) : const Color(0xFFF2ECE0);
+    final richText = TextSpan(children: spans);
 
     return _buildLeftScrollbar(
       child: SingleChildScrollView(
@@ -720,12 +738,15 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildSurahHeader(),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-              child: RichText(
-                textAlign: TextAlign.justify,
-                textDirection: TextDirection.rtl,
-                text: TextSpan(children: spans),
+            CustomPaint(
+              painter: _MushafLineStripePainter(textSpan: richText, stripeColor: stripeColor, horizontalPadding: 18),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                child: RichText(
+                  textAlign: TextAlign.right,
+                  textDirection: TextDirection.rtl,
+                  text: richText,
+                ),
               ),
             ),
             _buildNextSurahFooter(primary),
@@ -768,7 +789,17 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
             ),
           ),
           IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.alt_route_rounded), onPressed: _showJumpToDialog),
-          IconButton(visualDensity: VisualDensity.compact, icon: Icon(_isPageMode ? Icons.view_agenda_outlined : Icons.auto_stories_outlined), onPressed: () { setState(() => _isPageMode = !_isPageMode); _jumpToFocusedVerse(withBlink: false); }),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: Icon(_isPageMode ? Icons.view_agenda_outlined : Icons.auto_stories_outlined),
+            onPressed: () async {
+              final nextMode = !_isPageMode;
+              setState(() => _isPageMode = nextMode);
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setBool('is_page_mode', nextMode);
+              _jumpToFocusedVerse(withBlink: false);
+            },
+          ),
           if (widget.onToggleTheme != null) IconButton(visualDensity: VisualDensity.compact, icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined), onPressed: widget.onToggleTheme),
           IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.settings_outlined), onPressed: _showReadingSettings),
         ],
@@ -784,7 +815,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
             valueListenable: QuranAudioService.instance.isPlaying,
             builder: (_, playing, __) {
               if (_isLoading) return const Center(child: CircularProgressIndicator());
-              if (_isPageMode) return _buildMushafPageView(primary, defaultArabicColor, activeVerse);
+              if (_isPageMode) return _buildMushafPageView(primary, defaultArabicColor, activeVerse, isDark);
               final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
 
               return _buildLeftScrollbar(
@@ -882,4 +913,33 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
+}
+
+class _MushafLineStripePainter extends CustomPainter {
+  final TextSpan textSpan;
+  final Color stripeColor;
+  final double horizontalPadding;
+
+  _MushafLineStripePainter({required this.textSpan, required this.stripeColor, required this.horizontalPadding});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final maxW = (size.width - horizontalPadding * 2).clamp(1.0, double.infinity);
+    final tp = TextPainter(text: textSpan, textAlign: TextAlign.right, textDirection: TextDirection.rtl);
+    tp.layout(maxWidth: maxW);
+    final lines = tp.computeLineMetrics();
+    final paint = Paint()..color = stripeColor;
+    double y = 4.0;
+    for (int i = 0; i < lines.length; i++) {
+      final h = lines[i].height;
+      if (i.isOdd) {
+        canvas.drawRect(Rect.fromLTWH(0, y, size.width, h), paint);
+      }
+      y += h;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MushafLineStripePainter oldDelegate) =>
+      oldDelegate.stripeColor != stripeColor || oldDelegate.textSpan != textSpan;
 }
