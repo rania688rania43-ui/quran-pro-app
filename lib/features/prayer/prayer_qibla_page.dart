@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -319,177 +321,202 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
     final elapsed = _now.difference(activeStart);
     final remaining = nextStart.difference(_now);
     final isFirstHalf = elapsed.inSeconds < (totalSpan.inSeconds ~/ 2);
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [_darkGreen, _deepGreen],
-        ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        systemNavigationBarColor: _deepGreen,
+        systemNavigationBarIconBrightness: Brightness.light,
       ),
-      child: Stack(
-        children: [
-          Positioned.fill(child: CustomPaint(painter: _MosqueBackdropPainter())),
-          ListView(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
-            children: [
-              Row(children: [
-                const Icon(Icons.location_on_rounded, color: Colors.white70, size: 16),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    _cityName.isNotEmpty ? _cityName : AppLang.t('city'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
-                ),
-                InkWell(
-                  onTap: () => _refreshGps(forceGps: true),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: _isSyncing
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.my_location_rounded, color: Colors.white, size: 18),
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 3),
-              Text(_formatHijriDate(_now), style: const TextStyle(color: Colors.white70, fontSize: 12)),
-              const Divider(color: Colors.white12, height: 24),
-              if (isFirstHalf) ...[
-                Text(
-                  'Waktu ${activePrayer['label']} sudah lewat',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _formatElapsedText(elapsed),
-                  style: const TextStyle(color: Colors.white70, fontSize: 13.5),
-                ),
-              ] else ...[
-                Text(
-                  'Menuju waktu ${nextPrayer['label']}',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _formatCountdown(remaining),
-                  style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 15.5, letterSpacing: 0.8),
-                ),
-              ],
-              const SizedBox(height: 14),
-              const Divider(color: Colors.white12, height: 1),
-              ...list.map((item) {
-                final key = item['key'] as String;
-                final label = item['label'] as String;
-                final time = item['time'] as DateTime;
-                final hasBell = item['hasBell'] as bool;
-                final mode = _modes[key] ?? 'silent';
-                final isActiveRow = activePrayer['key'] == key;
-                final isAdzan = mode == 'adzan';
-                final textColor = isActiveRow ? _goldText : Colors.white;
-
-                return Column(
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [_darkGreen, _deepGreen],
+          ),
+        ),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF23664D), Color(0xFF2E7D5B)]),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Stack(
                   children: [
+                    Positioned.fill(child: CustomPaint(painter: _PrayerBannerPatternPainter())),
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      child: Row(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              label,
-                              style: TextStyle(
-                                fontWeight: isActiveRow ? FontWeight.bold : FontWeight.w600,
-                                fontSize: 15,
-                                color: textColor,
+                          Row(children: [
+                            const Icon(Icons.location_on_rounded, color: Colors.white70, size: 16),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                _cityName.isNotEmpty ? _cityName : AppLang.t('city'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
                               ),
                             ),
-                          ),
-                          SizedBox(
-                            width: 50,
-                            child: Text(
-                              _fmtTime(time),
-                              textAlign: TextAlign.right,
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15.5, color: textColor),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          if (hasBell)
-                            SizedBox(
-                              width: 86,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(20),
-                                onTap: () => _showModeSelector(key, label),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: isAdzan ? Colors.white : Colors.white.withOpacity(0.12),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                    Icon(_modeIcon(mode), size: 15, color: isAdzan ? _darkGreen : Colors.white70),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                        _modeLabel(mode),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isAdzan ? _darkGreen : Colors.white70),
-                                      ),
-                                    ),
-                                  ]),
-                                ),
+                            InkWell(
+                              onTap: () => _refreshGps(forceGps: true),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: _isSyncing
+                                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                    : const Icon(Icons.my_location_rounded, color: Colors.white, size: 18),
                               ),
-                            )
-                          else
-                            const SizedBox(width: 86),
+                            ),
+                          ]),
+                          const SizedBox(height: 2),
+                          Text(_formatHijriDate(_now), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                          const SizedBox(height: 12),
+                          if (isFirstHalf) ...[
+                            Text(
+                              'Waktu ${activePrayer['label']} sudah lewat',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _formatElapsedText(elapsed),
+                              style: const TextStyle(color: Colors.white70, fontSize: 13),
+                            ),
+                          ] else ...[
+                            Text(
+                              'Menuju waktu ${nextPrayer['label']}',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _formatCountdown(remaining),
+                              style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 15.5, letterSpacing: 0.8),
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                    const Divider(color: Colors.white12, height: 1),
                   ],
-                );
-              }),
-              const SizedBox(height: 16),
-              Row(children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white38),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            ...list.map((item) {
+              final key = item['key'] as String;
+              final label = item['label'] as String;
+              final time = item['time'] as DateTime;
+              final hasBell = item['hasBell'] as bool;
+              final mode = _modes[key] ?? 'silent';
+              final isActiveRow = activePrayer['key'] == key;
+              final isAdzan = mode == 'adzan';
+              final textColor = isActiveRow ? _goldText : Colors.white;
+
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            label,
+                            style: TextStyle(
+                              fontWeight: isActiveRow ? FontWeight.bold : FontWeight.w600,
+                              fontSize: 15,
+                              color: textColor,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 50,
+                          child: Text(
+                            _fmtTime(time),
+                            textAlign: TextAlign.right,
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15.5, color: textColor),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        if (hasBell)
+                          SizedBox(
+                            width: 86,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: () => _showModeSelector(key, label),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: isAdzan ? Colors.white : Colors.white.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  Icon(_modeIcon(mode), size: 15, color: isAdzan ? _darkGreen : Colors.white70),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      _modeLabel(mode),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isAdzan ? _darkGreen : Colors.white70),
+                                    ),
+                                  ),
+                                ]),
+                              ),
+                            ),
+                          )
+                        else
+                          const SizedBox(width: 86),
+                      ],
                     ),
-                    onPressed: () async {
-                      if (_isPlayingTest) {
-                        await AdhanScheduler.stopFullAdhanAudio();
-                        setState(() => _isPlayingTest = false);
-                      } else {
-                        setState(() => _isPlayingTest = true);
-                        await AdhanScheduler.playFullAdhanAudio(isSubuh: false);
-                      }
-                    },
-                    icon: Icon(_isPlayingTest ? Icons.stop_rounded : Icons.volume_up_rounded, size: 18),
-                    label: Text(_isPlayingTest ? AppLang.t('stop') : AppLang.t('test_adhan'), style: const TextStyle(fontSize: 12)),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: _darkGreen),
-                    onPressed: () async {
-                      final msg = await AdhanScheduler.scheduleTestAdhanIn5Seconds();
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 4), content: Text('$msg (5s)')));
-                      }
-                    },
-                    icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                    label: Text(AppLang.t('test_notif'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  const Divider(color: Colors.white12, height: 1),
+                ],
+              );
+            }),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white38),
                   ),
+                  onPressed: () async {
+                    if (_isPlayingTest) {
+                      await AdhanScheduler.stopFullAdhanAudio();
+                      setState(() => _isPlayingTest = false);
+                    } else {
+                      setState(() => _isPlayingTest = true);
+                      await AdhanScheduler.playFullAdhanAudio(isSubuh: false);
+                    }
+                  },
+                  icon: Icon(_isPlayingTest ? Icons.stop_rounded : Icons.volume_up_rounded, size: 18),
+                  label: Text(_isPlayingTest ? AppLang.t('stop') : AppLang.t('test_adhan'), style: const TextStyle(fontSize: 12)),
                 ),
-              ]),
-            ],
-          ),
-        ],
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white38),
+                  ),
+                  onPressed: () async {
+                    final msg = await AdhanScheduler.scheduleTestAdhanIn5Seconds();
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 4), content: Text('$msg (5s)')));
+                    }
+                  },
+                  icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                  label: Text(AppLang.t('test_notif'), style: const TextStyle(fontSize: 12)),
+                ),
+              ),
+            ]),
+          ],
+        ),
       ),
     );
   }
@@ -504,28 +531,34 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
   }
 }
 
-class _MosqueBackdropPainter extends CustomPainter {
+class _PrayerBannerPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final soft = Paint()
-      ..color = Colors.white.withOpacity(0.055)
-      ..style = PaintingStyle.fill;
+    final p = Paint()
+      ..color = Colors.white.withOpacity(0.07)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
 
-    // Siluet kubah & menara halus di sisi kanan atas
-    final domeCenter = Offset(size.width * 0.78, 132);
-    canvas.drawArc(Rect.fromCircle(center: domeCenter, radius: 44), 3.14159, 3.14159, true, soft);
-    canvas.drawRect(Rect.fromLTWH(size.width * 0.78 - 44, 132, 88, 36), soft);
-    canvas.drawRect(Rect.fromLTWH(size.width * 0.90, 92, 10, 76), soft);
-    canvas.drawArc(Rect.fromCircle(center: Offset(size.width * 0.905, 92), radius: 7), 3.14159, 3.14159, true, soft);
-
-    // Bulan sabit tipis di atas kubah
-    final moonOuter = Path()..addOval(Rect.fromCircle(center: Offset(size.width * 0.78, 66), radius: 11));
-    final moonInner = Path()..addOval(Rect.fromCircle(center: Offset(size.width * 0.78 + 4, 63), radius: 9.5));
-    canvas.drawPath(Path.combine(PathOperation.difference, moonOuter, moonInner), soft);
-
-    // Siluet kubah halus di bagian bawah
-    final bottomDome = Offset(size.width * 0.5, size.height - 16);
-    canvas.drawArc(Rect.fromCircle(center: bottomDome, radius: 68), 3.14159, 3.14159, true, soft);
+    const spacing = 36.0;
+    for (double x = size.width * 0.42; x < size.width + spacing; x += spacing) {
+      for (double y = 0; y < size.height + spacing; y += spacing) {
+        final c = Offset(x, y);
+        canvas.drawCircle(c, 13, p);
+        final path = Path();
+        for (int i = 0; i < 8; i++) {
+          final a = i * math.pi / 4;
+          final r = i.isEven ? 15.0 : 7.0;
+          final pt = Offset(c.dx + r * math.cos(a), c.dy + r * math.sin(a));
+          if (i == 0) {
+            path.moveTo(pt.dx, pt.dy);
+          } else {
+            path.lineTo(pt.dx, pt.dy);
+          }
+        }
+        path.close();
+        canvas.drawPath(path, p);
+      }
+    }
   }
 
   @override
