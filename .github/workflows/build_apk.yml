@@ -200,11 +200,13 @@ jobs:
                                   result.success(true)
                               }
                               "scheduleTest5s" -> {
+                                  val id = call.argument<Number>("id")?.toInt() ?: 999
                                   val trig = call.argument<Number>("triggerAtMillis")?.toLong() ?: (System.currentTimeMillis() + 5000L)
                                   val title = call.argument<String>("title") ?: "Adhan"
                                   val body = call.argument<String>("body") ?: ""
+                                  val isSubuh = call.argument<Boolean>("isSubuh") ?: false
                                   val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                                  AdhanNativeHelper.scheduleSingle(this, am, 999, trig, title, body, false)
+                                  AdhanNativeHelper.scheduleSingle(this, am, id, trig, title, body, isSubuh)
                                   result.success(true)
                               }
                               "playNow" -> {
