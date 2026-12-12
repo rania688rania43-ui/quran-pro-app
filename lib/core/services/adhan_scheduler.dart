@@ -24,10 +24,9 @@ class AdhanScheduler {
   static String _regulerAudioPath = '';
   static String _subuhAudioPath = '';
   static bool _tzInitialized = false;
-  static int _lastScheduledMinute = -1;
 
-  static const String _chAlarm = 'adhan_v15_alarm_sync';
-  static const String _chSilent = 'adhan_v15_silent_sync';
+  static const String _chAlarm = 'adhan_v16_alarm_direct';
+  static const String _chSilent = 'adhan_v16_silent_direct';
 
   static String _detectLocalTzName() {
     final offsetHours = DateTime.now().timeZoneOffset.inHours;
@@ -81,19 +80,19 @@ class AdhanScheduler {
   }
 
   static Future<void> playFullAdhanAudio({bool isSubuh = false}) async {
+    if (Platform.isAndroid) {
+      try {
+        await _nativeChannel.invokeMethod('playNow', {'isSubuh': isSubuh});
+        return;
+      } catch (_) {}
+    }
     try {
       await _bgAdhanPlayer.stop();
       await _bgAdhanPlayer.setReleaseMode(ReleaseMode.stop);
       await _bgAdhanPlayer.setVolume(1.0);
       final file = isSubuh ? 'audio/adzan_subuh.mp3' : 'audio/adzan_reguler.mp3';
       await _bgAdhanPlayer.play(AssetSource(file));
-    } catch (_) {
-      if (Platform.isAndroid) {
-        try {
-          await _nativeChannel.invokeMethod('playNow', {'isSubuh': isSubuh});
-        } catch (_) {}
-      }
-    }
+    } catch (_) {}
   }
   static Future<void> stopFullAdhanAudio() async {
     try {
@@ -191,12 +190,6 @@ class AdhanScheduler {
       final lng = prefs.getDouble('saved_lng') ?? 106.7835;
       final now = DateTime.now();
 
-      if (_lastScheduledMinute != now.minute && now.second == 0) {
-        _lastScheduledMinute = now.minute;
-        final ptSync = computePrayerTimes(lat, lng, date: now);
-        await scheduleAllPrayers(ptSync);
-      }
-
       final pt = computePrayerTimes(lat, lng, date: now);
       final map = [
         {'id': 201, 'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': _syncWithDeviceClock(pt.fajr, now)},
@@ -213,7 +206,7 @@ class AdhanScheduler {
         final isSameMinute = now.hour == t.hour && now.minute == t.minute;
         final key = '${now.year}-${now.month}-${now.day}-$name-${t.hour}:${t.minute}';
 
-        if (isSameMinute && now.second <= 15 && _lastTriggeredKey != key) {
+        if (isSameMinute && now.second <= 20 && _lastTriggeredKey != key) {
           _lastTriggeredKey = key;
           final mode = prefs.getString('prayer_mode_$name') ?? 'silent';
           if (mode == 'off') continue;
@@ -344,7 +337,6 @@ class AdhanScheduler {
     final lat = prefs.getDouble('saved_lat') ?? -6.2446;
     final lng = prefs.getDouble('saved_lng') ?? 106.7835;
     final now = DateTime.now();
-    final List<Map<String, dynamic>> nativeAlarms = [];
 
     for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
       final targetDate = now.add(Duration(days: dayOffset));
@@ -368,13 +360,15 @@ class AdhanScheduler {
         final time = item['time'] as DateTime;
         if (time.isAfter(now)) {
           if (mode == 'adzan' && Platform.isAndroid) {
-            nativeAlarms.add({
-              'id': alarmId,
-              'triggerAtMillis': time.millisecondsSinceEpoch,
-              'title': '${AppLang.t('notif_title')}: $labelName',
-              'body': AppLang.t('notif_body'),
-              'isSubuh': keyName == 'Subuh',
-            });
+            try {
+              await _nativeChannel.invokeMethod('scheduleTest5s', {
+                'id': alarmId,
+                'triggerAtMillis': time.millisecondsSinceEpoch,
+                'title': '${AppLang.t('notif_title')}: $labelName',
+                'body': AppLang.t('notif_body'),
+                'isSubuh': keyName == 'Subuh',
+              });
+            } catch (_) {}
           } else {
             try {
               await _notifications.zonedSchedule(
@@ -391,15 +385,6 @@ class AdhanScheduler {
         }
       }
     }
-
-    if (Platform.isAndroid) {
-      try {
-        await _nativeChannel.invokeMethod('scheduleAlarms', {
-          'alarms': nativeAlarms,
-          'stopLabel': AppLang.t('stop'),
-        });
-      } catch (_) {}
-    }
   }
 
   static Future<String> scheduleTestAdhanIn5Seconds() async {
@@ -409,11 +394,11 @@ class AdhanScheduler {
     if (Platform.isAndroid) {
       try {
         await _nativeChannel.invokeMethod('scheduleTest5s', {
+          'id': 999,
           'triggerAtMillis': targetDate.millisecondsSinceEpoch,
           'title': AppLang.t('test_notif'),
           'body': AppLang.t('notif_body'),
-          'stopLabel': AppLang.t('stop'),
-          'audioPath': _regulerAudioPath,
+          'isSubuh': false,
         });
       } catch (_) {}
     }
