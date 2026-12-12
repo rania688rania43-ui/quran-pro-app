@@ -107,11 +107,10 @@ jobs:
                   for (i in 0 until oldArr.length()) {
                       val oldId = oldArr.getJSONObject(i).optInt("id", 0)
                       if (oldId > 0) {
-                          val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                              PendingIntent.getForegroundService(ctx, oldId, Intent(ctx, AdhanPlayerService::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                          } else {
-                              PendingIntent.getService(ctx, oldId, Intent(ctx, AdhanPlayerService::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                          }
+                          val pi = PendingIntent.getBroadcast(
+                              ctx, oldId, Intent(ctx, AdhanAlarmReceiver::class.java),
+                              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                          )
                           am.cancel(pi)
                       }
                   }
@@ -144,18 +143,19 @@ jobs:
               }
 
               fun scheduleSingle(ctx: Context, am: AlarmManager, id: Int, trig: Long, title: String, body: String, isSubuh: Boolean) {
-                  val intent = Intent(ctx, AdhanPlayerService::class.java).apply {
+                  val intent = Intent(ctx, AdhanAlarmReceiver::class.java).apply {
                       putExtra("id", id)
                       putExtra("title", title)
                       putExtra("body", body)
                       putExtra("isSubuh", isSubuh)
                   }
-                  val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      PendingIntent.getForegroundService(ctx, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                  } else {
-                      PendingIntent.getService(ctx, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                  }
-                  val showIntent = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                  val pi = PendingIntent.getBroadcast(
+                      ctx, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  )
+                  val showIntent = PendingIntent.getActivity(
+                      ctx, 0, Intent(ctx, MainActivity::class.java),
+                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  )
                   try {
                       am.setAlarmClock(AlarmManager.AlarmClockInfo(trig, showIntent), pi)
                   } catch (_: Exception) {
@@ -264,6 +264,18 @@ jobs:
                       intent.action == Intent.ACTION_TIMEZONE_CHANGED ||
                       intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
                       AdhanNativeHelper.rescheduleStored(context)
+                      return
+                  }
+                  val svc = Intent(context, AdhanPlayerService::class.java).apply {
+                      putExtra("id", intent.getIntExtra("id", 101))
+                      putExtra("title", intent.getStringExtra("title") ?: "Quran Flow")
+                      putExtra("body", intent.getStringExtra("body") ?: "")
+                      putExtra("isSubuh", intent.getBooleanExtra("isSubuh", false))
+                  }
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      context.startForegroundService(svc)
+                  } else {
+                      context.startService(svc)
                   }
               }
           }
