@@ -251,9 +251,11 @@ jobs:
           svc_code = pkg_line + "\n" + textwrap.dedent("""
           import android.app.*
           import android.content.*
-          import android.media.*
           import android.os.*
           import androidx.core.app.NotificationCompat
+          import io.flutter.FlutterInjector
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.embedding.engine.dart.DartExecutor
 
           class AdhanAlarmReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
@@ -268,8 +270,8 @@ jobs:
 
           class AdhanPlayerService : Service() {
               companion object {
-                  var activePlayer: MediaPlayer? = null
-                  const val CHANNEL_ID = "quran_flow_adhan_alarm_v5"
+                  var bgEngine: FlutterEngine? = null
+                  const val CHANNEL_ID = "quran_flow_adhan_alarm_v6"
               }
 
               override fun onBind(intent: Intent?): IBinder? = null
@@ -298,42 +300,34 @@ jobs:
                   startForeground(id, notif)
 
                   if (intent?.action == "STOP_ADHAN_ACTION") {
-                      try { activePlayer?.stop(); activePlayer?.release() } catch (_: Exception) {}
-                      activePlayer = null
+                      try { bgEngine?.destroy() } catch (_: Exception) {}
+                      bgEngine = null
                       stopForeground(STOP_FOREGROUND_REMOVE)
                       stopSelf()
                       return START_NOT_STICKY
                   }
 
                   try {
-                      activePlayer?.release()
-                      val resId = resources.getIdentifier(if (isSubuh) "adzan_subuh" else "adzan_reguler", "raw", packageName)
-                      if (resId != 0) {
-                          val afd = resources.openRawResourceFd(resId)
-                          if (afd != null) {
-                              val mp = MediaPlayer()
-                              mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                              mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                              afd.close()
-                              mp.setVolume(1.0f, 1.0f)
-                              mp.setOnCompletionListener {
-                                  try { it.release() } catch (_: Exception) {}
-                                  activePlayer = null
-                                  stopForeground(STOP_FOREGROUND_REMOVE)
-                                  stopSelf()
-                              }
-                              mp.prepare()
-                              activePlayer = mp
-                              mp.start()
-                          }
-                      }
+                      bgEngine?.destroy()
+                      val loader = FlutterInjector.instance().flutterLoader()
+                      loader.startInitialization(applicationContext)
+                      loader.ensureInitializationComplete(applicationContext, null)
+                      val engine = FlutterEngine(applicationContext)
+                      val entrypoint = DartExecutor.DartEntrypoint(loader.findAppBundlePath(), "playAdhanFromNotification")
+                      engine.dartExecutor.executeDartEntrypoint(entrypoint, listOf(if (isSubuh) "subuh" else "reguler"))
+                      bgEngine = engine
                   } catch (_: Exception) {}
                   return START_NOT_STICKY
+              }
+
+              override fun onDestroy() {
+                  try { bgEngine?.destroy() } catch (_: Exception) {}
+                  bgEngine = null
+                  super.onDestroy()
               }
           }
           """)
           open(os.path.join(kt_dir, "AdhanPlayerService.kt"), "w").write(svc_code)
-
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Quran Flow\"", s, count=1)
