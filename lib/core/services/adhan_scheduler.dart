@@ -299,8 +299,6 @@ class AdhanScheduler {
     final lng = prefs.getDouble('saved_lng') ?? 106.7835;
     final now = DateTime.now();
 
-    final nativeSchedules = <Map<String, dynamic>>[];
-
     for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
       final targetDate = now.add(Duration(days: dayOffset));
       final pt = dayOffset == 0 ? todayTimes : computePrayerTimes(lat, lng, date: targetDate);
@@ -323,13 +321,17 @@ class AdhanScheduler {
         final time = item['time'] as DateTime;
         if (time.isAfter(now)) {
           if (mode == 'adzan') {
-            nativeSchedules.add({
-              'id': alarmId,
-              'triggerAtMillis': time.millisecondsSinceEpoch,
-              'title': '${AppLang.t('notif_title')}: $labelName',
-              'body': AppLang.t('notif_body'),
-              'isSubuh': keyName == 'Subuh',
-            });
+            if (Platform.isAndroid) {
+              try {
+                await _nativeChannel.invokeMethod('scheduleTest5s', {
+                  'id': alarmId,
+                  'triggerAtMillis': time.millisecondsSinceEpoch,
+                  'title': '${AppLang.t('notif_title')}: $labelName',
+                  'body': AppLang.t('notif_body'),
+                  'isSubuh': keyName == 'Subuh',
+                });
+              } catch (_) {}
+            }
           } else {
             try {
               await _notifications.zonedSchedule(
@@ -345,15 +347,6 @@ class AdhanScheduler {
           }
         }
       }
-    }
-
-    if (Platform.isAndroid) {
-      try {
-        await _nativeChannel.invokeMethod('scheduleAlarms', {
-          'alarms': nativeSchedules,
-          'stopLabel': AppLang.t('stop'),
-        });
-      } catch (_) {}
     }
   }
 
