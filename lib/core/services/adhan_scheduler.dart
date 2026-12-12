@@ -39,27 +39,17 @@ class AdhanScheduler {
       final dir = await getApplicationSupportDirectory();
       final regFile = File('${dir.path}/adzan_reguler.mp3');
       final subFile = File('${dir.path}/adzan_subuh.mp3');
-      
+
       if (!await regFile.exists() || await regFile.length() == 0) {
-        try {
-          final data = await rootBundle.load('assets/audio/adzan_reguler.mp3');
-          await regFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
-        } catch (_) {
-          final data = await rootBundle.load('assets/audio/adzan_reguler.mp3');
-          await regFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
-        }
+        final data = await rootBundle.load('assets/audio/adzan_reguler.mp3');
+        await regFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
       }
-      
+
       if (!await subFile.exists() || await subFile.length() == 0) {
-        try {
-          final data = await rootBundle.load('assets/audio/adzan_subuh.mp3');
-          await subFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
-        } catch (_) {
-          final data = await rootBundle.load('assets/audio/adzan_subuh.mp3');
-          await subFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
-        }
+        final data = await rootBundle.load('assets/audio/adzan_subuh.mp3');
+        await subFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
       }
-      
+
       _regulerAudioPath = regFile.path;
       _subuhAudioPath = subFile.path;
     } catch (_) {}
@@ -85,7 +75,6 @@ class AdhanScheduler {
       }
     } catch (_) {}
   }
-  
   static Future<void> init() async {
     tz.initializeTimeZones();
     try {
@@ -134,6 +123,14 @@ class AdhanScheduler {
     _startPrayerTimeWatchdog();
   }
 
+  static Future<bool> areNotificationsEnabled() async {
+    if (!Platform.isAndroid) return true;
+    final androidPlugin = _notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin == null) return true;
+    return await androidPlugin.areNotificationsEnabled() ?? true;
+  }
+
   static Future<bool> requestNotificationAndAlarmPermissions() async {
     if (!Platform.isAndroid) return true;
     final androidPlugin = _notifications
@@ -160,7 +157,6 @@ class AdhanScheduler {
     final pt = computePrayerTimes(lat, lng);
     await scheduleAllPrayers(pt);
   }
-  
   static void _startPrayerTimeWatchdog() {
     _alarmWatchdogTimer?.cancel();
     _alarmWatchdogTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
@@ -183,7 +179,7 @@ class AdhanScheduler {
         final key = '${now.year}-${now.month}-${now.day}-$name';
         if (diffSec >= 0 && diffSec <= 10 && _lastTriggeredKey != key) {
           _lastTriggeredKey = key;
-          final mode = prefs.getString('prayer_mode_$name') ?? 'adzan';
+          final mode = prefs.getString('prayer_mode_$name') ?? 'silent';
           if (mode == 'adzan') {
             await playFullAdhanAudio(isSubuh: name == 'Subuh');
           }
@@ -266,7 +262,6 @@ class AdhanScheduler {
     final pt = computePrayerTimes(lat, lng);
     await scheduleAllPrayers(pt);
   }
-  
   static NotificationDetails _detailsForMode(String mode) {
     if (mode == 'silent') {
       return const NotificationDetails(
@@ -297,10 +292,8 @@ class AdhanScheduler {
 
   static Future<void> scheduleAllPrayers(PrayerTimes todayTimes) async {
     await _prepareAdhanAudioFiles();
-    
-    // Hapus notifikasi Flutter lama agar tidak bentrok
     await _notifications.cancelAll();
-    
+
     final prefs = await SharedPreferences.getInstance();
     final lat = prefs.getDouble('saved_lat') ?? -6.2446;
     final lng = prefs.getDouble('saved_lng') ?? 106.7835;
@@ -308,11 +301,10 @@ class AdhanScheduler {
 
     final nativeSchedules = <Map<String, dynamic>>[];
 
-    // Siapkan jadwal 2 hari ke depan
     for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
       final targetDate = now.add(Duration(days: dayOffset));
       final pt = dayOffset == 0 ? todayTimes : computePrayerTimes(lat, lng, date: targetDate);
-      
+
       final items = [
         {'id': 101 + dayOffset * 10, 'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': pt.fajr},
         {'id': 102 + dayOffset * 10, 'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': pt.dhuhr},
@@ -325,12 +317,11 @@ class AdhanScheduler {
         final alarmId = item['id'] as int;
         final keyName = item['key'] as String;
         final labelName = item['label'] as String;
-        final mode = prefs.getString('prayer_mode_$keyName') ?? 'adzan';
+        final mode = prefs.getString('prayer_mode_$keyName') ?? 'silent';
         if (mode == 'off') continue;
 
         final time = item['time'] as DateTime;
         if (time.isAfter(now)) {
-          // JIKA MODE ADZAN, MASUKKAN KE JADWAL KOTLIN
           if (mode == 'adzan') {
             nativeSchedules.add({
               'id': alarmId,
@@ -339,9 +330,7 @@ class AdhanScheduler {
               'body': AppLang.t('notif_body'),
               'isSubuh': keyName == 'Subuh',
             });
-          } 
-          // JIKA SILENT, PAKAI FLUTTER NOTIFIKASI (Getar saja)
-          else if (mode == 'silent') {
+          } else {
             try {
               await _notifications.zonedSchedule(
                 alarmId,
@@ -358,16 +347,13 @@ class AdhanScheduler {
       }
     }
 
-    // KIRIM PERINTAH KE KOTLIN UNTUK MEMBUAT ALARM
     if (Platform.isAndroid) {
       try {
         await _nativeChannel.invokeMethod('scheduleAlarms', {
           'alarms': nativeSchedules,
           'stopLabel': AppLang.t('stop'),
         });
-      } catch (e) {
-        print("Gagal kirim jadwal ke Kotlin: $e");
-      }
+      } catch (_) {}
     }
   }
 
