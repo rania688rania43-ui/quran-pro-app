@@ -323,14 +323,12 @@ class AdhanScheduler {
         final time = item['time'] as DateTime;
         if (time.isAfter(now)) {
           if (mode == 'adzan') {
-            final isSub = keyName == 'Subuh';
             nativeSchedules.add({
               'id': alarmId,
               'triggerAtMillis': time.millisecondsSinceEpoch,
               'title': '${AppLang.t('notif_title')}: $labelName',
               'body': AppLang.t('notif_body'),
-              'isSubuh': isSub,
-              'audioPath': isSub ? _subuhAudioPath : _regulerAudioPath,
+              'isSubuh': keyName == 'Subuh',
             });
           } else {
             try {
