@@ -297,7 +297,10 @@ class AdhanScheduler {
 
   static Future<void> scheduleAllPrayers(PrayerTimes todayTimes) async {
     await _prepareAdhanAudioFiles();
+    
+    // Hapus notifikasi Flutter lama agar tidak bentrok
     await _notifications.cancelAll();
+    
     final prefs = await SharedPreferences.getInstance();
     final lat = prefs.getDouble('saved_lat') ?? -6.2446;
     final lng = prefs.getDouble('saved_lng') ?? 106.7835;
@@ -305,9 +308,11 @@ class AdhanScheduler {
 
     final nativeSchedules = <Map<String, dynamic>>[];
 
+    // Siapkan jadwal 2 hari ke depan
     for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
       final targetDate = now.add(Duration(days: dayOffset));
       final pt = dayOffset == 0 ? todayTimes : computePrayerTimes(lat, lng, date: targetDate);
+      
       final items = [
         {'id': 101 + dayOffset * 10, 'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': pt.fajr},
         {'id': 102 + dayOffset * 10, 'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': pt.dhuhr},
@@ -325,6 +330,7 @@ class AdhanScheduler {
 
         final time = item['time'] as DateTime;
         if (time.isAfter(now)) {
+          // JIKA MODE ADZAN, MASUKKAN KE JADWAL KOTLIN
           if (mode == 'adzan') {
             nativeSchedules.add({
               'id': alarmId,
@@ -332,9 +338,10 @@ class AdhanScheduler {
               'title': '${AppLang.t('notif_title')}: $labelName',
               'body': AppLang.t('notif_body'),
               'isSubuh': keyName == 'Subuh',
-              'audioPath': keyName == 'Subuh' ? _subuhAudioPath : _regulerAudioPath,
             });
-          } else if (mode == 'silent') {
+          } 
+          // JIKA SILENT, PAKAI FLUTTER NOTIFIKASI (Getar saja)
+          else if (mode == 'silent') {
             try {
               await _notifications.zonedSchedule(
                 alarmId,
@@ -342,9 +349,8 @@ class AdhanScheduler {
                 AppLang.t('notif_body'),
                 tz.TZDateTime.from(time, tz.local),
                 _detailsForMode(mode),
-                androidScheduleMode: AndroidScheduleMode.alarmClock,
-                uiLocalNotificationDateInterpretation:
-                    UILocalNotificationDateInterpretation.absoluteTime,
+                androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+                uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
               );
             } catch (_) {}
           }
@@ -352,13 +358,16 @@ class AdhanScheduler {
       }
     }
 
+    // KIRIM PERINTAH KE KOTLIN UNTUK MEMBUAT ALARM
     if (Platform.isAndroid) {
       try {
         await _nativeChannel.invokeMethod('scheduleAlarms', {
           'alarms': nativeSchedules,
           'stopLabel': AppLang.t('stop'),
         });
-      } catch (_) {}
+      } catch (e) {
+        print("Gagal kirim jadwal ke Kotlin: $e");
+      }
     }
   }
 
