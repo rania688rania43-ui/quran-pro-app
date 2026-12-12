@@ -122,6 +122,7 @@ jobs:
                       obj.put("title", m["title"].toString())
                       obj.put("body", m["body"].toString())
                       obj.put("isSubuh", m["isSubuh"] == true)
+                      obj.put("audioPath", m["audioPath"]?.toString() ?: "")
                       arr.put(obj)
                   }
                   sp.edit().putString("alarms_json", arr.toString()).putString("stop_label", stopLabel).apply()
@@ -137,17 +138,18 @@ jobs:
                       val o = arr.getJSONObject(i)
                       val trig = o.getLong("triggerAtMillis")
                       if (trig > now) {
-                          scheduleSingle(ctx, am, o.getInt("id"), trig, o.getString("title"), o.getString("body"), o.getBoolean("isSubuh"))
+                          scheduleSingle(ctx, am, o.getInt("id"), trig, o.getString("title"), o.getString("body"), o.getBoolean("isSubuh"), o.optString("audioPath", ""))
                       }
                   }
               }
 
-              fun scheduleSingle(ctx: Context, am: AlarmManager, id: Int, trig: Long, title: String, body: String, isSubuh: Boolean) {
+              fun scheduleSingle(ctx: Context, am: AlarmManager, id: Int, trig: Long, title: String, body: String, isSubuh: Boolean, audioPath: String = "") {
                   val intent = Intent(ctx, AdhanAlarmReceiver::class.java).apply {
                       putExtra("id", id)
                       putExtra("title", title)
                       putExtra("body", body)
                       putExtra("isSubuh", isSubuh)
+                      putExtra("audioPath", audioPath)
                   }
                   val pi = PendingIntent.getBroadcast(
                       ctx, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -204,8 +206,9 @@ jobs:
                                   val trig = call.argument<Number>("triggerAtMillis")?.toLong() ?: (System.currentTimeMillis() + 5000L)
                                   val title = call.argument<String>("title") ?: "Adhan"
                                   val body = call.argument<String>("body") ?: ""
+                                  val audioPath = call.argument<String>("audioPath") ?: ""
                                   val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                                  AdhanNativeHelper.scheduleSingle(this, am, 999, trig, title, body, false)
+                                  AdhanNativeHelper.scheduleSingle(this, am, 999, trig, title, body, false, audioPath)
                                   result.success(true)
                               }
                               "playNow" -> {
@@ -269,6 +272,7 @@ jobs:
                       putExtra("title", intent.getStringExtra("title") ?: "Quran Flow")
                       putExtra("body", intent.getStringExtra("body") ?: "")
                       putExtra("isSubuh", intent.getBooleanExtra("isSubuh", false))
+                      putExtra("audioPath", intent.getStringExtra("audioPath") ?: "")
                   }
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                       context.startForegroundService(svc)
@@ -282,7 +286,7 @@ jobs:
               companion object {
                   var activePlayer: MediaPlayer? = null
                   var wakeLock: PowerManager.WakeLock? = null
-                  const val CHANNEL_ID = "quran_flow_adhan_alarm_v7"
+                  const val CHANNEL_ID = "quran_flow_adhan_alarm_v8"
               }
 
               override fun onBind(intent: Intent?): IBinder? = null
@@ -292,6 +296,7 @@ jobs:
                   val title = intent?.getStringExtra("title") ?: "Quran Flow"
                   val body = intent?.getStringExtra("body") ?: ""
                   val isSubuh = intent?.getBooleanExtra("isSubuh", false) ?: false
+                  val audioPath = intent?.getStringExtra("audioPath") ?: ""
 
                   val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -323,8 +328,6 @@ jobs:
                       wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QuranFlow:AdhanLock").apply {
                           acquire(5 * 60 * 1000L)
                       }
-                      val assetPath = if (isSubuh) "flutter_assets/assets/audio/adzan_subuh.mp3" else "flutter_assets/assets/audio/adzan_reguler.mp3"
-                      val afd = assets.openFd(assetPath)
                       val mp = MediaPlayer()
                       mp.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
                       mp.setAudioAttributes(
@@ -333,8 +336,15 @@ jobs:
                               .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                               .build()
                       )
-                      mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                      afd.close()
+                      val f = if (audioPath.isNotEmpty()) java.io.File(audioPath) else null
+                      if (f != null && f.exists() && f.length() > 0) {
+                          mp.setDataSource(f.absolutePath)
+                      } else {
+                          val resId = resources.getIdentifier(if (isSubuh) "adzan_subuh" else "adzan_reguler", "raw", packageName)
+                          val afd = resources.openRawResourceFd(resId)
+                          mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                          afd.close()
+                      }
                       mp.setVolume(1.0f, 1.0f)
                       mp.setOnCompletionListener {
                           cleanupPlayer()
