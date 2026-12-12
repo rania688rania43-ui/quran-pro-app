@@ -59,8 +59,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     QuranAudioService.instance.currentVerse.addListener(_onAudioVerseChanged);
     AppLang.currentCode.addListener(_onAppLanguageChanged);
   }
+  bool _isDownloadingLang = false;
+
   void _onAppLanguageChanged() {
-    if (mounted) {
+    if (mounted && !_isDownloadingLang) {
       _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false);
     }
   }
@@ -221,6 +223,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
             itemBuilder: (_, idx) {
               final lang = orderedLangs[idx];
               final code = lang['code'] as String;
+              final nativeName = lang['native'] as String;
               final isSel = code == activeCode;
               return ListTile(
                 dense: true,
@@ -229,17 +232,45 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                   backgroundColor: isSel ? _darkGreen : Colors.grey.withOpacity(0.15),
                   child: Text(code.toUpperCase(), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: isSel ? Colors.white : Colors.grey[700])),
                 ),
-                title: Text(lang['native'] as String, style: TextStyle(fontWeight: isSel ? FontWeight.bold : FontWeight.w500, color: isSel ? _darkGreen : null)),
+                title: Text(nativeName, style: TextStyle(fontWeight: isSel ? FontWeight.bold : FontWeight.w500, color: isSel ? _darkGreen : null)),
                 trailing: isSel ? const Icon(Icons.check_circle_rounded, color: _darkGreen, size: 20) : null,
                 onTap: () async {
                   Navigator.pop(ctx);
-                  await AppLang.setLanguage(code);
+                  if (!mounted) return;
+                  _isDownloadingLang = true;
+                  String statusMsg = nativeName;
+                  StateSetter? setProgressState;
+                  showDialog(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (pCtx) => StatefulBuilder(
+                      builder: (_, setDlg) {
+                        setProgressState = setDlg;
+                        return AlertDialog(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          content: Row(children: [
+                            const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: _darkGreen)),
+                            const SizedBox(width: 14),
+                            Expanded(child: Text(statusMsg, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
+                          ]),
+                        );
+                      },
+                    ),
+                  );
                   try {
+                    await AppLang.setLanguage(code);
                     await AppLang.setTranslationLanguage(code, onStatus: (msg) {
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text(msg)));
+                      statusMsg = msg;
+                      if (setProgressState != null) setProgressState!(() {});
                     });
-                  } catch (_) {}
-                  await _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false);
+                  } catch (_) {
+                  } finally {
+                    _isDownloadingLang = false;
+                    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+                  }
+                  if (mounted) {
+                    await _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false);
+                  }
                 },
               );
             },
