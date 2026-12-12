@@ -9,6 +9,13 @@ import 'features/audio_player/audio_service.dart';
 import 'features/info/app_info_page.dart';
 import 'features/mushaf/surah_list_page.dart';
 
+@pragma('vm:entry-point')
+Future<void> playAdhanFromNotification(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final isSubuh = args.isNotEmpty && args.first == 'subuh';
+  await AdhanScheduler.playFullAdhanAudio(isSubuh: isSubuh);
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppLang.init();
