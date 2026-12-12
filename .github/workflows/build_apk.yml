@@ -72,6 +72,7 @@ jobs:
           db.commit()
           db.close()
           '
+
       - name: Bangkitkan Android + Ikon Quran Flow & Audio Raw
         run: |
           flutter create --platforms=android .
@@ -83,6 +84,7 @@ jobs:
           [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
           [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://android.com" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
+          
           python3 -c '
           import os, glob, textwrap
 
@@ -165,6 +167,7 @@ jobs:
           """)
           open(os.path.join(kt_dir, "AdhanNativeHelper.kt"), "w").write(helper_code)
           '
+
       - name: Tulis MainActivity & AdhanPlayerService (ForegroundService)
         run: |
           python3 -c '
@@ -240,6 +243,7 @@ jobs:
           """)
           open(kt_path, "w").write(main_code)
           '
+
       - name: Tulis AdhanPlayerService, AndroidManifest & Rakit APK Release
         run: |
           python3 -c '
@@ -323,27 +327,32 @@ jobs:
                       wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QuranFlow:AdhanLock").apply {
                           acquire(5 * 60 * 1000L)
                       }
-                      val assetPath = if (isSubuh) "flutter_assets/assets/audio/adzan_subuh.mp3" else "flutter_assets/assets/audio/adzan_reguler.mp3"
-                      val afd = assets.openFd(assetPath)
-                      val mp = MediaPlayer()
-                      mp.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
-                      mp.setAudioAttributes(
-                          AudioAttributes.Builder()
-                              .setUsage(AudioAttributes.USAGE_MEDIA)
-                              .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                              .build()
-                      )
-                      mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                      afd.close()
-                      mp.setVolume(1.0f, 1.0f)
-                      mp.setOnCompletionListener {
-                          cleanupPlayer()
-                          stopForeground(STOP_FOREGROUND_REMOVE)
-                          stopSelf()
+                      
+                      val resId = resources.getIdentifier(if (isSubuh) "adzan_subuh" else "adzan_reguler", "raw", packageName)
+                      if (resId != 0) {
+                          val afd = resources.openRawResourceFd(resId)
+                          if (afd != null) {
+                              val mp = MediaPlayer()
+                              mp.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+                              mp.setAudioAttributes(
+                                  AudioAttributes.Builder()
+                                      .setUsage(AudioAttributes.USAGE_MEDIA)
+                                      .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                      .build()
+                              )
+                              mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                              afd.close()
+                              mp.setVolume(1.0f, 1.0f)
+                              mp.setOnCompletionListener {
+                                  cleanupPlayer()
+                                  stopForeground(STOP_FOREGROUND_REMOVE)
+                                  stopSelf()
+                              }
+                              mp.prepare()
+                              activePlayer = mp
+                              mp.start()
+                          }
                       }
-                      mp.prepare()
-                      activePlayer = mp
-                      mp.start()
                   } catch (_: Exception) {}
                   return START_NOT_STICKY
               }
