@@ -313,11 +313,15 @@ jobs:
                       .setContentIntent(openIntent).setDeleteIntent(stopIntent)
                       .addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent)
                       .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM).setAutoCancel(true).build()
-                  startForeground(id, notif)
-
+                  try {
+                      startForeground(id, notif)
+                  } catch (_: Exception) {
+                      nm.notify(id, notif)
+                  }
                   if (intent?.action == "STOP_ADHAN_ACTION") {
                       cleanupPlayer()
-                      stopForeground(STOP_FOREGROUND_REMOVE)
+                      nm.cancel(id)
+                      try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
                       stopSelf()
                       return START_NOT_STICKY
                   }
