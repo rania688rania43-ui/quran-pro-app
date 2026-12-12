@@ -1,5 +1,6 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/localization/app_lang.dart';
 import 'core/services/adhan_scheduler.dart';
@@ -18,13 +19,16 @@ Future<void> playAdhanFromNotification(List<String> args) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    systemNavigationBarColor: Color(0xFF1E5641),
+    systemNavigationBarIconBrightness: Brightness.light,
+  ));
   await AppLang.init();
   await TajwidHelper.loadRulePrefs();
   final prefs = await SharedPreferences.getInstance();
   final accepted = prefs.getBool('privacy_accepted_v1') ?? false;
   runApp(QuranProApp(initialAccepted: accepted));
 }
-
 class QuranProApp extends StatefulWidget {
   final bool initialAccepted;
   const QuranProApp({super.key, required this.initialAccepted});
