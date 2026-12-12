@@ -24,9 +24,10 @@ class AdhanScheduler {
   static String _regulerAudioPath = '';
   static String _subuhAudioPath = '';
   static bool _tzInitialized = false;
+  static int _lastScheduledMinute = -1;
 
-  static const String _chAlarm = 'adhan_v13_alarm_fix';
-  static const String _chSilent = 'adhan_v13_silent_fix';
+  static const String _chAlarm = 'adhan_v15_alarm_sync';
+  static const String _chSilent = 'adhan_v15_silent_sync';
 
   static String _detectLocalTzName() {
     final offsetHours = DateTime.now().timeZoneOffset.inHours;
@@ -44,6 +45,18 @@ class AdhanScheduler {
       tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
     }
     _tzInitialized = true;
+  }
+
+  static DateTime _syncWithDeviceClock(DateTime rawTime, DateTime baseDate) {
+    final local = rawTime.toLocal();
+    return DateTime(
+      baseDate.year,
+      baseDate.month,
+      baseDate.day,
+      local.hour,
+      local.minute,
+      0,
+    );
   }
 
   static Future<void> _prepareAdhanAudioFiles() async {
@@ -74,9 +87,14 @@ class AdhanScheduler {
       await _bgAdhanPlayer.setVolume(1.0);
       final file = isSubuh ? 'audio/adzan_subuh.mp3' : 'audio/adzan_reguler.mp3';
       await _bgAdhanPlayer.play(AssetSource(file));
-    } catch (_) {}
+    } catch (_) {
+      if (Platform.isAndroid) {
+        try {
+          await _nativeChannel.invokeMethod('playNow', {'isSubuh': isSubuh});
+        } catch (_) {}
+      }
+    }
   }
-
   static Future<void> stopFullAdhanAudio() async {
     try {
       await _bgAdhanPlayer.stop();
@@ -87,6 +105,7 @@ class AdhanScheduler {
       }
     } catch (_) {}
   }
+
   static Future<void> init() async {
     _startPrayerTimeWatchdog();
     _ensureTzInitialized();
@@ -110,7 +129,7 @@ class AdhanScheduler {
     if (androidPlugin != null) {
       await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
         _chAlarm,
-        'Alarm Pengingat Shalat (Fix)',
+        'Alarm Pengingat Shalat',
         description: 'Nada alarm standar HP saat masuk waktu shalat',
         importance: Importance.max,
         playSound: true,
@@ -166,26 +185,35 @@ class AdhanScheduler {
   }
   static void _startPrayerTimeWatchdog() {
     _alarmWatchdogTimer?.cancel();
-    _alarmWatchdogTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
+    _alarmWatchdogTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
       final prefs = await SharedPreferences.getInstance();
       final lat = prefs.getDouble('saved_lat') ?? -6.2446;
       final lng = prefs.getDouble('saved_lng') ?? 106.7835;
       final now = DateTime.now();
+
+      if (_lastScheduledMinute != now.minute && now.second == 0) {
+        _lastScheduledMinute = now.minute;
+        final ptSync = computePrayerTimes(lat, lng, date: now);
+        await scheduleAllPrayers(ptSync);
+      }
+
       final pt = computePrayerTimes(lat, lng, date: now);
       final map = [
-        {'id': 201, 'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': pt.fajr},
-        {'id': 202, 'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': pt.dhuhr},
-        {'id': 203, 'key': 'Ashar', 'label': AppLang.t('p_ashar'), 'time': pt.asr},
-        {'id': 204, 'key': 'Maghrib', 'label': AppLang.t('p_maghrib'), 'time': pt.maghrib},
-        {'id': 205, 'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': pt.isha},
+        {'id': 201, 'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': _syncWithDeviceClock(pt.fajr, now)},
+        {'id': 202, 'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': _syncWithDeviceClock(pt.dhuhr, now)},
+        {'id': 203, 'key': 'Ashar', 'label': AppLang.t('p_ashar'), 'time': _syncWithDeviceClock(pt.asr, now)},
+        {'id': 204, 'key': 'Maghrib', 'label': AppLang.t('p_maghrib'), 'time': _syncWithDeviceClock(pt.maghrib, now)},
+        {'id': 205, 'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': _syncWithDeviceClock(pt.isha, now)},
       ];
+
       for (final entry in map) {
         final name = entry['key'] as String;
         final label = entry['label'] as String;
         final t = entry['time'] as DateTime;
-        final diffSec = now.difference(t).inSeconds;
-        final key = '${now.year}-${now.month}-${now.day}-$name';
-        if (diffSec >= 0 && diffSec <= 10 && _lastTriggeredKey != key) {
+        final isSameMinute = now.hour == t.hour && now.minute == t.minute;
+        final key = '${now.year}-${now.month}-${now.day}-$name-${t.hour}:${t.minute}';
+
+        if (isSameMinute && now.second <= 15 && _lastTriggeredKey != key) {
           _lastTriggeredKey = key;
           final mode = prefs.getString('prayer_mode_$name') ?? 'silent';
           if (mode == 'off') continue;
@@ -238,7 +266,6 @@ class AdhanScheduler {
     } catch (_) {}
     return null;
   }
-
   static Future<void> syncLocationAndSchedule({bool forceGps = false, BuildContext? context}) async {
     final prefs = await SharedPreferences.getInstance();
     double lat = prefs.getDouble('saved_lat') ?? -6.2446;
@@ -279,6 +306,7 @@ class AdhanScheduler {
     final pt = computePrayerTimes(lat, lng);
     await scheduleAllPrayers(pt);
   }
+
   static NotificationDetails _detailsForMode(String mode) {
     if (mode == 'silent') {
       return const NotificationDetails(
@@ -323,11 +351,11 @@ class AdhanScheduler {
       final pt = dayOffset == 0 ? todayTimes : computePrayerTimes(lat, lng, date: targetDate);
 
       final items = [
-        {'id': 101 + dayOffset * 10, 'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': pt.fajr},
-        {'id': 102 + dayOffset * 10, 'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': pt.dhuhr},
-        {'id': 103 + dayOffset * 10, 'key': 'Ashar', 'label': AppLang.t('p_ashar'), 'time': pt.asr},
-        {'id': 104 + dayOffset * 10, 'key': 'Maghrib', 'label': AppLang.t('p_maghrib'), 'time': pt.maghrib},
-        {'id': 105 + dayOffset * 10, 'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': pt.isha},
+        {'id': 101 + dayOffset * 10, 'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': _syncWithDeviceClock(pt.fajr, targetDate)},
+        {'id': 102 + dayOffset * 10, 'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': _syncWithDeviceClock(pt.dhuhr, targetDate)},
+        {'id': 103 + dayOffset * 10, 'key': 'Ashar', 'label': AppLang.t('p_ashar'), 'time': _syncWithDeviceClock(pt.asr, targetDate)},
+        {'id': 104 + dayOffset * 10, 'key': 'Maghrib', 'label': AppLang.t('p_maghrib'), 'time': _syncWithDeviceClock(pt.maghrib, targetDate)},
+        {'id': 105 + dayOffset * 10, 'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': _syncWithDeviceClock(pt.isha, targetDate)},
       ];
 
       for (final item in items) {
