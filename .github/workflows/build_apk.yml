@@ -251,11 +251,9 @@ jobs:
           svc_code = pkg_line + "\n" + textwrap.dedent("""
           import android.app.*
           import android.content.*
+          import android.media.*
           import android.os.*
           import androidx.core.app.NotificationCompat
-          import io.flutter.FlutterInjector
-          import io.flutter.embedding.engine.FlutterEngine
-          import io.flutter.embedding.engine.dart.DartExecutor
 
           class AdhanAlarmReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
@@ -282,8 +280,9 @@ jobs:
 
           class AdhanPlayerService : Service() {
               companion object {
-                  var bgEngine: FlutterEngine? = null
-                  const val CHANNEL_ID = "quran_flow_adhan_alarm_v6"
+                  var activePlayer: MediaPlayer? = null
+                  var wakeLock: PowerManager.WakeLock? = null
+                  const val CHANNEL_ID = "quran_flow_adhan_alarm_v7"
               }
 
               override fun onBind(intent: Intent?): IBinder? = null
@@ -312,29 +311,52 @@ jobs:
                   startForeground(id, notif)
 
                   if (intent?.action == "STOP_ADHAN_ACTION") {
-                      try { bgEngine?.destroy() } catch (_: Exception) {}
-                      bgEngine = null
+                      cleanupPlayer()
                       stopForeground(STOP_FOREGROUND_REMOVE)
                       stopSelf()
                       return START_NOT_STICKY
                   }
 
                   try {
-                      bgEngine?.destroy()
-                      val loader = FlutterInjector.instance().flutterLoader()
-                      loader.startInitialization(applicationContext)
-                      loader.ensureInitializationComplete(applicationContext, null)
-                      val engine = FlutterEngine(applicationContext)
-                      val entrypoint = DartExecutor.DartEntrypoint(loader.findAppBundlePath(), "playAdhanFromNotification")
-                      engine.dartExecutor.executeDartEntrypoint(entrypoint, listOf(if (isSubuh) "subuh" else "reguler"))
-                      bgEngine = engine
+                      cleanupPlayer()
+                      val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                      wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QuranFlow:AdhanLock").apply {
+                          acquire(5 * 60 * 1000L)
+                      }
+                      val assetPath = if (isSubuh) "flutter_assets/assets/audio/adzan_subuh.mp3" else "flutter_assets/assets/audio/adzan_reguler.mp3"
+                      val afd = assets.openFd(assetPath)
+                      val mp = MediaPlayer()
+                      mp.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+                      mp.setAudioAttributes(
+                          AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_MEDIA)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                              .build()
+                      )
+                      mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                      afd.close()
+                      mp.setVolume(1.0f, 1.0f)
+                      mp.setOnCompletionListener {
+                          cleanupPlayer()
+                          stopForeground(STOP_FOREGROUND_REMOVE)
+                          stopSelf()
+                      }
+                      mp.prepare()
+                      activePlayer = mp
+                      mp.start()
                   } catch (_: Exception) {}
                   return START_NOT_STICKY
               }
 
+              private fun cleanupPlayer() {
+                  try { activePlayer?.stop(); activePlayer?.release() } catch (_: Exception) {}
+                  activePlayer = null
+                  try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
+                  wakeLock = null
+              }
+
               override fun onDestroy() {
-                  try { bgEngine?.destroy() } catch (_: Exception) {}
-                  bgEngine = null
+                  cleanupPlayer()
                   super.onDestroy()
               }
           }
