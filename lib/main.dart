@@ -29,6 +29,7 @@ Future<void> main() async {
   final accepted = prefs.getBool('privacy_accepted_v1') ?? false;
   runApp(QuranProApp(initialAccepted: accepted));
 }
+
 class QuranProApp extends StatefulWidget {
   final bool initialAccepted;
   const QuranProApp({super.key, required this.initialAccepted});
@@ -52,7 +53,7 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
 
   Future<void> _initBackgroundServices() async {
     try {
-      await AdhanScheduler.init().timeout(const Duration(seconds: 4));
+      await AdhanScheduler.init();
     } catch (_) {}
     try {
       await AudioService.init(
