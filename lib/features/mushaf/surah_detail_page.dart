@@ -757,9 +757,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       spans.add(_buildAyahEndOrnament(v.verseNumber, primary, _arabicFontSize));
     }
 
-    final stripeColor = isDark ? Colors.white.withOpacity(0.03) : const Color(0xFFF2ECE0);
-    final richText = TextSpan(children: spans);
-
     return _buildLeftScrollbar(
       child: SingleChildScrollView(
         controller: _scrollController,
@@ -769,15 +766,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildSurahHeader(),
-            CustomPaint(
-              painter: _MushafLineStripePainter(textSpan: richText, stripeColor: stripeColor, horizontalPadding: 18),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-                child: RichText(
-                  textAlign: TextAlign.right,
-                  textDirection: TextDirection.rtl,
-                  text: richText,
-                ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              child: Text.rich(
+                TextSpan(children: spans),
+                textAlign: TextAlign.right,
+                textDirection: TextDirection.rtl,
               ),
             ),
             _buildNextSurahFooter(primary),
@@ -946,31 +940,3 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   }
 }
 
-class _MushafLineStripePainter extends CustomPainter {
-  final TextSpan textSpan;
-  final Color stripeColor;
-  final double horizontalPadding;
-
-  _MushafLineStripePainter({required this.textSpan, required this.stripeColor, required this.horizontalPadding});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final maxW = (size.width - horizontalPadding * 2).clamp(1.0, double.infinity);
-    final tp = TextPainter(text: textSpan, textAlign: TextAlign.right, textDirection: TextDirection.rtl);
-    tp.layout(maxWidth: maxW);
-    final lines = tp.computeLineMetrics();
-    final paint = Paint()..color = stripeColor;
-    double y = 4.0;
-    for (int i = 0; i < lines.length; i++) {
-      final h = lines[i].height;
-      if (i.isOdd) {
-        canvas.drawRect(Rect.fromLTWH(0, y, size.width, h), paint);
-      }
-      y += h;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _MushafLineStripePainter oldDelegate) =>
-      oldDelegate.stripeColor != stripeColor || oldDelegate.textSpan != textSpan;
-}
