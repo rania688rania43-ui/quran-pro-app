@@ -15,7 +15,7 @@ class PrayerQiblaPage extends StatefulWidget {
   State<PrayerQiblaPage> createState() => _PrayerQiblaPageState();
 }
 
-class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
+class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingObserver {
   double _lat = -6.2446;
   double _lng = 106.7835;
   String _cityName = '';
@@ -25,22 +25,31 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   DateTime _now = DateTime.now();
 
   Map<String, String> _modes = {
-    'Subuh': 'adzan',
-    'Dzuhur': 'adzan',
-    'Ashar': 'adzan',
-    'Maghrib': 'adzan',
-    'Isya': 'adzan',
+    'Subuh': 'silent',
+    'Dzuhur': 'silent',
+    'Ashar': 'silent',
+    'Maghrib': 'silent',
+    'Isya': 'silent',
   };
 
   static const Color _darkGreen = Color(0xFF1E5641);
+  static const Color _goldText = Color(0xFFFFD54F);
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadSavedDataAndMaybeAskLocation();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkAndSyncLocation(askIfDenied: false);
+    }
   }
 
   Future<void> _loadSavedDataAndMaybeAskLocation() async {
@@ -51,26 +60,63 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       _lng = prefs.getDouble('saved_lng') ?? 106.7835;
       _cityName = prefs.getString('saved_city_name') ?? '';
       for (final k in _modes.keys) {
-        _modes[k] = prefs.getString('prayer_mode_$k') ?? 'adzan';
+        _modes[k] = prefs.getString('prayer_mode_$k') ?? 'silent';
       }
     });
+    await _checkAndSyncLocation(askIfDenied: true);
+  }
 
+  Future<void> _checkAndSyncLocation({required bool askIfDenied}) async {
     final perm = await Geolocator.checkPermission();
     if (perm == LocationPermission.whileInUse || perm == LocationPermission.always) {
       await _refreshGps(forceGps: false);
-    } else if (perm == LocationPermission.denied && mounted) {
-      _showLocationDisclosureDialog();
+    } else if (askIfDenied && mounted) {
+      _showLocationDisclosureDialog(isForever: perm == LocationPermission.deniedForever);
     }
   }
 
-  void _showLocationDisclosureDialog() {
+  void _showLocationDisclosureDialog({bool isForever = false}) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Informasi', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Informasi Lokasi', style: TextStyle(fontWeight: FontWeight.bold)),
         content: const Text(
-          'Aplikasi ini membutuhkan izin Lokasi agar dapat menghitung jadwal shalat dengan tepat sesuai lokasi Anda berada.',
+          'Aplikasi ini membutuhkan izin Lokasi agar dapat menghitung jadwal shalat dengan tepat sesuai wilayah Anda berada.',
+          style: TextStyle(height: 1.45),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'))),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              if (isForever) {
+                await Geolocator.openAppSettings();
+              } else {
+                final res = await Geolocator.requestPermission();
+                if (res == LocationPermission.whileInUse || res == LocationPermission.always) {
+                  await _refreshGps(forceGps: true);
+                }
+              }
+            },
+            child: Text(
+              isForever ? 'Buka Pengaturan' : AppLang.t('continue_read'),
+              style: const TextStyle(fontWeight: FontWeight.bold, color: _darkGreen),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showNotificationPermissionDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Izin Notifikasi', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: const Text(
+          'Izin Notifikasi masih nonaktif. Aktifkan izin notifikasi di pengaturan aplikasi agar pengingat dan suara adzan dapat muncul tepat waktu.',
           style: TextStyle(height: 1.45),
         ),
         actions: [
@@ -78,16 +124,24 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              _refreshGps(forceGps: true);
+              AdhanScheduler.openBatteryAndAlarmSettings();
             },
-            child: Text(AppLang.t('continue_read'), style: const TextStyle(fontWeight: FontWeight.bold, color: _darkGreen)),
+            child: const Text('Buka Pengaturan', style: TextStyle(fontWeight: FontWeight.bold, color: _darkGreen)),
           ),
         ],
       ),
     );
   }
+
   Future<void> _refreshGps({bool forceGps = true}) async {
     if (_isSyncing) return;
+    if (forceGps) {
+      final perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        if (mounted) _showLocationDisclosureDialog(isForever: perm == LocationPermission.deniedForever);
+        return;
+      }
+    }
     setState(() => _isSyncing = true);
     await AdhanScheduler.syncLocationAndSchedule(forceGps: forceGps, context: context);
     final prefs = await SharedPreferences.getInstance();
@@ -101,8 +155,12 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   }
 
   Future<void> _setPrayerMode(String prayerKey, String mode) async {
-    if (mode == 'adzan' || mode == 'alarm') {
-      await AdhanScheduler.requestNotificationAndAlarmPermissions();
+    if (mode != 'off') {
+      final granted = await AdhanScheduler.requestNotificationAndAlarmPermissions();
+      final enabled = await AdhanScheduler.areNotificationsEnabled();
+      if ((!granted || !enabled) && mounted) {
+        _showNotificationPermissionDialog();
+      }
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('prayer_mode_$prayerKey', mode);
@@ -113,7 +171,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
   }
 
   void _showModeSelector(String prayerKey, String prayerLabel) {
-    final current = _modes[prayerKey] ?? 'adzan';
+    final current = _modes[prayerKey] ?? 'silent';
     final opts = [
       {'val': 'adzan', 'label': AppLang.t('mode_adzan')},
       {'val': 'alarm', 'label': AppLang.t('mode_alarm')},
@@ -157,6 +215,16 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
+  String _formatElapsedText(Duration elapsed) {
+    final totalMin = elapsed.inMinutes;
+    if (totalMin <= 0) return 'Baru saja masuk';
+    final h = totalMin ~/ 60;
+    final m = totalMin % 60;
+    if (h > 0 && m > 0) return '$h jam $m menit yang lalu';
+    if (h > 0) return '$h jam yang lalu';
+    return '$totalMin menit yang lalu';
+  }
+
   String _formatHijriDate(DateTime dt) {
     final h = HijriCalendar.fromDate(dt);
     const months = [
@@ -170,9 +238,11 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticker.cancel();
     super.dispose();
   }
+
   IconData _modeIcon(String mode) {
     switch (mode) {
       case 'adzan':
@@ -201,7 +271,10 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
 
   Widget _buildBody(Color primary) {
     final pt = AdhanScheduler.computePrayerTimes(_lat, _lng, date: _now);
+    final yesterdayPt = AdhanScheduler.computePrayerTimes(_lat, _lng, date: _now.subtract(const Duration(days: 1)));
+    final tomorrowPt = AdhanScheduler.computePrayerTimes(_lat, _lng, date: _now.add(const Duration(days: 1)));
     final imsakTime = pt.fajr.subtract(const Duration(minutes: 10));
+
     final list = [
       {'key': 'Imsak', 'label': AppLang.t('p_imsak'), 'time': imsakTime, 'hasBell': false},
       {'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': pt.fajr, 'hasBell': true},
@@ -212,25 +285,46 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
       {'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': pt.isha, 'hasBell': true},
     ];
 
-    Map<String, dynamic> nextPrayer = list[1];
-    DateTime nextTime = (list[1]['time'] as DateTime).add(const Duration(days: 1));
-    for (final item in list) {
-      if (item['key'] == 'Imsak' || item['key'] == 'Terbit') continue;
-      final t = item['time'] as DateTime;
-      if (t.isAfter(_now)) {
-        nextPrayer = item;
-        nextTime = t;
+    final fivePrayers = [
+      {'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': pt.fajr},
+      {'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': pt.dhuhr},
+      {'key': 'Ashar', 'label': AppLang.t('p_ashar'), 'time': pt.asr},
+      {'key': 'Maghrib', 'label': AppLang.t('p_maghrib'), 'time': pt.maghrib},
+      {'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': pt.isha},
+    ];
+
+    Map<String, dynamic> activePrayer = {'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': yesterdayPt.isha};
+    Map<String, dynamic> nextPrayer = {'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': tomorrowPt.fajr};
+
+    for (int i = 0; i < fivePrayers.length; i++) {
+      final t = fivePrayers[i]['time'] as DateTime;
+      if (_now.isBefore(t)) {
+        nextPrayer = fivePrayers[i];
+        activePrayer = i == 0
+            ? {'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': yesterdayPt.isha}
+            : fivePrayers[i - 1];
         break;
       }
+      if (i == fivePrayers.length - 1) {
+        activePrayer = fivePrayers[i];
+        nextPrayer = {'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': tomorrowPt.fajr};
+      }
     }
-    final diff = nextTime.difference(_now);
+
+    final activeStart = activePrayer['time'] as DateTime;
+    final nextStart = nextPrayer['time'] as DateTime;
+    final totalSpan = nextStart.difference(activeStart);
+    final elapsed = _now.difference(activeStart);
+    final remaining = nextStart.difference(_now);
+    final isFirstHalf = elapsed.inSeconds < (totalSpan.inSeconds ~/ 2);
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
+            color: _darkGreen,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -256,27 +350,28 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
               ]),
               const SizedBox(height: 4),
               Text(_formatHijriDate(_now), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
-              const Divider(color: Colors.white24, height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(AppLang.t('next_prayer'), style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                    Text(
-                      '${nextPrayer['label']} • ${_fmtTime(nextTime)}',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-                    ),
-                  ]),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(color: Colors.white.withOpacity(0.16), borderRadius: BorderRadius.circular(12)),
-                    child: Text(
-                      '-${_formatCountdown(diff)}',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                    ),
-                  ),
-                ],
-              ),
+              const Divider(color: Colors.white24, height: 22),
+              if (isFirstHalf) ...[
+                Text(
+                  'Waktu ${activePrayer['label']} sudah lewat',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _formatElapsedText(elapsed),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                ),
+              ] else ...[
+                Text(
+                  'Menuju waktu ${nextPrayer['label']}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _formatCountdown(remaining),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22, letterSpacing: 1.0),
+                ),
+              ],
             ],
           ),
         ),
@@ -286,41 +381,65 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
           final label = item['label'] as String;
           final time = item['time'] as DateTime;
           final hasBell = item['hasBell'] as bool;
-          final mode = _modes[key] ?? 'adzan';
-          final isNext = nextPrayer['key'] == key;
+          final mode = _modes[key] ?? 'silent';
+          final isActiveRow = activePrayer['key'] == key;
+          final isAdzan = mode == 'adzan';
+          final textColor = isActiveRow ? _goldText : Colors.white;
 
-          return Card(
+          return Container(
             margin: const EdgeInsets.only(bottom: 8),
-            shape: RoundedRectangleBorder(
+            decoration: BoxDecoration(
+              color: _darkGreen,
               borderRadius: BorderRadius.circular(12),
-              side: isNext ? const BorderSide(color: _darkGreen, width: 1.4) : BorderSide.none,
             ),
             child: ListTile(
               dense: true,
-              title: Text(label, style: TextStyle(fontWeight: isNext ? FontWeight.bold : FontWeight.w600, fontSize: 14.5)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+              title: Text(
+                label,
+                style: TextStyle(fontWeight: isActiveRow ? FontWeight.bold : FontWeight.w600, fontSize: 14.5, color: textColor),
+              ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_fmtTime(time), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: isNext ? _darkGreen : null)),
-                  if (hasBell) ...[
-                    const SizedBox(width: 10),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => _showModeSelector(key, label),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: mode == 'off' ? Colors.grey.withOpacity(0.12) : _darkGreen.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(_modeIcon(mode), size: 16, color: mode == 'off' ? Colors.grey : _darkGreen),
-                          const SizedBox(width: 4),
-                          Text(_modeLabel(mode), style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: mode == 'off' ? Colors.grey : _darkGreen)),
-                        ]),
-                      ),
+                  SizedBox(
+                    width: 48,
+                    child: Text(
+                      _fmtTime(time),
+                      textAlign: TextAlign.right,
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: textColor),
                     ),
-                  ],
+                  ),
+                  const SizedBox(width: 10),
+                  if (hasBell)
+                    SizedBox(
+                      width: 86,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => _showModeSelector(key, label),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: isAdzan ? Colors.white : Colors.white.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Icon(_modeIcon(mode), size: 15, color: isAdzan ? _darkGreen : Colors.white70),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                _modeLabel(mode),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isAdzan ? _darkGreen : Colors.white70),
+                              ),
+                            ),
+                          ]),
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(width: 86),
                 ],
               ),
             ),
@@ -372,3 +491,4 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> {
     );
   }
 }
+
