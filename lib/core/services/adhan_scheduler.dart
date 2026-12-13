@@ -128,16 +128,31 @@ class AdhanScheduler {
     return await androidPlugin.areNotificationsEnabled() ?? true;
   }
 
+  static Future<bool> canScheduleExactAlarms() async {
+    if (!Platform.isAndroid) return true;
+    final androidPlugin = _notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin == null) return true;
+    return await androidPlugin.canScheduleExactNotifications() ?? true;
+  }
+
+  static Future<void> openExactAlarmSettings() async {
+    if (!Platform.isAndroid) return;
+    final androidPlugin = _notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin != null) {
+      await androidPlugin.requestExactAlarmsPermission();
+    }
+  }
+
   static Future<bool> requestNotificationAndAlarmPermissions() async {
     if (!Platform.isAndroid) return true;
     final androidPlugin = _notifications
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (androidPlugin == null) return true;
-    final notifGranted = await androidPlugin.requestNotificationsPermission() ?? true;
-    await Future.delayed(const Duration(milliseconds: 250));
-    await androidPlugin.requestExactAlarmsPermission();
-    return notifGranted;
+    return await androidPlugin.requestNotificationsPermission() ?? true;
   }
+
 
   static Future<void> openBatteryAndAlarmSettings() async {
     if (!Platform.isAndroid) return;
