@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../database/database_helper.dart';
 
@@ -12,7 +14,29 @@ class AppLang {
   static final ValueNotifier<String> currentCode = ValueNotifier<String>('id');
   static final ValueNotifier<String> translationLang = ValueNotifier<String>('id');
   static final ValueNotifier<bool> isAdFree = ValueNotifier<bool>(false);
+  static final Map<String, List<String>> _memTranslations = {};
 
+  static String? getCachedVerseTranslation(String code, int verseIndexZeroBased) {
+    final list = _memTranslations[code];
+    if (list == null || verseIndexZeroBased < 0 || verseIndexZeroBased >= list.length) {
+      return null;
+    }
+    final txt = list[verseIndexZeroBased];
+    return txt.isNotEmpty ? txt : null;
+  }
+
+  static Future<void> _ensureMemTranslationLoaded(String code) async {
+    if (code == 'id' || _memTranslations.containsKey(code)) return;
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/trans_cache_$code.json');
+      if (await file.exists()) {
+        final raw = await file.readAsString();
+        final decoded = jsonDecode(raw) as List<dynamic>;
+        _memTranslations[code] = decoded.map((e) => e.toString()).toList();
+      }
+    } catch (_) {}
+  }
   static const List<Map<String, dynamic>> supportedLanguages = [
     {'code': 'id', 'name': 'Indonesian', 'native': 'Bahasa Indonesia', 'quranComId': 33, 'edition': 'Kemenag RI'},
     {'code': 'en', 'name': 'English', 'native': 'English', 'quranComId': 20, 'edition': 'Saheeh International'},
@@ -44,7 +68,9 @@ class AppLang {
       await prefs.setString('app_lang_code', saved);
     }
     currentCode.value = saved;
-    translationLang.value = prefs.getString('translation_lang_code') ?? saved;
+    final savedTrans = prefs.getString('translation_lang_code') ?? saved;
+    await _ensureMemTranslationLoaded(savedTrans);
+    translationLang.value = savedTrans;
     isAdFree.value = prefs.getBool('is_gold_supporter') ?? false;
   }
 
@@ -62,7 +88,8 @@ class AppLang {
       return;
     }
 
-    final alreadyDownloaded = prefs.getBool('trans_downloaded_$code') ?? false;
+    await _ensureMemTranslationLoaded(code);
+    final alreadyDownloaded = (prefs.getBool('trans_downloaded_$code') ?? false) && _memTranslations.containsKey(code);
     if (!alreadyDownloaded) {
       final info = supportedLanguages.firstWhere((e) => e['code'] == code, orElse: () => supportedLanguages[1]);
       final qId = info['quranComId'] as int;
@@ -76,24 +103,36 @@ class AppLang {
       }
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       final list = data['translations'] as List<dynamic>? ?? [];
+      final cleanedList = list
+          .map((item) => (item['text'] ?? '').toString().replaceAll(RegExp(r'<[^>]*>'), '').trim())
+          .toList();
+
+      _memTranslations[code] = cleanedList;
+      try {
+        final dir = await getApplicationDocumentsDirectory();
+        final file = File('${dir.path}/trans_cache_$code.json');
+        await file.writeAsString(jsonEncode(cleanedList), flush: true);
+      } catch (_) {}
+
       final db = await DatabaseHelper.instance.database;
       try {
         await db.execute('ALTER TABLE verses ADD COLUMN trans_$code TEXT');
       } catch (_) {}
       final rows = await db.rawQuery('SELECT id FROM verses ORDER BY id ASC');
       final batch = db.batch();
-      for (int i = 0; i < list.length && i < rows.length; i++) {
-        final rawText = (list[i]['text'] ?? '').toString().replaceAll(RegExp(r'<[^>]*>'), '').trim();
-        batch.rawUpdate('UPDATE verses SET trans_$code = ? WHERE id = ?', [rawText, rows[i]['id']]);
+      for (int i = 0; i < cleanedList.length && i < rows.length; i++) {
+        batch.rawUpdate('UPDATE verses SET trans_$code = ? WHERE id = ?', [cleanedList[i], rows[i]['id']]);
       }
       await batch.commit(noResult: true);
+      try {
+        await db.rawQuery('SELECT trans_$code FROM verses LIMIT 1');
+      } catch (_) {}
       await prefs.setBool('trans_downloaded_$code', true);
     }
 
     await prefs.setString('translation_lang_code', code);
     translationLang.value = code;
   }
-
   static bool get isRtl => currentCode.value == 'ar' || currentCode.value == 'ur';
 
   static String t(String key) {
