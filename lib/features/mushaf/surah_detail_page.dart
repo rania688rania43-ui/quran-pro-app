@@ -41,6 +41,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
   final List<TapGestureRecognizer> _tapRecognizers = [];
+  OverlayEntry? _topBannerEntry;
 
   static const Color _darkGreen = Color(0xFF1E5641);
 
@@ -175,23 +176,61 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       _jumpToFocusedVerse(withBlink: false);
     }
   }
+
   void _showSavedFeedback(String message, {bool isSuccess = true}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        backgroundColor: isSuccess ? _darkGreen : Colors.grey.shade800,
-        duration: const Duration(seconds: 2),
-        content: Row(children: [
-          Icon(isSuccess ? Icons.check_circle_rounded : Icons.bookmark_remove_outlined, color: Colors.white, size: 19),
-          const SizedBox(width: 10),
-          Expanded(child: Text(message, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),
-        ]),
+    _topBannerEntry?.remove();
+    _topBannerEntry = null;
+
+    final topOffset = MediaQuery.of(context).padding.top + kToolbarHeight + 8;
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => Positioned(
+        top: topOffset,
+        left: 16,
+        right: 16,
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: isSuccess ? _darkGreen : Colors.grey.shade800,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.22),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(children: [
+              Icon(
+                isSuccess ? Icons.check_circle_rounded : Icons.bookmark_remove_outlined,
+                color: Colors.white,
+                size: 19,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ]),
+          ),
+        ),
       ),
     );
+
+    _topBannerEntry = entry;
+    Overlay.of(context).insert(entry);
+    Future.delayed(const Duration(seconds: 2), () {
+      if (_topBannerEntry == entry) {
+        entry.remove();
+        _topBannerEntry = null;
+      }
+    });
   }
 
   Future<void> _saveLastRead(int verseNumber, {bool notify = false}) async {
@@ -461,7 +500,20 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
           Padding(padding: const EdgeInsets.all(16), child: Text('QS. ${_currentSurah.nameLatin} : ${verse.verseNumber}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
           const Divider(height: 1),
           ListTile(leading: const Icon(Icons.play_arrow_rounded), title: const Text('Play Audio'), onTap: () { Navigator.pop(context); QuranAudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber); }),
-          ListTile(leading: const Icon(Icons.copy_rounded), title: const Text('Copy'), onTap: () { Navigator.pop(context); Clipboard.setData(ClipboardData(text: '${verse.textUthmani}\n${verse.translationId} (QS. ${_currentSurah.nameLatin}: ${verse.verseNumber})')); }),
+          ListTile(
+            leading: const Icon(Icons.copy_rounded),
+            title: const Text('Copy'),
+            onTap: () {
+              Navigator.pop(context);
+              Clipboard.setData(ClipboardData(text: '${verse.textUthmani}
+${verse.translationId} (QS. ${_currentSurah.nameLatin}: ${verse.verseNumber})'));
+              final code = AppLang.currentCode.value;
+              final msg = (code == 'id' || code == 'ms')
+                  ? 'Ayat berhasil disalin • ${_currentSurah.nameLatin} : ${verse.verseNumber}'
+                  : (code == 'ar' ? 'تم نسخ الآية • ${_currentSurah.nameLatin} : ${verse.verseNumber}' : 'Verse copied • ${_currentSurah.nameLatin} : ${verse.verseNumber}');
+              _showSavedFeedback(msg);
+            },
+          ),
           ListTile(leading: Icon(isBookmarked ? Icons.bookmark_remove : Icons.bookmark_add_outlined), title: Text(AppLang.t('tab_bookmark')), onTap: () { Navigator.pop(context); _toggleBookmark(verse.verseNumber); }),
           ListTile(leading: const Icon(Icons.push_pin_outlined), title: Text(AppLang.t('last_read')), onTap: () { Navigator.pop(context); _saveLastRead(verse.verseNumber, notify: true); }),
         ]),
@@ -552,6 +604,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   }
   @override
   void dispose() {
+    _topBannerEntry?.remove();
+    _topBannerEntry = null;
     for (final r in _tapRecognizers) {
       r.dispose();
     }
@@ -971,4 +1025,3 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     );
   }
 }
-
