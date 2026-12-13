@@ -13,7 +13,14 @@ class SurahDetailPage extends StatefulWidget {
   final Surah surah;
   final int initialVerse;
   final VoidCallback? onToggleTheme;
-  const SurahDetailPage({super.key, required this.surah, this.initialVerse = 1, this.onToggleTheme});
+  final bool fromPlaylist;
+  const SurahDetailPage({
+    super.key,
+    required this.surah,
+    this.initialVerse = 1,
+    this.onToggleTheme,
+    this.fromPlaylist = false,
+  });
 
   @override
   State<SurahDetailPage> createState() => _SurahDetailPageState();
@@ -109,20 +116,45 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     }
     _isJumping = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await Future.delayed(const Duration(milliseconds: 140));
+      await Future.delayed(const Duration(milliseconds: 100));
       if (!mounted) return;
-      final ctx = _verseKeys[targetVerse]?.currentContext;
-      if (ctx != null) {
-        await Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 280), alignment: 0.25);
-      } else if (_scrollController.hasClients && _verses.isNotEmpty) {
-        final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
-        _scrollController.jumpTo(ratio * _scrollController.position.maxScrollExtent);
-        await Future.delayed(const Duration(milliseconds: 80));
-        final ctxAfter = _verseKeys[targetVerse]?.currentContext;
-        if (ctxAfter != null && mounted) {
-          await Scrollable.ensureVisible(ctxAfter, duration: const Duration(milliseconds: 220), alignment: 0.25);
+
+      for (int attempt = 0; attempt < 7; attempt++) {
+        if (!mounted) break;
+        final ctx = _verseKeys[targetVerse]?.currentContext;
+        if (ctx != null) {
+          await Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 220),
+            alignment: 0.18,
+          );
+          break;
         }
+        if (_scrollController.hasClients && _verses.isNotEmpty) {
+          final maxExt = _scrollController.position.maxScrollExtent;
+          int? nearestRendered;
+          int minDiff = 999999;
+          for (final entry in _verseKeys.entries) {
+            if (entry.value.currentContext != null) {
+              final d = (entry.key - targetVerse).abs();
+              if (d < minDiff) {
+                minDiff = d;
+                nearestRendered = entry.key;
+              }
+            }
+          }
+          if (nearestRendered != null && minDiff <= 25) {
+            final step = ((targetVerse - nearestRendered) * 145.0);
+            final nextPx = (_scrollController.offset + step).clamp(0.0, maxExt);
+            _scrollController.jumpTo(nextPx);
+          } else {
+            final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
+            _scrollController.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
+          }
+        }
+        await Future.delayed(const Duration(milliseconds: 75));
       }
+
       _isJumping = false;
       if (withBlink) _triggerVerseBlink(targetVerse);
     });
@@ -774,6 +806,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   }
 
   Widget _buildNextSurahFooter(Color primary) {
+    if (widget.fromPlaylist) return const SizedBox(height: 36);
     final isLastSurah = _currentSurah.id >= 114;
     final nextSurah = !isLastSurah && _allSurahs.isNotEmpty
         ? _allSurahs.firstWhere((s) => s.id == _currentSurah.id + 1, orElse: () => _currentSurah)
