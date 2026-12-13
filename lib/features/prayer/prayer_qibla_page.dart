@@ -56,11 +56,13 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
   }
   Future<void> _loadSavedDataAndMaybeAskLocation() async {
     final prefs = await SharedPreferences.getInstance();
+    final savedVol = await AdhanScheduler.getAdhanVolume();
     if (!mounted) return;
     setState(() {
       _lat = prefs.getDouble('saved_lat') ?? -6.2446;
       _lng = prefs.getDouble('saved_lng') ?? 106.7835;
       _cityName = prefs.getString('saved_city_name') ?? '';
+      _adhanVolume = savedVol;
       for (final k in _modes.keys) {
         _modes[k] = prefs.getString('prayer_mode_$k') ?? 'silent';
       }
@@ -538,7 +540,59 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                 ],
               );
             }),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _adhanVolume <= 0.01 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                    color: _goldText,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: _goldText,
+                        inactiveTrackColor: Colors.white24,
+                        thumbColor: Colors.white,
+                        overlayColor: _goldText.withOpacity(0.2),
+                        trackHeight: 3,
+                      ),
+                      child: Slider(
+                        value: _adhanVolume,
+                        min: 0.0,
+                        max: 1.0,
+                        divisions: 20,
+                        onChanged: (val) {
+                          setState(() => _adhanVolume = val);
+                          AdhanScheduler.setAdhanVolume(val);
+                        },
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 40,
+                    child: Text(
+                      '${(_adhanVolume * 100).round()}%',
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             Row(children: [
               Expanded(
                 child: OutlinedButton.icon(
