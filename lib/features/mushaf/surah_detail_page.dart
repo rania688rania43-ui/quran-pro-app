@@ -86,9 +86,25 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       }
     }
   }
+  void _jumpToTopOfSurah() {
+    _isJumping = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future.delayed(const Duration(milliseconds: 50));
+      if (!mounted) return;
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0.0);
+      }
+      _focusedVerseNotifier.value = 1;
+      _isJumping = false;
+    });
+  }
 
   void _jumpToFocusedVerse({bool withBlink = true}) {
     final targetVerse = _focusedVerseNotifier.value;
+    if (targetVerse <= 1) {
+      _jumpToTopOfSurah();
+      return;
+    }
     _isJumping = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await Future.delayed(const Duration(milliseconds: 120));
@@ -121,7 +137,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     }
     if (mounted) setState(() { _blinkVerseNumber = null; _blinkOn = false; });
   }
+
   Future<void> _loadVerses(Surah targetSurah, {int targetVerse = 1, bool shouldJump = true}) async {
+    _isJumping = true;
     setState(() => _isLoading = true);
     if (_allSurahs.isEmpty) _allSurahs = await DatabaseHelper.instance.getAllSurahs();
     final verses = await DatabaseHelper.instance.getVersesBySurah(targetSurah.id);
@@ -153,11 +171,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       _rasmType = prefs.getString('rasm_type') ?? 'indopak';
       _isLoading = false;
     });
-    if (shouldJump && effectiveTarget > 1) {
-      _jumpToFocusedVerse(withBlink: !audioPlayingSameSurah);
+    if (shouldJump) {
+      if (effectiveTarget > 1) {
+        _jumpToFocusedVerse(withBlink: !audioPlayingSameSurah);
+      } else {
+        _jumpToTopOfSurah();
+      }
+    } else {
+      _isJumping = false;
     }
   }
-
   Future<void> _onAudioSurahChanged() async {
     if (!QuranAudioService.instance.isPlaying.value) return;
     final newSurahId = QuranAudioService.instance.currentSurahId.value;
@@ -269,7 +292,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
             : (code == 'ar' ? 'تمت الإزالة من ${AppLang.t('tab_bookmark')}' : 'Removed from ${AppLang.t('tab_bookmark')}'));
     _showSavedFeedback('$prefix • ${_currentSurah.nameLatin} : $verseNumber', isSuccess: added);
   }
-
   void _showLanguageDialog() {
     final activeCode = AppLang.currentCode.value;
     final activeList = AppLang.supportedLanguages.where((e) => e['code'] == activeCode).toList();
@@ -351,6 +373,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
+
   void _showJumpToDialog() {
     int selectedSurahId = _currentSurah.id;
     int selectedVerse = 1;
@@ -490,6 +513,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
+
   void _showVerseActions(Verse verse) {
     final isBookmarked = _bookmarks.contains('${_currentSurah.id}:${verse.verseNumber}');
     showModalBottomSheet(
@@ -505,8 +529,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
             title: const Text('Copy'),
             onTap: () {
               Navigator.pop(context);
-              Clipboard.setData(ClipboardData(text: '${verse.textUthmani}
-${verse.translationId} (QS. ${_currentSurah.nameLatin}: ${verse.verseNumber})'));
+              Clipboard.setData(ClipboardData(text: '${verse.textUthmani}\n${verse.translationId} (QS. ${_currentSurah.nameLatin}: ${verse.verseNumber})'));
               final code = AppLang.currentCode.value;
               final msg = (code == 'id' || code == 'ms')
                   ? 'Ayat berhasil disalin • ${_currentSurah.nameLatin} : ${verse.verseNumber}'
@@ -520,7 +543,6 @@ ${verse.translationId} (QS. ${_currentSurah.nameLatin}: ${verse.verseNumber})'))
       ),
     );
   }
-
   Future<void> _updateArabicFontSize(double newVal, void Function(void Function()) setModalState) async {
     final clamped = newVal.clamp(20.0, 42.0);
     setModalState(() => _arabicFontSize = clamped);
@@ -791,6 +813,7 @@ ${verse.translationId} (QS. ${_currentSurah.nameLatin}: ${verse.verseNumber})'))
       ),
     );
   }
+
   Widget _buildLeftScrollbar({required Widget child}) {
     return Directionality(
       textDirection: TextDirection.rtl,
