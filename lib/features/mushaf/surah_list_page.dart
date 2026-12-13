@@ -158,12 +158,37 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
         activeCode: activeCode,
         onSelect: (code) async {
           Navigator.pop(ctx);
-          await AppLang.setLanguage(code);
+          if (!mounted) return;
+          final langObj = AppLang.supportedLanguages.firstWhere((e) => e['code'] == code, orElse: () => {'native': code.toUpperCase()});
+          String statusMsg = langObj['native'] as String;
+          StateSetter? setProgressState;
+          showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => StatefulBuilder(
+              builder: (_, setDlg) {
+                setProgressState = setDlg;
+                return AlertDialog(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  content: Row(children: [
+                    const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: _darkGreen)),
+                    const SizedBox(width: 14),
+                    Expanded(child: Text(statusMsg, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
+                  ]),
+                );
+              },
+            ),
+          );
           try {
+            await AppLang.setLanguage(code);
             await AppLang.setTranslationLanguage(code, onStatus: (msg) {
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text(msg)));
+              statusMsg = msg;
+              if (setProgressState != null) setProgressState!(() {});
             });
-          } catch (_) {}
+          } catch (_) {
+          } finally {
+            if (mounted) Navigator.of(context, rootNavigator: true).pop();
+          }
           if (mounted) setState(() {});
         },
       ),
