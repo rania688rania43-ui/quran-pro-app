@@ -160,12 +160,44 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
       }
     }
   }
+  void _showExactAlarmPermissionDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Perizinan Alarm', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        content: const Text(
+          'Anda perlu mengizinkan alarm untuk aplikasi ini, agar dapat mengaktifkan pemberitahuan waktu shalat.',
+          style: TextStyle(height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Tidak', style: TextStyle(color: _darkGreen, fontWeight: FontWeight.w600)),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await AdhanScheduler.openExactAlarmSettings();
+            },
+            child: const Text('OK', style: TextStyle(color: _darkGreen, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _setPrayerMode(String prayerKey, String mode) async {
     if (mode != 'off') {
       final granted = await AdhanScheduler.requestNotificationAndAlarmPermissions();
       final enabled = await AdhanScheduler.areNotificationsEnabled();
       if ((!granted || !enabled) && mounted) {
         _showNotificationPermissionDialog();
+      } else {
+        final canExact = await AdhanScheduler.canScheduleExactAlarms();
+        if (!canExact && mounted) {
+          _showExactAlarmPermissionDialog();
+        }
       }
     }
     final prefs = await SharedPreferences.getInstance();
@@ -175,6 +207,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
     final pt = AdhanScheduler.computePrayerTimes(_lat, _lng);
     await AdhanScheduler.scheduleAllPrayers(pt);
   }
+
 
   void _showModeSelector(String prayerKey, String prayerLabel) {
     final current = _modes[prayerKey] ?? 'silent';
