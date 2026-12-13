@@ -82,7 +82,7 @@ jobs:
           mkdir -p android/app/src/main/res/raw
           [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
           [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://android.com" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
           python3 -c '
           import os, glob, textwrap
 
@@ -308,6 +308,13 @@ jobs:
               override fun onBind(intent: Intent?): IBinder? = null
 
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  if (intent?.action == "STOP_ADHAN_ACTION") {
+                      cleanupPlayer()
+                      (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
+                      stopForeground(STOP_FOREGROUND_REMOVE)
+                      stopSelf()
+                      return START_NOT_STICKY
+                  }
                   val id = intent?.getIntExtra("id", 101) ?: 101
                   val title = intent?.getStringExtra("title") ?: "Quran Flow"
                   val body = intent?.getStringExtra("body") ?: "Waktu shalat telah tiba"
@@ -336,13 +343,6 @@ jobs:
                       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(isOngoingAudio).setAutoCancel(true).build()
                   startForeground(id, notif)
 
-                  if (intent?.action == "STOP_ADHAN_ACTION") {
-                      cleanupPlayer()
-                      nm.cancelAll()
-                      stopForeground(STOP_FOREGROUND_REMOVE)
-                      stopSelf()
-                      return START_NOT_STICKY
-                  }
                   cleanupPlayer()
                   if (mode == "silent") {
                       Handler(Looper.getMainLooper()).postDelayed({
