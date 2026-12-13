@@ -49,6 +49,8 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   final ValueNotifier<String?> downloadStatus = ValueNotifier<String?>(null);
   final ValueNotifier<Set<int>> downloadedSurahIds = ValueNotifier<Set<int>>({});
   final ValueNotifier<int?> downloadingSurahId = ValueNotifier<int?>(null);
+  final ValueNotifier<String?> activePlaylistTitle = ValueNotifier<String?>(null);
+  final ValueNotifier<int> activeQueueIndex = ValueNotifier<int>(-1);
 
   int _currentRepeatCount = 0;
   bool _playingBasmalahIntro = false;
@@ -238,23 +240,31 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
 
   Future<void> playSurahFromVerse(int surahId, int verseNumber) async {
     _activeQueue = [];
+    activePlaylistTitle.value = null;
+    activeQueueIndex.value = -1;
     _currentRepeatCount = 1;
     await _playSingle(surahId, verseNumber);
   }
 
-  Future<void> playPlaylistQueue(List<PlaylistSegment> segments) async {
+  Future<void> playPlaylistQueue(List<PlaylistSegment> segments, {String? playlistTitle, int startIndex = 0}) async {
     if (segments.isEmpty) return;
     _activeQueue = segments;
-    _queueIndex = 0;
+    _queueIndex = startIndex.clamp(0, segments.length - 1);
+    activePlaylistTitle.value = playlistTitle;
+    activeQueueIndex.value = _queueIndex;
     _playlistLoopDone = 1;
     _currentRepeatCount = 1;
-    await _playSingle(segments[0].surahId, segments[0].startVerse);
+    final firstSeg = segments[_queueIndex];
+    await _playSingle(firstSeg.surahId, firstSeg.startVerse);
+    if (_queueIndex + 1 < segments.length) {
+      _downloadAndCache(segments[_queueIndex + 1].surahId, segments[_queueIndex + 1].startVerse, showBadge: false);
+    }
   }
 
   Future<void> _playSingle(int surahId, int verseNumber) async {
     await _player.stop();
-    currentSurahId.value = surahId;
     currentVerse.value = verseNumber;
+    currentSurahId.value = surahId;
     isPlaying.value = true;
     isPlayerVisible.value = true;
     _updateMediaNotification(surahId, verseNumber, true);
@@ -288,12 +298,17 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
         await _playSingle(seg.surahId, seg.startVerse);
       } else if (_queueIndex + 1 < _activeQueue.length) {
         _queueIndex++;
+        activeQueueIndex.value = _queueIndex;
         _currentRepeatCount = 1;
         final nextSeg = _activeQueue[_queueIndex];
         await _playSingle(nextSeg.surahId, nextSeg.startVerse);
+        if (_queueIndex + 1 < _activeQueue.length) {
+          _downloadAndCache(_activeQueue[_queueIndex + 1].surahId, _activeQueue[_queueIndex + 1].startVerse, showBadge: false);
+        }
       } else if (playlistRepeatTarget.value == 0 || _playlistLoopDone < playlistRepeatTarget.value) {
         if (playlistRepeatTarget.value != 0) _playlistLoopDone++;
         _queueIndex = 0;
+        activeQueueIndex.value = 0;
         _currentRepeatCount = 1;
         await _playSingle(_activeQueue[0].surahId, _activeQueue[0].startVerse);
       } else {
@@ -384,6 +399,8 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     isPlayerVisible.value = false;
     _playingBasmalahIntro = false;
     _activeQueue = [];
+    activePlaylistTitle.value = null;
+    activeQueueIndex.value = -1;
     _currentRepeatCount = 0;
     downloadStatus.value = null;
     playbackState.add(playbackState.value.copyWith(playing: false, processingState: AudioProcessingState.idle));
