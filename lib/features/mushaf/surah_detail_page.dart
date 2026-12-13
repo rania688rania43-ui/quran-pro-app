@@ -393,11 +393,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                     ),
                   );
                   try {
-                    await AppLang.setLanguage(code);
                     await AppLang.setTranslationLanguage(code, onStatus: (msg) {
                       statusMsg = msg;
                       if (setProgressState != null) setProgressState!(() {});
                     });
+                    await AppLang.setLanguage(code);
                   } catch (_) {
                   } finally {
                     _isDownloadingLang = false;
