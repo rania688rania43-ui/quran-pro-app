@@ -180,11 +180,11 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
             ),
           );
           try {
-            await AppLang.setLanguage(code);
             await AppLang.setTranslationLanguage(code, onStatus: (msg) {
               statusMsg = msg;
               if (setProgressState != null) setProgressState!(() {});
             });
+            await AppLang.setLanguage(code);
           } catch (_) {
           } finally {
             if (mounted) Navigator.of(context, rootNavigator: true).pop();
