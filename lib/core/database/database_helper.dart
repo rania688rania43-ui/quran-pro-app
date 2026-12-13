@@ -48,8 +48,14 @@ class DatabaseHelper {
     final colName = 'trans_$lang';
     return result.map((row) {
       final map = Map<String, dynamic>.from(row);
-      if (lang != 'id' && map[colName] != null && map[colName].toString().trim().isNotEmpty) {
-        map['translation_id'] = map[colName].toString();
+      if (lang != 'id') {
+        final verseId = (row['id'] as int?) ?? 0;
+        final cachedText = verseId > 0 ? AppLang.getCachedVerseTranslation(lang, verseId - 1) : null;
+        if (cachedText != null) {
+          map['translation_id'] = cachedText;
+        } else if (map[colName] != null && map[colName].toString().trim().isNotEmpty) {
+          map['translation_id'] = map[colName].toString();
+        }
       }
       return Verse.fromMap(map);
     }).toList();
