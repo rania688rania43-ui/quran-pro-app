@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:adhan/adhan.dart';
@@ -11,13 +10,29 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../localization/app_lang.dart';
 
+/// Penjadwal adzan.
+///
+/// Prinsip versi ini:
+/// - Satu-satunya pemicu adzan adalah AlarmManager native (via MethodChannel).
+///   Tidak ada lagi timer/watchdog Dart yang memicu adzan kedua kalinya.
+/// - Jadwal dibuat untuk [_daysAhead] hari ke depan, dan dibuat ulang setiap
+///   aplikasi dibuka / kembali ke foreground.
+/// - Hanya waktu yang BELUM lewat yang dijadwalkan, sehingga membuka aplikasi
+///   tepat setelah waktu shalat tidak membunyikan adzan lagi.
+/// - Semua error dicatat (debugPrint -> terlihat di `adb logcat`), tidak ditelan.
 class AdhanScheduler {
   static const MethodChannel _nativeChannel = MethodChannel('com.quranpro.app/adhan');
   static final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
   static final AudioPlayer _bgAdhanPlayer = AudioPlayer();
-  static Timer? _alarmWatchdogTimer;
-  static String _lastTriggeredKey = '';
+
+  static const int _daysAhead = 14;
+  static const double _defaultLat = -6.2446;
+  static const double _defaultLng = 106.7835;
+
+  static void _log(String msg, Object e) {
+    debugPrint('[AdhanScheduler] $msg: $e');
+  }
 
   static DateTime _syncWithDeviceClock(DateTime rawTime, DateTime baseDate) {
     final local = rawTime.toLocal();
@@ -41,7 +56,9 @@ class AdhanScheduler {
           'body': AppLang.t('notif_body'),
         });
         return;
-      } catch (_) {}
+      } catch (e) {
+        _log('playNow native gagal, pakai pemutar Dart', e);
+      }
     }
     try {
       await _bgAdhanPlayer.stop();
@@ -49,35 +66,57 @@ class AdhanScheduler {
       await _bgAdhanPlayer.setVolume(1.0);
       final file = isSubuh ? 'audio/adzan_subuh.mp3' : 'audio/adzan_reguler.mp3';
       await _bgAdhanPlayer.play(AssetSource(file));
-    } catch (_) {}
+    } catch (e) {
+      _log('pemutar Dart gagal', e);
+    }
   }
 
   static Future<void> stopFullAdhanAudio() async {
     try {
       await _bgAdhanPlayer.stop();
-    } catch (_) {}
+    } catch (e) {
+      _log('stop pemutar Dart gagal', e);
+    }
     try {
       if (Platform.isAndroid) {
         await _nativeChannel.invokeMethod('stopNow');
       }
-    } catch (_) {}
+    } catch (e) {
+      _log('stopNow native gagal', e);
+    }
   }
 
   static Future<void> init() async {
-    _startPrayerTimeWatchdog();
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
-    );
-    await _notifications.initialize(
-      const InitializationSettings(android: androidSettings, iOS: iosSettings),
-      onDidReceiveNotificationResponse: (_) async {
-        await stopFullAdhanAudio();
-      },
-    );
-    await requestNotificationAndAlarmPermissions();
+    try {
+      const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const iosSettings = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
+      await _notifications.initialize(
+        const InitializationSettings(android: androidSettings, iOS: iosSettings),
+        onDidReceiveNotificationResponse: (_) async {
+          await stopFullAdhanAudio();
+        },
+      );
+      // Bersihkan sisa jadwal notifikasi dari versi aplikasi yang lama.
+      await _notifications.cancelAll();
+    } catch (e) {
+      _log('inisialisasi notifikasi gagal', e);
+    }
+
+    // 1) Jadwalkan dulu, supaya tidak tergantung hasil dialog izin.
+    await rescheduleFromSavedLocation();
+
+    // 2) Minta izin (bisa memunculkan dialog / membuka pengaturan).
+    try {
+      await requestNotificationAndAlarmPermissions();
+    } catch (e) {
+      _log('permintaan izin gagal', e);
+    }
+
+    // 3) Jadwalkan lagi, karena izin alarm mungkin baru saja diberikan.
     await rescheduleFromSavedLocation();
   }
 
@@ -88,6 +127,7 @@ class AdhanScheduler {
     if (androidPlugin == null) return true;
     return await androidPlugin.areNotificationsEnabled() ?? true;
   }
+
   static Future<bool> requestNotificationAndAlarmPermissions() async {
     if (!Platform.isAndroid) return true;
     final androidPlugin = _notifications
@@ -103,59 +143,21 @@ class AdhanScheduler {
     if (!Platform.isAndroid) return;
     try {
       await _nativeChannel.invokeMethod('openAppSettings');
-    } catch (_) {}
+    } catch (e) {
+      _log('openAppSettings gagal', e);
+    }
   }
 
   static Future<void> rescheduleFromSavedLocation() async {
-    final prefs = await SharedPreferences.getInstance();
-    final lat = prefs.getDouble('saved_lat') ?? -6.2446;
-    final lng = prefs.getDouble('saved_lng') ?? 106.7835;
-    final pt = computePrayerTimes(lat, lng);
-    await scheduleAllPrayers(pt);
-  }
-
-  static void _startPrayerTimeWatchdog() {
-    _alarmWatchdogTimer?.cancel();
-    _alarmWatchdogTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+    try {
       final prefs = await SharedPreferences.getInstance();
-      final lat = prefs.getDouble('saved_lat') ?? -6.2446;
-      final lng = prefs.getDouble('saved_lng') ?? 106.7835;
-      final now = DateTime.now();
-
-      final pt = computePrayerTimes(lat, lng, date: now);
-      final map = [
-        {'id': 201, 'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': _syncWithDeviceClock(pt.fajr, now)},
-        {'id': 202, 'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': _syncWithDeviceClock(pt.dhuhr, now)},
-        {'id': 203, 'key': 'Ashar', 'label': AppLang.t('p_ashar'), 'time': _syncWithDeviceClock(pt.asr, now)},
-        {'id': 204, 'key': 'Maghrib', 'label': AppLang.t('p_maghrib'), 'time': _syncWithDeviceClock(pt.maghrib, now)},
-        {'id': 205, 'key': 'Isya', 'label': AppLang.t('p_isya'), 'time': _syncWithDeviceClock(pt.isha, now)},
-      ];
-
-      for (final entry in map) {
-        final name = entry['key'] as String;
-        final label = entry['label'] as String;
-        final t = entry['time'] as DateTime;
-        final isSameMinute = now.hour == t.hour && now.minute == t.minute;
-        final key = '${now.year}-${now.month}-${now.day}-$name-${t.hour}:${t.minute}';
-
-        if (isSameMinute && _lastTriggeredKey != key) {
-          _lastTriggeredKey = key;
-          final mode = prefs.getString('prayer_mode_$name') ?? 'silent';
-          if (mode == 'off') continue;
-          if (Platform.isAndroid) {
-            try {
-              await _nativeChannel.invokeMethod('playNow', {
-                'id': entry['id'] as int,
-                'isSubuh': name == 'Subuh',
-                'mode': mode,
-                'title': '${AppLang.t('notif_title')}: $label',
-                'body': AppLang.t('notif_body'),
-              });
-            } catch (_) {}
-          }
-        }
-      }
-    });
+      final lat = prefs.getDouble('saved_lat') ?? _defaultLat;
+      final lng = prefs.getDouble('saved_lng') ?? _defaultLng;
+      final pt = computePrayerTimes(lat, lng);
+      await scheduleAllPrayers(pt);
+    } catch (e) {
+      _log('rescheduleFromSavedLocation gagal', e);
+    }
   }
 
   static PrayerTimes computePrayerTimes(double lat, double lng, {DateTime? date}) {
@@ -171,6 +173,7 @@ class AdhanScheduler {
     final target = date ?? DateTime.now();
     return PrayerTimes(coords, DateComponents.from(target), params);
   }
+
   static Future<String?> _reverseGeocode(double lat, double lng) async {
     try {
       final dot = String.fromCharCode(46);
@@ -178,7 +181,9 @@ class AdhanScheduler {
       final uri = Uri.parse(
         'https://$host/reverse?format=jsonv2&lat=$lat&lon=$lng&accept-language=${AppLang.currentCode.value}',
       );
-      final resp = await http.get(uri, headers: {'User-Agent': 'QuranFlowApp/1.0'}).timeout(const Duration(seconds: 6));
+      final resp = await http
+          .get(uri, headers: {'User-Agent': 'QuranFlowApp/1.0'})
+          .timeout(const Duration(seconds: 6));
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final addr = data['address'] as Map<String, dynamic>? ?? {};
@@ -187,14 +192,16 @@ class AdhanScheduler {
         final joined = [sub, city].where((e) => e.isNotEmpty).join(', ');
         if (joined.isNotEmpty) return joined;
       }
-    } catch (_) {}
+    } catch (e) {
+      _log('reverse geocode gagal', e);
+    }
     return null;
   }
 
   static Future<void> syncLocationAndSchedule({bool forceGps = false, BuildContext? context}) async {
     final prefs = await SharedPreferences.getInstance();
-    double lat = prefs.getDouble('saved_lat') ?? -6.2446;
-    double lng = prefs.getDouble('saved_lng') ?? 106.7835;
+    double lat = prefs.getDouble('saved_lat') ?? _defaultLat;
+    double lng = prefs.getDouble('saved_lng') ?? _defaultLng;
 
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -226,27 +233,31 @@ class AdhanScheduler {
           }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      _log('ambil lokasi GPS gagal, pakai lokasi tersimpan', e);
+    }
 
     final pt = computePrayerTimes(lat, lng);
     await scheduleAllPrayers(pt);
   }
 
+  /// Menjadwalkan semua waktu shalat untuk [_daysAhead] hari ke depan.
+  /// Hanya waktu yang belum lewat yang dikirim ke native.
   static Future<void> scheduleAllPrayers(PrayerTimes todayTimes) async {
-    await _notifications.cancelAll();
     if (!Platform.isAndroid) return;
 
     final prefs = await SharedPreferences.getInstance();
-    final lat = prefs.getDouble('saved_lat') ?? -6.2446;
-    final lng = prefs.getDouble('saved_lng') ?? 106.7835;
+    final lat = prefs.getDouble('saved_lat') ?? _defaultLat;
+    final lng = prefs.getDouble('saved_lng') ?? _defaultLng;
     final now = DateTime.now();
 
     final List<Map<String, dynamic>> alarmPayloads = [];
 
-    for (int dayOffset = 0; dayOffset <= 2; dayOffset++) {
+    for (int dayOffset = 0; dayOffset < _daysAhead; dayOffset++) {
       final targetDate = now.add(Duration(days: dayOffset));
       final pt = dayOffset == 0 ? todayTimes : computePrayerTimes(lat, lng, date: targetDate);
 
+      // ID unik per hari & per waktu shalat: 101..105, 111..115, 121..125, dst.
       final items = [
         {'id': 101 + dayOffset * 10, 'key': 'Subuh', 'label': AppLang.t('p_subuh'), 'time': _syncWithDeviceClock(pt.fajr, targetDate)},
         {'id': 102 + dayOffset * 10, 'key': 'Dzuhur', 'label': AppLang.t('p_dzuhur'), 'time': _syncWithDeviceClock(pt.dhuhr, targetDate)},
@@ -256,35 +267,46 @@ class AdhanScheduler {
       ];
 
       for (final item in items) {
-        final mode = prefs.getString('prayer_mode_${item['key']}') ?? 'silent';
+        final key = item['key'] as String;
+        final mode = prefs.getString('prayer_mode_$key') ?? 'silent';
         if (mode == 'off') continue;
 
         final time = item['time'] as DateTime;
-        final diffSeconds = time.difference(now).inSeconds;
-        if (diffSeconds >= -55) {
-          final triggerTime = diffSeconds <= 0 ? now.add(const Duration(seconds: 2)) : time;
-          alarmPayloads.add({
-            'id': item['id'] as int,
-            'triggerAtMillis': triggerTime.millisecondsSinceEpoch,
-            'title': '${AppLang.t('notif_title')}: ${item['label']}',
-            'body': AppLang.t('notif_body'),
-            'isSubuh': item['key'] == 'Subuh',
-            'mode': mode,
-          });
-        }
+        if (!time.isAfter(now)) continue; // sudah lewat: jangan bunyikan lagi
+
+        alarmPayloads.add({
+          'id': item['id'] as int,
+          'triggerAtMillis': time.millisecondsSinceEpoch,
+          'title': '${AppLang.t('notif_title')}: ${item['label']}',
+          'body': AppLang.t('notif_body'),
+          'isSubuh': key == 'Subuh',
+          'mode': mode,
+        });
       }
     }
 
     try {
       await _nativeChannel.invokeMethod('syncAllAlarms', {'alarms': alarmPayloads});
-    } catch (_) {}
+      debugPrint('[AdhanScheduler] ${alarmPayloads.length} alarm dijadwalkan');
+    } catch (e) {
+      _log('syncAllAlarms gagal', e);
+    }
   }
 
+  /// Menjadwalkan adzan uji coba 5 detik lagi.
+  /// String yang dikembalikan memuat pesan error/peringatan bila ada,
+  /// jadi kalau ditampilkan di SnackBar, penyebab masalah langsung terlihat.
   static Future<String> scheduleTestAdhanIn5Seconds() async {
-    await requestNotificationAndAlarmPermissions();
-    final targetDate = DateTime.now().add(const Duration(seconds: 5));
+    String status = AppLang.t('test_notif');
+    try {
+      await requestNotificationAndAlarmPermissions();
+    } catch (e) {
+      _log('izin untuk tes gagal', e);
+    }
     if (Platform.isAndroid) {
       try {
+        final enabled = await areNotificationsEnabled();
+        final targetDate = DateTime.now().add(const Duration(seconds: 5));
         await _nativeChannel.invokeMethod('scheduleTest5s', {
           'id': 999,
           'triggerAtMillis': targetDate.millisecondsSinceEpoch,
@@ -293,8 +315,14 @@ class AdhanScheduler {
           'isSubuh': false,
           'mode': 'adzan',
         });
-      } catch (_) {}
+        if (!enabled) {
+          status += ' (PERINGATAN: notifikasi aplikasi diblokir di pengaturan HP)';
+        }
+      } catch (e) {
+        _log('scheduleTest5s gagal', e);
+        status += ' (GAGAL: $e)';
+      }
     }
-    return AppLang.t('test_notif');
+    return status;
   }
 }
