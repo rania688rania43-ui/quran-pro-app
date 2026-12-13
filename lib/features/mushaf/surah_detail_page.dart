@@ -60,6 +60,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     QuranAudioService.instance.currentVerse.addListener(_onAudioVerseChanged);
     AppLang.currentCode.addListener(_onAppLanguageChanged);
   }
+
   bool _isDownloadingLang = false;
 
   void _onAppLanguageChanged() {
@@ -86,6 +87,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       }
     }
   }
+
   void _jumpToTopOfSurah() {
     _isJumping = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -107,7 +109,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     }
     _isJumping = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await Future.delayed(const Duration(milliseconds: 120));
+      await Future.delayed(const Duration(milliseconds: 140));
       if (!mounted) return;
       final ctx = _verseKeys[targetVerse]?.currentContext;
       if (ctx != null) {
@@ -115,7 +117,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       } else if (_scrollController.hasClients && _verses.isNotEmpty) {
         final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
         _scrollController.jumpTo(ratio * _scrollController.position.maxScrollExtent);
-        await Future.delayed(const Duration(milliseconds: 60));
+        await Future.delayed(const Duration(milliseconds: 80));
         final ctxAfter = _verseKeys[targetVerse]?.currentContext;
         if (ctxAfter != null && mounted) {
           await Scrollable.ensureVisible(ctxAfter, duration: const Duration(milliseconds: 220), alignment: 0.25);
@@ -125,7 +127,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       if (withBlink) _triggerVerseBlink(targetVerse);
     });
   }
-
   Future<void> _triggerVerseBlink(int verseNum) async {
     for (int i = 0; i < 6; i++) {
       await Future.delayed(const Duration(milliseconds: 300));
@@ -152,8 +153,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
 
     final audioPlayingSameSurah = QuranAudioService.instance.isPlayerVisible.value &&
         QuranAudioService.instance.currentSurahId.value == targetSurah.id;
-    final effectiveTarget = (targetVerse == 1 && audioPlayingSameSurah)
-        ? QuranAudioService.instance.currentVerse.value
+    final liveVerse = QuranAudioService.instance.currentVerse.value;
+    final effectiveTarget = audioPlayingSameSurah && liveVerse >= 1 && liveVerse <= verses.length
+        ? liveVerse
         : targetVerse;
 
     _focusedVerseNotifier.value = effectiveTarget;
@@ -181,11 +183,19 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       _isJumping = false;
     }
   }
+
   Future<void> _onAudioSurahChanged() async {
-    if (!QuranAudioService.instance.isPlaying.value) return;
+    if (!QuranAudioService.instance.isPlayerVisible.value) return;
     final newSurahId = QuranAudioService.instance.currentSurahId.value;
     if (newSurahId != _currentSurah.id && mounted) {
-      final nextSurah = _allSurahs.firstWhere((s) => s.id == newSurahId, orElse: () => _currentSurah);
+      if (_allSurahs.isEmpty) {
+        _allSurahs = await DatabaseHelper.instance.getAllSurahs();
+      }
+      if (!mounted) return;
+      final nextSurah = _allSurahs.firstWhere(
+        (s) => s.id == newSurahId,
+        orElse: () => Surah(id: newSurahId, nameArabic: '', nameLatin: 'Surah $newSurahId', translationId: '', revelationPlace: 'Mekah', totalVerses: 286),
+      );
       await _loadVerses(nextSurah, targetVerse: QuranAudioService.instance.currentVerse.value);
     }
   }
@@ -195,7 +205,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     if (QuranAudioService.instance.currentSurahId.value != _currentSurah.id) return;
     final verseNum = QuranAudioService.instance.currentVerse.value;
     _focusedVerseNotifier.value = verseNum;
-    if (QuranAudioService.instance.isPlaying.value) {
+    if (!_isLoading && QuranAudioService.instance.isPlaying.value) {
       _jumpToFocusedVerse(withBlink: false);
     }
   }
@@ -373,7 +383,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
-
   void _showJumpToDialog() {
     int selectedSurahId = _currentSurah.id;
     int selectedVerse = 1;
@@ -423,6 +432,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
+
   void _showAudioGearPopup() {
     const speedOpts = [0.75, 1.0, 1.25, 1.5];
     const repeatOpts = [
@@ -657,7 +667,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     'الْاَنْبِيَاۤءِ', 'الْحَجِّ', 'الْمُؤْمِنُوْنَ', 'النُّوْرِ', 'الْفُرْقَانِ', 'الشُّعَرَاۤءِ', 'النَّمْلِ', 'الْقَصَصِ', 'الْعَنْكَبُوْتِ', 'الرُّوْمِ',
     'لُقْمٰنَ', 'السَّجْدَةِ', 'الْاَحْزَابِ', 'سَبَاٍ', 'فَاطِرٍ', 'يٰسۤ', 'الصّٰۤفّٰتِ', 'صۤ', 'الزُّمَرِ', 'غَافِرٍ',
     'فُصِّلَتْ', 'الشُّوْرٰى', 'الزُّخْرُفِ', 'الدُّخَانِ', 'الْجَاثِيَةِ', 'الْاَحْقَافِ', 'مُحَمَّدٍ', 'الْفَتْحِ', 'الْحُجُرٰتِ', 'قۤ',
-    'الذّٰرِيٰتِ', 'الطُّوْرِ', 'النَّجْمِ', 'الْقَمَرِ', 'الرَّحْمٰنِ', 'الْوَاقِعَةِ', 'الْحَدِيْدِ', 'الْْمُجَادَلَةِ', 'الْحَشْرِ', 'الْمُمْتَحَنَةِ',
+    'الذّٰرِيٰتِ', 'الطُّوْرِ', 'النَّجْمِ', 'الْقَمَرِ', 'الرَّحْمٰنِ', 'الْوَاقِعَةِ', 'الْحَدِيْدِ', 'الْمُجَادَلَةِ', 'الْحَشْرِ', 'الْمُمْتَحَنَةِ',
     'الصَّفِّ', 'الْجُمُعَةِ', 'الْمُنٰفِقُوْنَ', 'التَّغَابُنِ', 'الطَّلَاقِ', 'التَّحْرِيْمِ', 'الْمُلْكِ', 'الْقَلَمِ', 'الْحَاۤقَّةِ', 'الْمَعَارِجِ',
     'نُوْحٍ', 'الْجِنِّ', 'الْمُزَّمِّلِ', 'الْمُدَّثِّرِ', 'الْقِيٰمَةِ', 'الْاِنْسَانِ', 'الْمُرْسَلٰتِ', 'النَّبَاِ', 'النّٰزِعٰتِ', 'عَبَسَ',
     'التَّكْوِيْرِ', 'الْاِنْفِطَارِ', 'الْمُطَفِّفِيْنَ', 'الْاِنْشِقَاقِ', 'الْبُرُوْجِ', 'الطَّارِقِ', 'الْاَعْلٰى', 'الْغَاشِيَةِ', 'الْفَجْرِ', 'الْبَلَدِ',
@@ -696,12 +706,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
             Text(
               '۝',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'LPMQ',
-                fontSize: fontSize * 1.16,
-                color: primary,
-                height: 1.0,
-              ),
+              style: TextStyle(fontFamily: 'LPMQ', fontSize: fontSize * 1.16, color: primary, height: 1.0),
             ),
             Align(
               alignment: const Alignment(0.0, 0.14),
@@ -710,13 +715,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
                 maxLines: 1,
                 softWrap: false,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'LPMQ',
-                  fontSize: numSize,
-                  fontWeight: FontWeight.bold,
-                  color: primary,
-                  height: 1.0,
-                ),
+                style: TextStyle(fontFamily: 'LPMQ', fontSize: numSize, fontWeight: FontWeight.bold, color: primary, height: 1.0),
               ),
             ),
           ],
@@ -889,6 +888,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
