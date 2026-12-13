@@ -71,18 +71,21 @@ class AdhanScheduler {
     }
   }
 
-  static Future<void> stopFullAdhanAudio() async {
-    try {
-      await _bgAdhanPlayer.stop();
-    } catch (e) {
-      _log('stop pemutar Dart gagal', e);
-    }
-    try {
-      if (Platform.isAndroid) {
-        await _nativeChannel.invokeMethod('stopNow');
+  static Future<double> getAdhanVolume() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getDouble('adhan_volume') ?? 0.7).clamp(0.0, 1.0);
+  }
+
+  static Future<void> setAdhanVolume(double volume) async {
+    final v = volume.clamp(0.0, 1.0);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('adhan_volume', v);
+    if (Platform.isAndroid) {
+      try {
+        await _nativeChannel.invokeMethod('setAdhanVolume', {'volume': v});
+      } catch (e) {
+        _log('setAdhanVolume gagal', e);
       }
-    } catch (e) {
-      _log('stopNow native gagal', e);
     }
   }
 
