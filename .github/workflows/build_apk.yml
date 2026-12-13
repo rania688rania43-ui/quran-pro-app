@@ -37,6 +37,7 @@ jobs:
               shutil.copy2(reg_src, "assets/audio/adzan_reguler.mp3")
           if sub_src and os.path.abspath(sub_src) != os.path.abspath("assets/audio/adzan_subuh.mp3"):
               shutil.copy2(sub_src, "assets/audio/adzan_subuh.mp3")
+          print("File audio ditemukan:", all_audio)
           '
           python3 -c '
           import sqlite3, urllib.request, json
@@ -94,11 +95,85 @@ jobs:
           import android.app.*
           import android.content.*
           import android.os.Build
+          import android.util.Log
+          import androidx.core.app.NotificationCompat
           import org.json.JSONArray
           import org.json.JSONObject
 
           object AdhanNativeHelper {
               const val PREFS = "quran_flow_native_adhan"
+              const val TAG = "AdhanNative"
+              const val CHANNEL_ID = "quran_flow_adhan_alarm_v23"
+              const val ACTION_ALARM_PREFIX = "com.quranpro.app.ALARM_"
+              const val ACTION_STOP = "com.quranpro.app.STOP_ADHAN"
+
+              fun ensureChannel(ctx: Context) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      val ch = NotificationChannel(CHANNEL_ID, "Adzan dan Pengingat Quran Flow", NotificationManager.IMPORTANCE_HIGH).apply {
+                          setSound(null, null)
+                          enableVibration(true)
+                          lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                      }
+                      nm.createNotificationChannel(ch)
+                  }
+              }
+
+              fun buildNotification(ctx: Context, id: Int, title: String, body: String, mode: String): Notification {
+                  ensureChannel(ctx)
+                  val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  val stopIntent = PendingIntent.getBroadcast(
+                      ctx, 888,
+                      Intent(ctx, AdhanAlarmReceiver::class.java).apply { action = ACTION_STOP },
+                      piFlags
+                  )
+                  val openIntent = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java), piFlags)
+                  val withAudio = (mode == "adzan" || mode == "alarm")
+                  val builder = NotificationCompat.Builder(ctx, CHANNEL_ID)
+                      .setContentTitle(title)
+                      .setContentText(body)
+                      .setSmallIcon(ctx.applicationInfo.icon)
+                      .setContentIntent(openIntent)
+                      .setDeleteIntent(stopIntent)
+                      .setPriority(NotificationCompat.PRIORITY_MAX)
+                      .setCategory(NotificationCompat.CATEGORY_ALARM)
+                      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                      .setOngoing(withAudio)
+                      .setAutoCancel(true)
+                  if (withAudio) {
+                      builder.addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent)
+                      builder.setFullScreenIntent(openIntent, true)
+                  }
+                  return builder.build()
+              }
+
+              fun fire(ctx: Context, id: Int, title: String, body: String, isSubuh: Boolean, mode: String) {
+                  if (mode == "off") return
+                  try {
+                      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      nm.notify(id, buildNotification(ctx, id, title, body, mode))
+                  } catch (e: Throwable) {
+                      Log.e(TAG, "gagal menampilkan notifikasi", e)
+                  }
+                  if (mode == "adzan" || mode == "alarm") {
+                      try {
+                          val svc = Intent(ctx, AdhanPlayerService::class.java).apply {
+                              putExtra("id", id)
+                              putExtra("title", title)
+                              putExtra("body", body)
+                              putExtra("isSubuh", isSubuh)
+                              putExtra("mode", mode)
+                          }
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                              ctx.startForegroundService(svc)
+                          } else {
+                              ctx.startService(svc)
+                          }
+                      } catch (e: Throwable) {
+                          Log.e(TAG, "gagal memulai service adzan", e)
+                      }
+                  }
+              }
 
               fun replaceAllAndSchedule(ctx: Context, alarms: List<Map<String, Any>>) {
                   val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -132,6 +207,7 @@ jobs:
                       }
                   }
                   sp.edit().putString("alarms_json", newArr.toString()).apply()
+                  Log.i(TAG, "alarm dijadwalkan: " + newArr.length())
               }
 
               fun rescheduleStored(ctx: Context) {
@@ -150,40 +226,46 @@ jobs:
                   }
               }
 
-              fun cancelSingle(ctx: Context, am: AlarmManager, id: Int) {
-                  val svcIntent = Intent(ctx, AdhanPlayerService::class.java).apply {
-                      action = "com.quranpro.app.SVC_ADHAN_$id"
-                  }
-                  val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      PendingIntent.getForegroundService(ctx, id, svcIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                  } else {
-                      PendingIntent.getService(ctx, id, svcIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                  }
-                  am.cancel(pi)
-              }
-
-              fun scheduleSingle(ctx: Context, am: AlarmManager, id: Int, trig: Long, title: String, body: String, isSubuh: Boolean, mode: String) {
-                  val svcIntent = Intent(ctx, AdhanPlayerService::class.java).apply {
-                      action = "com.quranpro.app.SVC_ADHAN_$id"
+              private fun alarmPendingIntent(ctx: Context, id: Int, title: String, body: String, isSubuh: Boolean, mode: String): PendingIntent {
+                  val i = Intent(ctx, AdhanAlarmReceiver::class.java).apply {
+                      action = ACTION_ALARM_PREFIX + id
                       putExtra("id", id)
                       putExtra("title", title)
                       putExtra("body", body)
                       putExtra("isSubuh", isSubuh)
                       putExtra("mode", mode)
                   }
-                  val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      PendingIntent.getForegroundService(ctx, id, svcIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                  } else {
-                      PendingIntent.getService(ctx, id, svcIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                  return PendingIntent.getBroadcast(ctx, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+              }
+
+              fun cancelSingle(ctx: Context, am: AlarmManager, id: Int) {
+                  try {
+                      am.cancel(alarmPendingIntent(ctx, id, "", "", false, "silent"))
+                  } catch (e: Throwable) {
+                      Log.e(TAG, "cancel alarm gagal", e)
                   }
+              }
+
+              fun scheduleSingle(ctx: Context, am: AlarmManager, id: Int, trig: Long, title: String, body: String, isSubuh: Boolean, mode: String) {
+                  val pi = alarmPendingIntent(ctx, id, title, body, isSubuh, mode)
                   val showIntent = PendingIntent.getActivity(
                       ctx, id, Intent(ctx, MainActivity::class.java),
                       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                   )
                   try {
                       am.setAlarmClock(AlarmManager.AlarmClockInfo(trig, showIntent), pi)
-                  } catch (_: Exception) {
-                      try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi) } catch (_: Exception) {}
+                  } catch (e: Throwable) {
+                      Log.e(TAG, "setAlarmClock gagal, coba setExactAndAllowWhileIdle", e)
+                      try {
+                          am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi)
+                      } catch (e2: Throwable) {
+                          Log.e(TAG, "setExactAndAllowWhileIdle gagal, pakai alarm tidak presisi", e2)
+                          try {
+                              am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi)
+                          } catch (e3: Throwable) {
+                              Log.e(TAG, "semua cara menjadwalkan alarm gagal", e3)
+                          }
+                      }
                   }
               }
           }
@@ -240,7 +322,6 @@ jobs:
                                   val title = call.argument<String>("title") ?: "Waktu Shalat"
                                   val body = call.argument<String>("body") ?: ""
                                   val svc = Intent(this, AdhanPlayerService::class.java).apply {
-                                      action = "com.quranpro.app.SVC_PLAY_$id"
                                       putExtra("id", id)
                                       putExtra("title", title)
                                       putExtra("body", body)
@@ -287,13 +368,33 @@ jobs:
           svc_code = pkg_line + "\n" + textwrap.dedent("""
           import android.app.*
           import android.content.*
+          import android.content.res.AssetFileDescriptor
           import android.media.*
           import android.os.*
-          import androidx.core.app.NotificationCompat
+          import android.util.Log
 
           class AdhanAlarmReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
-                  AdhanNativeHelper.rescheduleStored(context)
+                  try {
+                      val act = intent.action ?: ""
+                      if (act == AdhanNativeHelper.ACTION_STOP) {
+                          context.stopService(Intent(context, AdhanPlayerService::class.java))
+                          (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
+                      } else if (act.startsWith(AdhanNativeHelper.ACTION_ALARM_PREFIX)) {
+                          AdhanNativeHelper.fire(
+                              context,
+                              intent.getIntExtra("id", 101),
+                              intent.getStringExtra("title") ?: "Quran Flow",
+                              intent.getStringExtra("body") ?: "Waktu shalat telah tiba",
+                              intent.getBooleanExtra("isSubuh", false),
+                              intent.getStringExtra("mode") ?: "adzan"
+                          )
+                      } else {
+                          AdhanNativeHelper.rescheduleStored(context)
+                      }
+                  } catch (e: Throwable) {
+                      Log.e(AdhanNativeHelper.TAG, "receiver gagal", e)
+                  }
               }
           }
 
@@ -302,53 +403,29 @@ jobs:
                   var activePlayer: MediaPlayer? = null
                   var activeRingtone: Ringtone? = null
                   var wakeLock: PowerManager.WakeLock? = null
-                  const val CHANNEL_ID = "quran_flow_adhan_alarm_v22"
               }
 
               override fun onBind(intent: Intent?): IBinder? = null
 
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-                  if (intent?.action == "STOP_ADHAN_ACTION") {
-                      cleanupPlayer()
-                      (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
-                      stopForeground(STOP_FOREGROUND_REMOVE)
-                      stopSelf()
-                      return START_NOT_STICKY
-                  }
                   val id = intent?.getIntExtra("id", 101) ?: 101
                   val title = intent?.getStringExtra("title") ?: "Quran Flow"
                   val body = intent?.getStringExtra("body") ?: "Waktu shalat telah tiba"
                   val isSubuh = intent?.getBooleanExtra("isSubuh", false) ?: false
                   val mode = intent?.getStringExtra("mode") ?: "adzan"
 
-                  val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      val ch = NotificationChannel(CHANNEL_ID, "Adzan & Pengingat Quran Flow", NotificationManager.IMPORTANCE_HIGH).apply {
-                          setSound(null, null)
-                          enableVibration(true)
-                          lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                      }
-                      nm.createNotificationChannel(ch)
+                  try {
+                      startForeground(id, AdhanNativeHelper.buildNotification(this, id, title, body, mode))
+                  } catch (e: Throwable) {
+                      Log.e(AdhanNativeHelper.TAG, "startForeground gagal", e)
+                      stopSelf()
+                      return START_NOT_STICKY
                   }
-
-                  val stopIntent = PendingIntent.getService(this, 888, Intent(this, AdhanPlayerService::class.java).apply { action = "STOP_ADHAN_ACTION" }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                  val openIntent = PendingIntent.getActivity(this, id, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                  val isOngoingAudio = (mode == "adzan" || mode == "alarm")
-                  val notif = NotificationCompat.Builder(this, CHANNEL_ID)
-                      .setContentTitle(title).setContentText(body).setSmallIcon(applicationInfo.icon)
-                      .setContentIntent(openIntent).setDeleteIntent(stopIntent)
-                      .setFullScreenIntent(openIntent, true)
-                      .addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent)
-                      .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
-                      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(isOngoingAudio).setAutoCancel(true).build()
-                  startForeground(id, notif)
 
                   cleanupPlayer()
                   if (mode == "silent") {
-                      Handler(Looper.getMainLooper()).postDelayed({
-                          stopForeground(STOP_FOREGROUND_DETACH)
-                          stopSelf()
-                      }, 4000L)
+                      stopForeground(STOP_FOREGROUND_DETACH)
+                      stopSelf()
                       return START_NOT_STICKY
                   }
 
@@ -367,14 +444,14 @@ jobs:
                           activeRingtone = rt
                           rt?.play()
                           Handler(Looper.getMainLooper()).postDelayed({
-                              cleanupPlayer()
-                              stopForeground(STOP_FOREGROUND_REMOVE)
-                              stopSelf()
+                              finishService()
                           }, 25000L)
                       } else {
-                          val resName = if (isSubuh) "adzan_subuh" else "adzan_reguler"
-                          val resId = resources.getIdentifier(resName, "raw", packageName)
-                          if (resId != 0) {
+                          val afd = openAdhanFd(isSubuh)
+                          if (afd == null) {
+                              Log.e(AdhanNativeHelper.TAG, "file audio adzan tidak ditemukan di res/raw maupun assets")
+                              fallbackToSilent(id, title, body)
+                          } else {
                               val mp = MediaPlayer()
                               mp.setAudioAttributes(
                                   AudioAttributes.Builder()
@@ -382,22 +459,65 @@ jobs:
                                       .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                                       .build()
                               )
-                              val afd = resources.openRawResourceFd(resId)
                               mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                               afd.close()
                               mp.setVolume(1.0f, 1.0f)
                               mp.setOnCompletionListener {
-                                  cleanupPlayer()
-                                  stopForeground(STOP_FOREGROUND_REMOVE)
-                                  stopSelf()
+                                  finishService()
+                              }
+                              mp.setOnErrorListener { _, what, extra ->
+                                  Log.e(AdhanNativeHelper.TAG, "MediaPlayer error " + what + " / " + extra)
+                                  fallbackToSilent(id, title, body)
+                                  true
                               }
                               mp.prepare()
                               activePlayer = mp
                               mp.start()
                           }
                       }
-                  } catch (_: Exception) {}
+                  } catch (e: Throwable) {
+                      Log.e(AdhanNativeHelper.TAG, "gagal memutar adzan", e)
+                      fallbackToSilent(id, title, body)
+                  }
                   return START_NOT_STICKY
+              }
+
+              private fun openAdhanFd(isSubuh: Boolean): AssetFileDescriptor? {
+                  val names = if (isSubuh) listOf("adzan_subuh", "adzan_reguler") else listOf("adzan_reguler")
+                  for (name in names) {
+                      val resId = resources.getIdentifier(name, "raw", packageName)
+                      if (resId != 0) {
+                          try {
+                              return resources.openRawResourceFd(resId)
+                          } catch (e: Throwable) {
+                              Log.e(AdhanNativeHelper.TAG, "raw gagal dibuka: " + name, e)
+                          }
+                      }
+                      try {
+                          return assets.openFd("flutter_assets/assets/audio/" + name + ".mp3")
+                      } catch (e: Throwable) {
+                          Log.e(AdhanNativeHelper.TAG, "asset gagal dibuka: " + name, e)
+                      }
+                  }
+                  return null
+              }
+
+              private fun finishService() {
+                  cleanupPlayer()
+                  try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Throwable) {}
+                  stopSelf()
+              }
+
+              private fun fallbackToSilent(id: Int, title: String, body: String) {
+                  cleanupPlayer()
+                  try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Throwable) {}
+                  try {
+                      val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      nm.notify(id, AdhanNativeHelper.buildNotification(this, id, title, body, "silent"))
+                  } catch (e: Throwable) {
+                      Log.e(AdhanNativeHelper.TAG, "notifikasi cadangan gagal", e)
+                  }
+                  stopSelf()
               }
 
               private fun cleanupPlayer() {
@@ -422,7 +542,7 @@ jobs:
           perms = "\n    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.WAKE_LOCK\"/>\n    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\"/>\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>\n    <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.USE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.USE_FULL_SCREEN_INTENT\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>\n    <uses-permission android:name=\"com.android.vending.BILLING\"/>\n"
           s = s.replace(">", ">" + perms, 1)
           s = s.replace("android:launchMode=\"singleTop\"", "android:launchMode=\"singleTask\"")
-          svc = "\n    <service android:name=\".AdhanPlayerService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"true\"/>\n    <receiver android:name=\".AdhanAlarmReceiver\" android:exported=\"true\">\n        <intent-filter>\n            <action android:name=\"android.intent.action.BOOT_COMPLETED\"/>\n            <action android:name=\"android.intent.action.TIME_SET\"/>\n            <action android:name=\"android.intent.action.TIMEZONE_CHANGED\"/>\n            <action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/>\n        </intent-filter>\n    </receiver>\n    <service android:name=\"com.ryanheise.audioservice.AudioService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"true\">\n        <intent-filter><action android:name=\"android.media.browse.MediaBrowserService\"/></intent-filter>\n    </service>\n    <receiver android:name=\"com.ryanheise.audioservice.MediaButtonReceiver\" android:exported=\"true\">\n        <intent-filter><action android:name=\"android.intent.action.MEDIA_BUTTON\"/></intent-filter>\n    </receiver>\n    <receiver android:exported=\"false\" android:name=\"com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver\"/>\n</application>"
+          svc = "\n    <service android:name=\".AdhanPlayerService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"false\"/>\n    <receiver android:name=\".AdhanAlarmReceiver\" android:exported=\"false\">\n        <intent-filter>\n            <action android:name=\"android.intent.action.BOOT_COMPLETED\"/>\n            <action android:name=\"android.intent.action.TIME_SET\"/>\n            <action android:name=\"android.intent.action.TIMEZONE_CHANGED\"/>\n            <action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/>\n        </intent-filter>\n    </receiver>\n    <service android:name=\"com.ryanheise.audioservice.AudioService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"true\">\n        <intent-filter><action android:name=\"android.media.browse.MediaBrowserService\"/></intent-filter>\n    </service>\n    <receiver android:name=\"com.ryanheise.audioservice.MediaButtonReceiver\" android:exported=\"true\">\n        <intent-filter><action android:name=\"android.intent.action.MEDIA_BUTTON\"/></intent-filter>\n    </receiver>\n    <receiver android:exported=\"false\" android:name=\"com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver\"/>\n</application>"
           s = s.replace("</application>", svc)
           open(p, "w").write(s)
 
