@@ -221,13 +221,42 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
   }
 
   String _formatElapsedText(Duration elapsed) {
+    final code = AppLang.currentCode.value;
     final totalMin = elapsed.inMinutes;
-    if (totalMin <= 0) return 'Baru saja masuk';
+    if (totalMin <= 0) {
+      if (code == 'id' || code == 'ms') return 'Baru saja masuk';
+      if (code == 'ar') return 'دخل الوقت للتو';
+      return 'Just started';
+    }
     final h = totalMin ~/ 60;
     final m = totalMin % 60;
-    if (h > 0 && m > 0) return '$h jam $m menit yang lalu';
-    if (h > 0) return '$h jam yang lalu';
-    return '$totalMin menit yang lalu';
+    if (code == 'id' || code == 'ms') {
+      if (h > 0 && m > 0) return '$h jam $m menit yang lalu';
+      if (h > 0) return '$h jam yang lalu';
+      return '$totalMin menit yang lalu';
+    }
+    if (code == 'ar') {
+      if (h > 0 && m > 0) return 'مضت $h ساعة و $m دقيقة';
+      if (h > 0) return 'مضت $h ساعة';
+      return 'مضت $totalMin دقيقة';
+    }
+    if (h > 0 && m > 0) return '${h}h ${m}m ago';
+    if (h > 0) return '${h}h ago';
+    return '${totalMin}m ago';
+  }
+
+  String _formatPassedTitle(String prayerLabel) {
+    final code = AppLang.currentCode.value;
+    if (code == 'id' || code == 'ms') return 'Waktu $prayerLabel sudah lewat';
+    if (code == 'ar') return 'مضى وقت $prayerLabel';
+    return '$prayerLabel has passed';
+  }
+
+  String _formatNextTitle(String prayerLabel) {
+    final code = AppLang.currentCode.value;
+    if (code == 'id' || code == 'ms') return 'Menuju waktu $prayerLabel';
+    if (code == 'ar') return 'الوقت المتبقي لصلاة $prayerLabel';
+    return 'Next: $prayerLabel';
   }
 
   String _formatHijriDate(DateTime dt) {
@@ -378,7 +407,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                           const SizedBox(height: 12),
                           if (isFirstHalf) ...[
                             Text(
-                              'Waktu ${activePrayer['label']} sudah lewat',
+                              _formatPassedTitle(activePrayer['label'] as String),
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
                             ),
                             const SizedBox(height: 3),
@@ -388,7 +417,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                             ),
                           ] else ...[
                             Text(
-                              'Menuju waktu ${nextPrayer['label']}',
+                              _formatNextTitle(nextPrayer['label'] as String),
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
                             ),
                             const SizedBox(height: 3),
