@@ -83,7 +83,7 @@ jobs:
           mkdir -p android/app/src/main/res/raw
           [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
           [ -f assets/audio/adzan_subuh.mp3 ] && cp -f assets/audio/adzan_subuh.mp3 android/app/src/main/res/raw/adzan_subuh.mp3 || true
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://android.com" tools:keep="@raw/adzan_reguler,@raw/adzan_subuh" />\n' > android/app/src/main/res/raw/keep.xml
           python3 -c '
           import os, glob, textwrap
 
@@ -174,7 +174,6 @@ jobs:
                       }
                   }
               }
-
               fun replaceAllAndSchedule(ctx: Context, alarms: List<Map<String, Any>>) {
                   val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                   val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -255,16 +254,12 @@ jobs:
                   try {
                       am.setAlarmClock(AlarmManager.AlarmClockInfo(trig, showIntent), pi)
                   } catch (e: Throwable) {
-                      Log.e(TAG, "setAlarmClock gagal, coba setExactAndAllowWhileIdle", e)
                       try {
                           am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi)
                       } catch (e2: Throwable) {
-                          Log.e(TAG, "setExactAndAllowWhileIdle gagal, pakai alarm tidak presisi", e2)
                           try {
                               am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi)
-                          } catch (e3: Throwable) {
-                              Log.e(TAG, "semua cara menjadwalkan alarm gagal", e3)
-                          }
+                          } catch (_: Throwable) {}
                       }
                   }
               }
@@ -417,7 +412,6 @@ jobs:
                   try {
                       startForeground(id, AdhanNativeHelper.buildNotification(this, id, title, body, mode))
                   } catch (e: Throwable) {
-                      Log.e(AdhanNativeHelper.TAG, "startForeground gagal", e)
                       stopSelf()
                       return START_NOT_STICKY
                   }
@@ -428,12 +422,22 @@ jobs:
                       stopSelf()
                       return START_NOT_STICKY
                   }
-
                   try {
                       val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
                       wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QuranFlow:AdhanLock").apply {
                           acquire(5 * 60 * 1000L)
                       }
+                      val audioMgr = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                      try {
+                          audioMgr.mode = AudioManager.MODE_NORMAL
+                          audioMgr.isSpeakerphoneOn = true
+                          val maxAlarm = audioMgr.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                          val curAlarm = audioMgr.getStreamVolume(AudioManager.STREAM_ALARM)
+                          if (curAlarm < (maxAlarm * 0.85).toInt()) {
+                              audioMgr.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarm, 0)
+                          }
+                      } catch (_: Throwable) {}
+
                       if (mode == "alarm") {
                           val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                               ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
@@ -449,14 +453,13 @@ jobs:
                       } else {
                           val afd = openAdhanFd(isSubuh)
                           if (afd == null) {
-                              Log.e(AdhanNativeHelper.TAG, "file audio adzan tidak ditemukan di res/raw maupun assets")
                               fallbackToSilent(id, title, body)
                           } else {
                               val mp = MediaPlayer()
                               mp.setAudioAttributes(
                                   AudioAttributes.Builder()
                                       .setUsage(AudioAttributes.USAGE_ALARM)
-                                      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                      .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                                       .build()
                               )
                               mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
@@ -465,8 +468,7 @@ jobs:
                               mp.setOnCompletionListener {
                                   finishService()
                               }
-                              mp.setOnErrorListener { _, what, extra ->
-                                  Log.e(AdhanNativeHelper.TAG, "MediaPlayer error " + what + " / " + extra)
+                              mp.setOnErrorListener { _, _, _ ->
                                   fallbackToSilent(id, title, body)
                                   true
                               }
@@ -476,7 +478,6 @@ jobs:
                           }
                       }
                   } catch (e: Throwable) {
-                      Log.e(AdhanNativeHelper.TAG, "gagal memutar adzan", e)
                       fallbackToSilent(id, title, body)
                   }
                   return START_NOT_STICKY
@@ -487,17 +488,9 @@ jobs:
                   for (name in names) {
                       val resId = resources.getIdentifier(name, "raw", packageName)
                       if (resId != 0) {
-                          try {
-                              return resources.openRawResourceFd(resId)
-                          } catch (e: Throwable) {
-                              Log.e(AdhanNativeHelper.TAG, "raw gagal dibuka: " + name, e)
-                          }
+                          try { return resources.openRawResourceFd(resId) } catch (_: Throwable) {}
                       }
-                      try {
-                          return assets.openFd("flutter_assets/assets/audio/" + name + ".mp3")
-                      } catch (e: Throwable) {
-                          Log.e(AdhanNativeHelper.TAG, "asset gagal dibuka: " + name, e)
-                      }
+                      try { return assets.openFd("flutter_assets/assets/audio/" + name + ".mp3") } catch (_: Throwable) {}
                   }
                   return null
               }
@@ -514,9 +507,7 @@ jobs:
                   try {
                       val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                       nm.notify(id, AdhanNativeHelper.buildNotification(this, id, title, body, "silent"))
-                  } catch (e: Throwable) {
-                      Log.e(AdhanNativeHelper.TAG, "notifikasi cadangan gagal", e)
-                  }
+                  } catch (_: Throwable) {}
                   stopSelf()
               }
 
@@ -539,7 +530,7 @@ jobs:
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Quran Flow\"", s, count=1)
-          perms = "\n    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.WAKE_LOCK\"/>\n    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\"/>\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>\n    <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.USE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.USE_FULL_SCREEN_INTENT\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>\n    <uses-permission android:name=\"com.android.vending.BILLING\"/>\n"
+          perms = "\n    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.WAKE_LOCK\"/>\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\"/>\n    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\"/>\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>\n    <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.USE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.USE_FULL_SCREEN_INTENT\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>\n    <uses-permission android:name=\"com.android.vending.BILLING\"/>\n"
           s = s.replace(">", ">" + perms, 1)
           s = s.replace("android:launchMode=\"singleTop\"", "android:launchMode=\"singleTask\"")
           svc = "\n    <service android:name=\".AdhanPlayerService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"false\"/>\n    <receiver android:name=\".AdhanAlarmReceiver\" android:exported=\"false\">\n        <intent-filter>\n            <action android:name=\"android.intent.action.BOOT_COMPLETED\"/>\n            <action android:name=\"android.intent.action.TIME_SET\"/>\n            <action android:name=\"android.intent.action.TIMEZONE_CHANGED\"/>\n            <action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/>\n        </intent-filter>\n    </receiver>\n    <service android:name=\"com.ryanheise.audioservice.AudioService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"true\">\n        <intent-filter><action android:name=\"android.media.browse.MediaBrowserService\"/></intent-filter>\n    </service>\n    <receiver android:name=\"com.ryanheise.audioservice.MediaButtonReceiver\" android:exported=\"true\">\n        <intent-filter><action android:name=\"android.intent.action.MEDIA_BUTTON\"/></intent-filter>\n    </receiver>\n    <receiver android:exported=\"false\" android:name=\"com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver\"/>\n</application>"
