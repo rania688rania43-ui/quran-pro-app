@@ -8,10 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest_all.dart' as tz;
-import 'package:timezone/timezone.dart' as tz;
 import '../localization/app_lang.dart';
 
 class AdhanScheduler {
@@ -21,30 +18,6 @@ class AdhanScheduler {
   static final AudioPlayer _bgAdhanPlayer = AudioPlayer();
   static Timer? _alarmWatchdogTimer;
   static String _lastTriggeredKey = '';
-  static String _regulerAudioPath = '';
-  static String _subuhAudioPath = '';
-  static bool _tzInitialized = false;
-
-  static const String _chAlarm = 'adhan_v16_alarm_direct';
-  static const String _chSilent = 'adhan_v16_silent_direct';
-
-  static String _detectLocalTzName() {
-    final offsetHours = DateTime.now().timeZoneOffset.inHours;
-    if (offsetHours == 8) return 'Asia/Makassar';
-    if (offsetHours == 9) return 'Asia/Jayapura';
-    return 'Asia/Jakarta';
-  }
-
-  static void _ensureTzInitialized() {
-    if (_tzInitialized) return;
-    tz.initializeTimeZones();
-    try {
-      tz.setLocalLocation(tz.getLocation(_detectLocalTzName()));
-    } catch (_) {
-      tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
-    }
-    _tzInitialized = true;
-  }
 
   static DateTime _syncWithDeviceClock(DateTime rawTime, DateTime baseDate) {
     final local = rawTime.toLocal();
@@ -58,31 +31,15 @@ class AdhanScheduler {
     );
   }
 
-  static Future<void> _prepareAdhanAudioFiles() async {
-    try {
-      final dir = await getApplicationSupportDirectory();
-      final regFile = File('${dir.path}/adzan_reguler.mp3');
-      final subFile = File('${dir.path}/adzan_subuh.mp3');
-
-      if (!await regFile.exists() || await regFile.length() == 0) {
-        final data = await rootBundle.load('assets/audio/adzan_reguler.mp3');
-        await regFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
-      }
-
-      if (!await subFile.exists() || await subFile.length() == 0) {
-        final data = await rootBundle.load('assets/audio/adzan_subuh.mp3');
-        await subFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
-      }
-
-      _regulerAudioPath = regFile.path;
-      _subuhAudioPath = subFile.path;
-    } catch (_) {}
-  }
-
   static Future<void> playFullAdhanAudio({bool isSubuh = false}) async {
     if (Platform.isAndroid) {
       try {
-        await _nativeChannel.invokeMethod('playNow', {'isSubuh': isSubuh});
+        await _nativeChannel.invokeMethod('playNow', {
+          'isSubuh': isSubuh,
+          'mode': 'adzan',
+          'title': isSubuh ? AppLang.t('p_subuh') : AppLang.t('notif_title'),
+          'body': AppLang.t('notif_body'),
+        });
         return;
       } catch (_) {}
     }
@@ -94,6 +51,7 @@ class AdhanScheduler {
       await _bgAdhanPlayer.play(AssetSource(file));
     } catch (_) {}
   }
+
   static Future<void> stopFullAdhanAudio() async {
     try {
       await _bgAdhanPlayer.stop();
@@ -107,9 +65,6 @@ class AdhanScheduler {
 
   static Future<void> init() async {
     _startPrayerTimeWatchdog();
-    _ensureTzInitialized();
-    await _prepareAdhanAudioFiles();
-
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
@@ -118,32 +73,11 @@ class AdhanScheduler {
     );
     await _notifications.initialize(
       const InitializationSettings(android: androidSettings, iOS: iosSettings),
-      onDidReceiveNotificationResponse: (details) async {
+      onDidReceiveNotificationResponse: (_) async {
         await stopFullAdhanAudio();
       },
     );
-
-    final androidPlugin = _notifications
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    if (androidPlugin != null) {
-      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
-        _chAlarm,
-        'Alarm Pengingat Shalat',
-        description: 'Nada alarm standar HP saat masuk waktu shalat',
-        importance: Importance.max,
-        playSound: true,
-        audioAttributesUsage: AudioAttributesUsage.alarm,
-      ));
-      await androidPlugin.createNotificationChannel(const AndroidNotificationChannel(
-        _chSilent,
-        'Pengingat Shalat Hening',
-        description: 'Notifikasi getar tanpa suara saat masuk waktu shalat',
-        importance: Importance.high,
-        playSound: false,
-        enableVibration: true,
-      ));
-    }
-
+    await requestNotificationAndAlarmPermissions();
     await rescheduleFromSavedLocation();
   }
 
@@ -154,14 +88,13 @@ class AdhanScheduler {
     if (androidPlugin == null) return true;
     return await androidPlugin.areNotificationsEnabled() ?? true;
   }
-
   static Future<bool> requestNotificationAndAlarmPermissions() async {
     if (!Platform.isAndroid) return true;
     final androidPlugin = _notifications
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (androidPlugin == null) return true;
     final notifGranted = await androidPlugin.requestNotificationsPermission() ?? true;
-    await Future.delayed(const Duration(milliseconds: 300));
+    await Future.delayed(const Duration(milliseconds: 250));
     await androidPlugin.requestExactAlarmsPermission();
     return notifGranted;
   }
@@ -174,14 +107,13 @@ class AdhanScheduler {
   }
 
   static Future<void> rescheduleFromSavedLocation() async {
-    _ensureTzInitialized();
-    await _prepareAdhanAudioFiles();
     final prefs = await SharedPreferences.getInstance();
     final lat = prefs.getDouble('saved_lat') ?? -6.2446;
     final lng = prefs.getDouble('saved_lng') ?? 106.7835;
     final pt = computePrayerTimes(lat, lng);
     await scheduleAllPrayers(pt);
   }
+
   static void _startPrayerTimeWatchdog() {
     _alarmWatchdogTimer?.cancel();
     _alarmWatchdogTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
@@ -206,20 +138,20 @@ class AdhanScheduler {
         final isSameMinute = now.hour == t.hour && now.minute == t.minute;
         final key = '${now.year}-${now.month}-${now.day}-$name-${t.hour}:${t.minute}';
 
-        if (isSameMinute && now.second <= 20 && _lastTriggeredKey != key) {
+        if (isSameMinute && _lastTriggeredKey != key) {
           _lastTriggeredKey = key;
           final mode = prefs.getString('prayer_mode_$name') ?? 'silent';
           if (mode == 'off') continue;
-          try {
-            await _notifications.show(
-              entry['id'] as int,
-              '${AppLang.t('notif_title')}: $label',
-              AppLang.t('notif_body'),
-              _detailsForMode(mode == 'adzan' ? 'silent' : mode),
-            );
-          } catch (_) {}
-          if (mode == 'adzan') {
-            await playFullAdhanAudio(isSubuh: name == 'Subuh');
+          if (Platform.isAndroid) {
+            try {
+              await _nativeChannel.invokeMethod('playNow', {
+                'id': entry['id'] as int,
+                'isSubuh': name == 'Subuh',
+                'mode': mode,
+                'title': '${AppLang.t('notif_title')}: $label',
+                'body': AppLang.t('notif_body'),
+              });
+            } catch (_) {}
           }
         }
       }
@@ -239,7 +171,6 @@ class AdhanScheduler {
     final target = date ?? DateTime.now();
     return PrayerTimes(coords, DateComponents.from(target), params);
   }
-
   static Future<String?> _reverseGeocode(double lat, double lng) async {
     try {
       final dot = String.fromCharCode(46);
@@ -259,6 +190,7 @@ class AdhanScheduler {
     } catch (_) {}
     return null;
   }
+
   static Future<void> syncLocationAndSchedule({bool forceGps = false, BuildContext? context}) async {
     final prefs = await SharedPreferences.getInstance();
     double lat = prefs.getDouble('saved_lat') ?? -6.2446;
@@ -300,45 +232,18 @@ class AdhanScheduler {
     await scheduleAllPrayers(pt);
   }
 
-  static NotificationDetails _detailsForMode(String mode) {
-    if (mode == 'silent') {
-      return const NotificationDetails(
-        android: AndroidNotificationDetails(
-          _chSilent,
-          'Pengingat Shalat Hening',
-          importance: Importance.high,
-          priority: Priority.high,
-          playSound: false,
-          enableVibration: true,
-        ),
-        iOS: DarwinNotificationDetails(presentSound: false),
-      );
-    }
-    return const NotificationDetails(
-      android: AndroidNotificationDetails(
-        _chAlarm,
-        'Alarm Pengingat Shalat',
-        importance: Importance.max,
-        priority: Priority.max,
-        playSound: true,
-        fullScreenIntent: true,
-        audioAttributesUsage: AudioAttributesUsage.alarm,
-      ),
-      iOS: DarwinNotificationDetails(presentSound: true),
-    );
-  }
-
   static Future<void> scheduleAllPrayers(PrayerTimes todayTimes) async {
-    _ensureTzInitialized();
-    await _prepareAdhanAudioFiles();
     await _notifications.cancelAll();
+    if (!Platform.isAndroid) return;
 
     final prefs = await SharedPreferences.getInstance();
     final lat = prefs.getDouble('saved_lat') ?? -6.2446;
     final lng = prefs.getDouble('saved_lng') ?? 106.7835;
     final now = DateTime.now();
 
-    for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
+    final List<Map<String, dynamic>> alarmPayloads = [];
+
+    for (int dayOffset = 0; dayOffset <= 2; dayOffset++) {
       final targetDate = now.add(Duration(days: dayOffset));
       final pt = dayOffset == 0 ? todayTimes : computePrayerTimes(lat, lng, date: targetDate);
 
@@ -351,44 +256,31 @@ class AdhanScheduler {
       ];
 
       for (final item in items) {
-        final alarmId = item['id'] as int;
-        final keyName = item['key'] as String;
-        final labelName = item['label'] as String;
-        final mode = prefs.getString('prayer_mode_$keyName') ?? 'silent';
+        final mode = prefs.getString('prayer_mode_${item['key']}') ?? 'silent';
         if (mode == 'off') continue;
 
         final time = item['time'] as DateTime;
-        if (time.isAfter(now)) {
-          if (mode == 'adzan' && Platform.isAndroid) {
-            try {
-              await _nativeChannel.invokeMethod('scheduleTest5s', {
-                'id': alarmId,
-                'triggerAtMillis': time.millisecondsSinceEpoch,
-                'title': '${AppLang.t('notif_title')}: $labelName',
-                'body': AppLang.t('notif_body'),
-                'isSubuh': keyName == 'Subuh',
-              });
-            } catch (_) {}
-          } else {
-            try {
-              await _notifications.zonedSchedule(
-                alarmId,
-                '${AppLang.t('notif_title')}: $labelName',
-                AppLang.t('notif_body'),
-                tz.TZDateTime.from(time, tz.local),
-                _detailsForMode(mode),
-                androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-                uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-              );
-            } catch (_) {}
-          }
+        final diffSeconds = time.difference(now).inSeconds;
+        if (diffSeconds >= -55) {
+          final triggerTime = diffSeconds <= 0 ? now.add(const Duration(seconds: 2)) : time;
+          alarmPayloads.add({
+            'id': item['id'] as int,
+            'triggerAtMillis': triggerTime.millisecondsSinceEpoch,
+            'title': '${AppLang.t('notif_title')}: ${item['label']}',
+            'body': AppLang.t('notif_body'),
+            'isSubuh': item['key'] == 'Subuh',
+            'mode': mode,
+          });
         }
       }
     }
+
+    try {
+      await _nativeChannel.invokeMethod('syncAllAlarms', {'alarms': alarmPayloads});
+    } catch (_) {}
   }
 
   static Future<String> scheduleTestAdhanIn5Seconds() async {
-    await _prepareAdhanAudioFiles();
     await requestNotificationAndAlarmPermissions();
     final targetDate = DateTime.now().add(const Duration(seconds: 5));
     if (Platform.isAndroid) {
@@ -399,6 +291,7 @@ class AdhanScheduler {
           'title': AppLang.t('test_notif'),
           'body': AppLang.t('notif_body'),
           'isSubuh': false,
+          'mode': 'adzan',
         });
       } catch (_) {}
     }
