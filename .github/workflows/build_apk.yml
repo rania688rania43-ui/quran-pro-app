@@ -149,6 +149,8 @@ jobs:
 
               fun fire(ctx: Context, id: Int, title: String, body: String, isSubuh: Boolean, mode: String) {
                   if (mode == "off") return
+                  val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                  val vol = sp.getFloat("adhan_volume", 0.7f)
                   try {
                       val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                       nm.notify(id, buildNotification(ctx, id, title, body, mode))
@@ -163,6 +165,7 @@ jobs:
                               putExtra("body", body)
                               putExtra("isSubuh", isSubuh)
                               putExtra("mode", mode)
+                              putExtra("volume", vol)
                           }
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                               ctx.startForegroundService(svc)
@@ -310,18 +313,28 @@ jobs:
                                   AdhanNativeHelper.scheduleSingle(this, am, id, trig, title, body, isSubuh, mode)
                                   result.success(true)
                               }
+                              "setAdhanVolume" -> {
+                                  val vol = (call.argument<Number>("volume")?.toFloat() ?: 0.7f).coerceIn(0.0f, 1.0f)
+                                  getSharedPreferences(AdhanNativeHelper.PREFS, Context.MODE_PRIVATE)
+                                      .edit().putFloat("adhan_volume", vol).apply()
+                                  AdhanPlayerService.updateLiveVolume(vol)
+                                  result.success(true)
+                              }
                               "playNow" -> {
                                   val id = call.argument<Number>("id")?.toInt() ?: 777
                                   val isSubuh = call.argument<Boolean>("isSubuh") ?: false
                                   val mode = call.argument<String>("mode") ?: "adzan"
                                   val title = call.argument<String>("title") ?: "Waktu Shalat"
                                   val body = call.argument<String>("body") ?: ""
+                                  val sp = getSharedPreferences(AdhanNativeHelper.PREFS, Context.MODE_PRIVATE)
+                                  val vol = (call.argument<Number>("volume")?.toFloat() ?: sp.getFloat("adhan_volume", 0.7f)).coerceIn(0.0f, 1.0f)
                                   val svc = Intent(this, AdhanPlayerService::class.java).apply {
                                       putExtra("id", id)
                                       putExtra("title", title)
                                       putExtra("body", body)
                                       putExtra("isSubuh", isSubuh)
                                       putExtra("mode", mode)
+                                      putExtra("volume", vol)
                                   }
                                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                       startForegroundService(svc)
@@ -398,6 +411,13 @@ jobs:
                   var activePlayer: MediaPlayer? = null
                   var activeRingtone: Ringtone? = null
                   var wakeLock: PowerManager.WakeLock? = null
+
+                  fun updateLiveVolume(vol: Float) {
+                      try {
+                          val v = vol.coerceIn(0.0f, 1.0f)
+                          activePlayer?.setVolume(v, v)
+                      } catch (_: Throwable) {}
+                  }
               }
 
               override fun onBind(intent: Intent?): IBinder? = null
@@ -408,6 +428,8 @@ jobs:
                   val body = intent?.getStringExtra("body") ?: "Waktu shalat telah tiba"
                   val isSubuh = intent?.getBooleanExtra("isSubuh", false) ?: false
                   val mode = intent?.getStringExtra("mode") ?: "adzan"
+                  val sp = getSharedPreferences(AdhanNativeHelper.PREFS, Context.MODE_PRIVATE)
+                  val vol = (intent?.getFloatExtra("volume", sp.getFloat("adhan_volume", 0.7f)) ?: 0.7f).coerceIn(0.0f, 1.0f)
 
                   try {
                       startForeground(id, AdhanNativeHelper.buildNotification(this, id, title, body, mode))
@@ -422,6 +444,7 @@ jobs:
                       stopSelf()
                       return START_NOT_STICKY
                   }
+
                   try {
                       val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
                       wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QuranFlow:AdhanLock").apply {
@@ -431,11 +454,6 @@ jobs:
                       try {
                           audioMgr.mode = AudioManager.MODE_NORMAL
                           audioMgr.isSpeakerphoneOn = true
-                          val maxAlarm = audioMgr.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-                          val curAlarm = audioMgr.getStreamVolume(AudioManager.STREAM_ALARM)
-                          if (curAlarm < (maxAlarm * 0.85).toInt()) {
-                              audioMgr.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarm, 0)
-                          }
                       } catch (_: Throwable) {}
 
                       if (mode == "alarm") {
@@ -458,13 +476,13 @@ jobs:
                               val mp = MediaPlayer()
                               mp.setAudioAttributes(
                                   AudioAttributes.Builder()
-                                      .setUsage(AudioAttributes.USAGE_ALARM)
+                                      .setUsage(AudioAttributes.USAGE_MEDIA)
                                       .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                                       .build()
                               )
                               mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                               afd.close()
-                              mp.setVolume(1.0f, 1.0f)
+                              mp.setVolume(vol, vol)
                               mp.setOnCompletionListener {
                                   finishService()
                               }
