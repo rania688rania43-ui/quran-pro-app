@@ -400,66 +400,63 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
           ),
         ),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
             Container(
               decoration: BoxDecoration(
                 gradient: const LinearGradient(colors: [Color(0xFF23664D), Color(0xFF2E7D5B)]),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 child: Stack(
                   children: [
                     Positioned.fill(child: CustomPaint(painter: _PrayerBannerPatternPainter())),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(children: [
-                            const Icon(Icons.location_on_rounded, color: Colors.white70, size: 16),
+                            const Icon(Icons.location_on_rounded, color: Colors.white70, size: 15),
                             const SizedBox(width: 5),
                             Expanded(
-                              child: Text(
-                                _cityName.isNotEmpty ? _cityName : AppLang.t('city'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                              child: _RunningCityText(
+                                text: _cityName.isNotEmpty ? _cityName : AppLang.t('city'),
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
                               ),
                             ),
+                            const SizedBox(width: 6),
                             InkWell(
                               onTap: () => _refreshGps(forceGps: true),
                               child: Padding(
-                                padding: const EdgeInsets.all(4),
+                                padding: const EdgeInsets.all(2),
                                 child: _isSyncing
-                                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                    : const Icon(Icons.my_location_rounded, color: Colors.white, size: 18),
+                                    ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                    : const Icon(Icons.my_location_rounded, color: Colors.white, size: 17),
                               ),
                             ),
                           ]),
-                          const SizedBox(height: 2),
-                          Text(_formatHijriDate(_now), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 1),
+                          Text(_formatHijriDate(_now), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                          const SizedBox(height: 6),
                           if (isFirstHalf) ...[
                             Text(
                               _formatPassedTitle(activePrayer['label'] as String),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
                             ),
-                            const SizedBox(height: 3),
                             Text(
                               _formatElapsedText(elapsed),
-                              style: const TextStyle(color: Colors.white70, fontSize: 13),
+                              style: const TextStyle(color: Colors.white70, fontSize: 12),
                             ),
                           ] else ...[
                             Text(
                               _formatNextTitle(nextPrayer['label'] as String),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15.5),
                             ),
-                            const SizedBox(height: 3),
                             Text(
                               _formatCountdown(remaining),
-                              style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 15.5, letterSpacing: 0.8),
+                              style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.8),
                             ),
                           ],
                         ],
@@ -469,7 +466,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             ...list.map((item) {
               final key = item['key'] as String;
               final label = item['label'] as String;
@@ -483,7 +480,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
               return Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                     child: Row(
                       children: [
                         Expanded(
@@ -491,34 +488,34 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                             label,
                             style: TextStyle(
                               fontWeight: isActiveRow ? FontWeight.bold : FontWeight.w600,
-                              fontSize: 15,
+                              fontSize: 14.5,
                               color: textColor,
                             ),
                           ),
                         ),
                         SizedBox(
-                          width: 50,
+                          width: 48,
                           child: Text(
                             _fmtTime(time),
                             textAlign: TextAlign.right,
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15.5, color: textColor),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: textColor),
                           ),
                         ),
                         const SizedBox(width: 12),
                         if (hasBell)
                           SizedBox(
-                            width: 86,
+                            width: 84,
                             child: InkWell(
                               borderRadius: BorderRadius.circular(20),
                               onTap: () => _showModeSelector(key, label),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: isAdzan ? Colors.white : Colors.white.withOpacity(0.12),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  Icon(_modeIcon(mode), size: 15, color: isAdzan ? _darkGreen : Colors.white70),
+                                  Icon(_modeIcon(mode), size: 14, color: isAdzan ? _darkGreen : Colors.white70),
                                   const SizedBox(width: 4),
                                   Flexible(
                                     child: Text(
@@ -533,7 +530,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                             ),
                           )
                         else
-                          const SizedBox(width: 86),
+                          const SizedBox(width: 84),
                       ],
                     ),
                   ),
@@ -541,30 +538,32 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                 ],
               );
             }),
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.08),
-                borderRadius: BorderRadius.circular(14),
+                color: Colors.white.withOpacity(0.06),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: Colors.white12),
               ),
               child: Row(
                 children: [
                   Icon(
                     _adhanVolume <= 0.01 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-                    color: _goldText,
-                    size: 20,
+                    color: Colors.white70,
+                    size: 18,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: SliderTheme(
                       data: SliderTheme.of(context).copyWith(
-                        activeTrackColor: _goldText,
-                        inactiveTrackColor: Colors.white24,
-                        thumbColor: Colors.white,
-                        overlayColor: _goldText.withOpacity(0.2),
-                        trackHeight: 3,
+                        activeTrackColor: const Color(0xFF9ED5B8),
+                        inactiveTrackColor: Colors.white12,
+                        thumbColor: const Color(0xFFDFF4E8),
+                        overlayColor: const Color(0xFF9ED5B8).withOpacity(0.16),
+                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                        overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                        trackHeight: 2.5,
                       ),
                       child: Slider(
                         value: _adhanVolume,
@@ -579,21 +578,21 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                     ),
                   ),
                   SizedBox(
-                    width: 40,
+                    width: 36,
                     child: Text(
                       '${(_adhanVolume * 100).round()}%',
                       textAlign: TextAlign.right,
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
+                        color: Colors.white70,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 11.5,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Row(children: [
               Expanded(
                 child: OutlinedButton.icon(
@@ -644,6 +643,67 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
     return Scaffold(
       appBar: AppBar(title: Text(AppLang.t('tab_prayer'))),
       body: _buildBody(),
+    );
+  }
+}
+class _RunningCityText extends StatefulWidget {
+  final String text;
+  final TextStyle style;
+  const _RunningCityText({required this.text, required this.style});
+
+  @override
+  State<_RunningCityText> createState() => _RunningCityTextState();
+}
+
+class _RunningCityTextState extends State<_RunningCityText> {
+  final ScrollController _ctrl = ScrollController();
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startMarquee());
+  }
+
+  @override
+  void didUpdateWidget(covariant _RunningCityText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      _timer?.cancel();
+      if (_ctrl.hasClients) _ctrl.jumpTo(0.0);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startMarquee());
+    }
+  }
+
+  void _startMarquee() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(milliseconds: 45), (_) {
+      if (!mounted || !_ctrl.hasClients) return;
+      final max = _ctrl.position.maxScrollExtent;
+      if (max <= 0) return;
+      final next = _ctrl.offset + 1.0;
+      if (next >= max) {
+        _ctrl.jumpTo(0.0);
+      } else {
+        _ctrl.jumpTo(next);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      controller: _ctrl,
+      scrollDirection: Axis.horizontal,
+      physics: const NeverScrollableScrollPhysics(),
+      child: Text('${widget.text}      ', maxLines: 1, style: widget.style),
     );
   }
 }
