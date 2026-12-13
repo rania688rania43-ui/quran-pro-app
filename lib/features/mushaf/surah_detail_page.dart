@@ -175,6 +175,25 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
       _jumpToFocusedVerse(withBlink: false);
     }
   }
+  void _showSavedFeedback(String message, {bool isSuccess = true}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: isSuccess ? _darkGreen : Colors.grey.shade800,
+        duration: const Duration(seconds: 2),
+        content: Row(children: [
+          Icon(isSuccess ? Icons.check_circle_rounded : Icons.bookmark_remove_outlined, color: Colors.white, size: 19),
+          const SizedBox(width: 10),
+          Expanded(child: Text(message, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),
+        ]),
+      ),
+    );
+  }
+
   Future<void> _saveLastRead(int verseNumber, {bool notify = false}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('last_surah_id', _currentSurah.id);
@@ -186,7 +205,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
         _lastReadVerseNum = verseNumber;
       });
       if (notify) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${AppLang.t('last_read')}: ${_currentSurah.nameLatin} : $verseNumber')));
+        final code = AppLang.currentCode.value;
+        final prefix = (code == 'id' || code == 'ms')
+            ? 'Berhasil disimpan ke ${AppLang.t('last_read')}'
+            : (code == 'ar' ? 'تم الحفظ في ${AppLang.t('last_read')}' : 'Saved to ${AppLang.t('last_read')}');
+        _showSavedFeedback('$prefix • ${_currentSurah.nameLatin} : $verseNumber');
       }
     }
   }
@@ -197,6 +220,15 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     final added = !_bookmarks.contains(key);
     setState(() => added ? _bookmarks.add(key) : _bookmarks.remove(key));
     await prefs.setStringList('bookmarks', _bookmarks);
+    final code = AppLang.currentCode.value;
+    final prefix = added
+        ? ((code == 'id' || code == 'ms')
+            ? 'Berhasil disimpan ke ${AppLang.t('tab_bookmark')}'
+            : (code == 'ar' ? 'تم الحفظ في ${AppLang.t('tab_bookmark')}' : 'Saved to ${AppLang.t('tab_bookmark')}'))
+        : ((code == 'id' || code == 'ms')
+            ? 'Dihapus dari ${AppLang.t('tab_bookmark')}'
+            : (code == 'ar' ? 'تمت الإزالة من ${AppLang.t('tab_bookmark')}' : 'Removed from ${AppLang.t('tab_bookmark')}'));
+    _showSavedFeedback('$prefix • ${_currentSurah.nameLatin} : $verseNumber', isSuccess: added);
   }
 
   void _showLanguageDialog() {
