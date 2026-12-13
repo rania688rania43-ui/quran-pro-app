@@ -151,39 +151,39 @@ jobs:
               }
 
               fun cancelSingle(ctx: Context, am: AlarmManager, id: Int) {
-                  val intent = Intent(ctx, AdhanAlarmReceiver::class.java).apply {
-                      action = "com.quranpro.app.ACTION_ADHAN_$id"
+                  val svcIntent = Intent(ctx, AdhanPlayerService::class.java).apply {
+                      action = "com.quranpro.app.SVC_ADHAN_$id"
                   }
-                  val pi = PendingIntent.getBroadcast(
-                      ctx, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                  )
+                  val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      PendingIntent.getForegroundService(ctx, id, svcIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                  } else {
+                      PendingIntent.getService(ctx, id, svcIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                  }
                   am.cancel(pi)
               }
 
               fun scheduleSingle(ctx: Context, am: AlarmManager, id: Int, trig: Long, title: String, body: String, isSubuh: Boolean, mode: String) {
-                  val intent = Intent(ctx, AdhanAlarmReceiver::class.java).apply {
-                      action = "com.quranpro.app.ACTION_ADHAN_$id"
+                  val svcIntent = Intent(ctx, AdhanPlayerService::class.java).apply {
+                      action = "com.quranpro.app.SVC_ADHAN_$id"
                       putExtra("id", id)
                       putExtra("title", title)
                       putExtra("body", body)
                       putExtra("isSubuh", isSubuh)
                       putExtra("mode", mode)
                   }
-                  val pi = PendingIntent.getBroadcast(
-                      ctx, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                  )
+                  val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      PendingIntent.getForegroundService(ctx, id, svcIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                  } else {
+                      PendingIntent.getService(ctx, id, svcIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                  }
                   val showIntent = PendingIntent.getActivity(
                       ctx, id, Intent(ctx, MainActivity::class.java),
                       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                   )
                   try {
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi)
-                      } else {
-                          am.setAlarmClock(AlarmManager.AlarmClockInfo(trig, showIntent), pi)
-                      }
+                      am.setAlarmClock(AlarmManager.AlarmClockInfo(trig, showIntent), pi)
                   } catch (_: Exception) {
-                      try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi) } catch (_: Exception) {}
+                      try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi) } catch (_: Exception) {}
                   }
               }
           }
@@ -239,15 +239,19 @@ jobs:
                                   val mode = call.argument<String>("mode") ?: "adzan"
                                   val title = call.argument<String>("title") ?: "Waktu Shalat"
                                   val body = call.argument<String>("body") ?: ""
-                                  val bcast = Intent(this, AdhanAlarmReceiver::class.java).apply {
-                                      action = "com.quranpro.app.ACTION_ADHAN_$id"
+                                  val svc = Intent(this, AdhanPlayerService::class.java).apply {
+                                      action = "com.quranpro.app.SVC_PLAY_$id"
                                       putExtra("id", id)
                                       putExtra("title", title)
                                       putExtra("body", body)
                                       putExtra("isSubuh", isSubuh)
                                       putExtra("mode", mode)
                                   }
-                                  sendBroadcast(bcast)
+                                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                      startForegroundService(svc)
+                                  } else {
+                                      startService(svc)
+                                  }
                                   result.success(true)
                               }
                               "stopNow" -> {
@@ -289,44 +293,7 @@ jobs:
 
           class AdhanAlarmReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
-                  val act = intent.action ?: ""
-                  if (act == Intent.ACTION_BOOT_COMPLETED ||
-                      act == Intent.ACTION_TIME_CHANGED ||
-                      act == Intent.ACTION_TIMEZONE_CHANGED ||
-                      act == Intent.ACTION_MY_PACKAGE_REPLACED) {
-                      AdhanNativeHelper.rescheduleStored(context)
-                      return
-                  }
-                  val id = intent.getIntExtra("id", 101)
-                  val title = intent.getStringExtra("title") ?: "Quran Flow"
-                  val body = intent.getStringExtra("body") ?: "Waktu shalat telah tiba"
-                  val isSubuh = intent.getBooleanExtra("isSubuh", false)
-                  val mode = intent.getStringExtra("mode") ?: "silent"
-
-                  val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-                  val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QuranFlow:ReceiverLock")
-                  wl.acquire(15000L)
-
-                  val notif = AdhanPlayerService.buildAlarmNotification(context, id, title, body, mode)
-                  val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                  nm.notify(id, notif)
-
-                  if (mode == "adzan" || mode == "alarm") {
-                      val svc = Intent(context, AdhanPlayerService::class.java).apply {
-                          putExtra("id", id)
-                          putExtra("title", title)
-                          putExtra("body", body)
-                          putExtra("isSubuh", isSubuh)
-                          putExtra("mode", mode)
-                      }
-                      try {
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                              context.startForegroundService(svc)
-                          } else {
-                              context.startService(svc)
-                          }
-                      } catch (_: Exception) {}
-                  }
+                  AdhanNativeHelper.rescheduleStored(context)
               }
           }
 
@@ -335,29 +302,7 @@ jobs:
                   var activePlayer: MediaPlayer? = null
                   var activeRingtone: Ringtone? = null
                   var wakeLock: PowerManager.WakeLock? = null
-                  const val CHANNEL_ID = "quran_flow_adhan_alarm_v21"
-
-                  fun buildAlarmNotification(ctx: Context, id: Int, title: String, body: String, mode: String): Notification {
-                      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                          val ch = NotificationChannel(CHANNEL_ID, "Adzan & Pengingat Quran Flow", NotificationManager.IMPORTANCE_HIGH).apply {
-                              setSound(null, null)
-                              enableVibration(true)
-                              lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                          }
-                          nm.createNotificationChannel(ch)
-                      }
-                      val stopIntent = PendingIntent.getService(ctx, 888, Intent(ctx, AdhanPlayerService::class.java).apply { action = "STOP_ADHAN_ACTION" }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                      val openIntent = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                      val isOngoingAudio = (mode == "adzan" || mode == "alarm")
-                      return NotificationCompat.Builder(ctx, CHANNEL_ID)
-                          .setContentTitle(title).setContentText(body).setSmallIcon(ctx.applicationInfo.icon)
-                          .setContentIntent(openIntent).setDeleteIntent(stopIntent)
-                          .setFullScreenIntent(openIntent, true)
-                          .addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent)
-                          .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
-                          .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(isOngoingAudio).setAutoCancel(true).build()
-                  }
+                  const val CHANNEL_ID = "quran_flow_adhan_alarm_v22"
               }
 
               override fun onBind(intent: Intent?): IBinder? = null
@@ -369,17 +314,44 @@ jobs:
                   val isSubuh = intent?.getBooleanExtra("isSubuh", false) ?: false
                   val mode = intent?.getStringExtra("mode") ?: "adzan"
 
-                  startForeground(id, buildAlarmNotification(this, id, title, body, mode))
+                  val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val ch = NotificationChannel(CHANNEL_ID, "Adzan & Pengingat Quran Flow", NotificationManager.IMPORTANCE_HIGH).apply {
+                          setSound(null, null)
+                          enableVibration(true)
+                          lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                      }
+                      nm.createNotificationChannel(ch)
+                  }
+
+                  val stopIntent = PendingIntent.getService(this, 888, Intent(this, AdhanPlayerService::class.java).apply { action = "STOP_ADHAN_ACTION" }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                  val openIntent = PendingIntent.getActivity(this, id, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                  val isOngoingAudio = (mode == "adzan" || mode == "alarm")
+                  val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+                      .setContentTitle(title).setContentText(body).setSmallIcon(applicationInfo.icon)
+                      .setContentIntent(openIntent).setDeleteIntent(stopIntent)
+                      .setFullScreenIntent(openIntent, true)
+                      .addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent)
+                      .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
+                      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(isOngoingAudio).setAutoCancel(true).build()
+                  startForeground(id, notif)
 
                   if (intent?.action == "STOP_ADHAN_ACTION") {
                       cleanupPlayer()
-                      val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                       nm.cancelAll()
                       stopForeground(STOP_FOREGROUND_REMOVE)
                       stopSelf()
                       return START_NOT_STICKY
                   }
                   cleanupPlayer()
+                  if (mode == "silent") {
+                      Handler(Looper.getMainLooper()).postDelayed({
+                          stopForeground(STOP_FOREGROUND_DETACH)
+                          stopSelf()
+                      }, 4000L)
+                      return START_NOT_STICKY
+                  }
+
                   try {
                       val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
                       wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QuranFlow:AdhanLock").apply {
@@ -403,22 +375,25 @@ jobs:
                           val resName = if (isSubuh) "adzan_subuh" else "adzan_reguler"
                           val resId = resources.getIdentifier(resName, "raw", packageName)
                           if (resId != 0) {
-                              val mp = MediaPlayer.create(this, resId)
-                              mp?.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
-                              mp?.setAudioAttributes(
+                              val mp = MediaPlayer()
+                              mp.setAudioAttributes(
                                   AudioAttributes.Builder()
                                       .setUsage(AudioAttributes.USAGE_ALARM)
                                       .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                                       .build()
                               )
-                              mp?.setVolume(1.0f, 1.0f)
-                              mp?.setOnCompletionListener {
+                              val afd = resources.openRawResourceFd(resId)
+                              mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                              afd.close()
+                              mp.setVolume(1.0f, 1.0f)
+                              mp.setOnCompletionListener {
                                   cleanupPlayer()
                                   stopForeground(STOP_FOREGROUND_REMOVE)
                                   stopSelf()
                               }
+                              mp.prepare()
                               activePlayer = mp
-                              mp?.start()
+                              mp.start()
                           }
                       }
                   } catch (_: Exception) {}
