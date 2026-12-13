@@ -105,7 +105,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
     );
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => SurahDetailPage(surah: target, initialVerse: verseNumber)),
+      MaterialPageRoute(builder: (_) => SurahDetailPage(surah: target, initialVerse: verseNumber, fromPlaylist: true)),
     );
     if (mounted) setState(() {});
   }
