@@ -23,6 +23,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
   String _cityName = '';
   bool _isSyncing = false;
   bool _isPlayingTest = false;
+  double _adhanVolume = 0.7;
   late Timer _ticker;
   DateTime _now = DateTime.now();
 
