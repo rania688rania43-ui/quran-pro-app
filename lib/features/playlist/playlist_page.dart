@@ -6,6 +6,7 @@ import '../../core/database/database_helper.dart';
 import '../../core/localization/app_lang.dart';
 import '../../core/models/quran_models.dart';
 import '../audio_player/audio_service.dart';
+import '../mushaf/surah_detail_page.dart';
 
 class PlaylistPage extends StatefulWidget {
   final bool embedded;
@@ -81,7 +82,18 @@ class _PlaylistPageState extends State<PlaylistPage> {
     });
   }
 
-  Future<void> _playPlaylist(Map<String, dynamic> pl) async {
+  Future<void> _openSurahReader(int surahId, int verseNumber) async {
+    final target = _allSurahs.firstWhere(
+      (s) => s.id == surahId,
+      orElse: () => Surah(id: surahId, nameArabic: '', nameLatin: 'Surah $surahId', translationId: '', revelationPlace: 'Mekah', totalVerses: 7),
+    );
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => SurahDetailPage(surah: target, initialVerse: verseNumber)),
+    );
+    if (mounted) setState(() {});
+  }
+  Future<void> _playPlaylist(Map<String, dynamic> pl, {bool openReader = true}) async {
     final segs = (pl['segments'] as List).map((m) => PlaylistSegment(
       surahId: m['surahId'] as int,
       surahName: m['surahName'] as String,
@@ -89,10 +101,15 @@ class _PlaylistPageState extends State<PlaylistPage> {
       endVerse: m['end'] as int,
       repeatCount: (m['repeat'] as int?) ?? 1,
     )).toList();
+    if (segs.isEmpty) return;
     await QuranAudioService.instance.playPlaylistQueue(segs);
     if (mounted) setState(() {});
+    if (openReader && mounted) {
+      await _openSurahReader(segs.first.surahId, segs.first.startVerse);
+    }
   }
-    void _showPlaylistDetailsPopup(Map<String, dynamic> pl, int? customIndex) {
+
+  void _showPlaylistDetailsPopup(Map<String, dynamic> pl, int? customIndex) {
     final segList = (pl['segments'] as List);
     showModalBottomSheet(
       context: context,
@@ -128,7 +145,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     trailing: const Icon(Icons.play_arrow_rounded, color: _darkGreen),
                     onTap: () {
                       Navigator.pop(ctx);
-                      _playPlaylist({'title': pl['title'], 'segments': segList.sublist(i)});
+                      _playPlaylist({'title': pl['title'], 'segments': segList.sublist(i)}, openReader: true);
                     },
                   );
                 },
@@ -139,14 +156,13 @@ class _PlaylistPageState extends State<PlaylistPage> {
               style: ElevatedButton.styleFrom(backgroundColor: _darkGreen, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Play'),
-              onPressed: () { Navigator.pop(ctx); _playPlaylist(pl); },
+              onPressed: () { Navigator.pop(ctx); _playPlaylist(pl, openReader: true); },
             ),
           ]),
         ),
       ),
     );
   }
-
   void _openPlaylistEditor({int? editIndex}) {
     final existing = editIndex != null ? _customPlaylists[editIndex] : null;
     final titleCtrl = TextEditingController(text: existing != null ? existing['title'] as String : '');
@@ -237,7 +253,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
       ),
     );
   }
-
   void _showPlaylistAudioGearPopup() {
     const speedOpts = [0.75, 1.0, 1.25, 1.5];
     const repeatOpts = [
@@ -334,7 +349,13 @@ class _PlaylistPageState extends State<PlaylistPage> {
               builder: (_, vNum, __) {
                 final sId = QuranAudioService.instance.currentSurahId.value;
                 final sName = _allSurahs.firstWhere((s) => s.id == sId, orElse: () => Surah(id: sId, nameArabic: '', nameLatin: 'Surah $sId', translationId: '', revelationPlace: '', totalVerses: 7)).nameLatin;
-                return Text('QS. $sName : ${AppLang.t('verses')} $vNum • ${QuranAudioService.instance.selectedReciter.value.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 11.5));
+                return InkWell(
+                  onTap: () => _openSurahReader(sId, vNum),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text('QS. $sName : ${AppLang.t('verses')} $vNum • ${QuranAudioService.instance.selectedReciter.value.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 11.5)),
+                  ),
+                );
               },
             ),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
@@ -428,7 +449,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     },
                   ),
                 ],
-                IconButton(icon: Icon(Icons.play_circle_filled_rounded, color: primary, size: 36), onPressed: () => _playPlaylist(pl)),
+                IconButton(icon: Icon(Icons.play_circle_filled_rounded, color: primary, size: 36), onPressed: () => _playPlaylist(pl, openReader: true)),
               ]),
             );
           },
