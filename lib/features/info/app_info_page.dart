@@ -316,17 +316,13 @@ class _AppInfoPageState extends State<AppInfoPage> {
     final ratio = prog['ratio'] as double;
     final progLabel = prog['label'] as String;
 
-    final tiers = [
-      {'id': 'support_tier_1', 'title': AppLang.t('sup_t1'), 'price': 'Rp 15.000'},
-      {'id': 'support_tier_2', 'title': AppLang.t('sup_t2'), 'price': 'Rp 50.000'},
-      {'id': 'support_tier_3', 'title': AppLang.t('sup_t3'), 'price': 'Rp 150.000'},
-      {'id': 'support_tier_4', 'title': isId ? 'Mitra Utama' : 'Patron', 'price': 'Rp 1.000.000'},
-    ];
-
     final cardTitle = AppLang.adsEnabled ? AppLang.t('sup_adfree_title') : AppLang.t('sup_title');
     final cardDesc = _highestCardTier >= 1
         ? AppLang.t('sup_gold_msg')
         : (AppLang.adsEnabled ? AppLang.t('sup_adfree_desc') : AppLang.t('sup_desc'));
+    final actionBtnLabel = _highestCardTier >= 1
+        ? AppLang.t('sup_again')
+        : (isId ? 'Kirim Apresiasi & Dukungan' : 'Send Support & Appreciation');
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -445,38 +441,110 @@ class _AppInfoPageState extends State<AppInfoPage> {
               progLabel,
               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: accent),
             ),
-            const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 2.7,
-              children: tiers.map((tier) {
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _darkGreen,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () => _showSupportOptionsSheet(isId),
+              icon: const Icon(Icons.workspace_premium_rounded, size: 19),
+              label: Text(actionBtnLabel, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSupportOptionsSheet(bool isId) {
+    final tiers = [
+      {
+        'id': 'support_tier_1',
+        'title': AppLang.t('sup_t1'),
+        'desc': isId ? 'Aktifkan Kartu Hijau & Bebas Iklan permanen' : 'Activate Green Card & permanent Ad-Free',
+        'price': 'Rp 15.000',
+      },
+      {
+        'id': 'support_tier_2',
+        'title': AppLang.t('sup_t2'),
+        'desc': isId ? 'Percepat progres menuju Kartu Gold' : 'Boost progress toward Gold Card',
+        'price': 'Rp 50.000',
+      },
+      {
+        'id': 'support_tier_3',
+        'title': AppLang.t('sup_t3'),
+        'desc': isId ? 'Langsung membuka tingkat Kartu Gold' : 'Directly unlock Gold Card tier',
+        'price': 'Rp 150.000',
+      },
+      {
+        'id': 'support_tier_4',
+        'title': isId ? 'Mitra Utama' : 'Patron',
+        'desc': isId ? 'Kontribusi besar menuju Kartu Platinum' : 'Major contribution toward Platinum Card',
+        'price': 'Rp 1.000.000',
+      },
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                AppLang.t('sup_title'),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                isId
+                    ? 'Setiap partisipasi diakumulasikan otomatis dan tidak pernah turun tingkat.'
+                    : 'Every contribution accumulates automatically and never downgrades.',
+                style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
+              ),
+              const SizedBox(height: 12),
+              ...tiers.map((tier) {
                 final pid = tier['id']!;
                 final prod = _products.where((p) => p.id == pid).toList();
                 final displayPrice = prod.isNotEmpty ? prod.first.price : tier['price']!;
-                return OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _darkGreen,
-                    side: BorderSide(color: _darkGreen.withOpacity(0.35)),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: _darkGreen.withOpacity(0.2)),
                   ),
-                  onPressed: () => _buySupport(pid),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(displayPrice, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                      const SizedBox(height: 1),
-                      Text(tier['title']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                    ],
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.workspace_premium_rounded, color: _darkGreen),
+                    title: Text(tier['title']!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                    subtitle: Text(tier['desc']!, style: const TextStyle(fontSize: 11.5)),
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _darkGreen,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        displayPrice,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _buySupport(pid);
+                    },
                   ),
                 );
-              }).toList(),
-            ),
-          ],
+              }),
+            ],
+          ),
         ),
       ),
     );
