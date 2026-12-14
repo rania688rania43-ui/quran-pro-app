@@ -401,26 +401,27 @@ class _AppInfoPageState extends State<AppInfoPage> {
           children: [
             Row(
               children: [
-                InkWell(
-                  onTap: _editHolderNameDialog,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.edit_outlined, size: 14, color: accent),
-                        const SizedBox(width: 4),
-                        Text(
-                          _holderName.isEmpty
-                              ? (isId ? 'Isi Nama' : 'Add Name')
-                              : (isId ? 'Ubah Nama' : 'Edit Name'),
-                          style: TextStyle(color: accent, fontSize: 11.5, fontWeight: FontWeight.w600),
-                        ),
-                      ],
+                if (_highestCardTier >= 1)
+                  InkWell(
+                    onTap: _editHolderNameDialog,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.edit_outlined, size: 14, color: accent),
+                          const SizedBox(width: 4),
+                          Text(
+                            _holderName.isEmpty
+                                ? (isId ? 'Isi Nama' : 'Add Name')
+                                : (isId ? 'Ubah Nama' : 'Edit Name'),
+                            style: TextStyle(color: accent, fontSize: 11.5, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
                 const Spacer(),
                 InkWell(
                   onTap: () => _iap.restorePurchases(),
@@ -437,7 +438,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
             ),
             const SizedBox(height: 6),
             GestureDetector(
-              onTap: () => _onCardTapped(isId),
+              onTap: _highestCardTier >= 1 ? () => _onCardTapped(isId) : null,
               child: RepaintBoundary(
                 key: _cardBoundaryKey,
                 child: AspectRatio(
@@ -458,7 +459,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
                             ),
                           ),
                         ),
-                        if (_holderName.isNotEmpty)
+                        if (_highestCardTier >= 1 && _holderName.isNotEmpty)
                           Positioned(
                             left: 18,
                             right: 18,
