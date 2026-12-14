@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/localization/app_lang.dart';
@@ -15,7 +19,7 @@ class AppInfoPage extends StatefulWidget {
 }
 
 class _AppInfoPageState extends State<AppInfoPage> {
-  static const String _supportEmail = 'contact@quranflow.app';
+  static const String _supportEmail = 'afriadi689wira@gmail.com';
   static const Set<String> _productIds = {
     'support_tier_1',
     'support_tier_2',
@@ -28,6 +32,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
   static const int _platinumThreshold = 10000000;
 
   final InAppPurchase _iap = InAppPurchase.instance;
+  final GlobalKey _cardBoundaryKey = GlobalKey();
   StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
   List<ProductDetails> _products = [];
   bool _storeAvailable = false;
@@ -307,6 +312,68 @@ class _AppInfoPageState extends State<AppInfoPage> {
       'label': isId ? 'Progres menuju Kartu Hijau: $pct%' : 'Progress to Green Card: $pct%',
     };
   }
+  Future<void> _downloadCardImage(bool isId) async {
+    try {
+      final boundary = _cardBoundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 3.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+      final pngBytes = byteData.buffer.asUint8List();
+
+      Directory targetDir;
+      if (Platform.isAndroid && Directory('/storage/emulated/0/Download').existsSync()) {
+        targetDir = Directory('/storage/emulated/0/Download');
+      } else {
+        targetDir = await getApplicationDocumentsDirectory();
+      }
+      final fileName = 'QuranFlow_Card_${DateTime.now().millisecondsSinceEpoch}.png';
+      final file = File('${targetDir.path}/$fileName');
+      await file.writeAsBytes(pngBytes, flush: true);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 3),
+          content: Text(isId ? 'Kartu berhasil disimpan ke Download: $fileName' : 'Card saved to Downloads: $fileName'),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isId ? 'Gagal menyimpan kartu' : 'Failed to save card')),
+      );
+    }
+  }
+
+  void _onCardTapped(bool isId) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(isId ? 'Unduh Kartu Pendukung' : 'Download Supporter Card', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5)),
+        content: Text(
+          isId
+              ? 'Simpan gambar kartu ini ke folder Download di perangkat Anda?'
+              : 'Save this card image to your device Downloads folder?',
+          style: const TextStyle(height: 1.45),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'))),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: _darkGreen, foregroundColor: Colors.white),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _downloadCardImage(isId);
+            },
+            icon: const Icon(Icons.download_rounded, size: 18),
+            label: Text(isId ? 'Unduh' : 'Download'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSupporterCardSection() {
     final code = AppLang.currentCode.value;
     final isId = code == 'id' || code == 'ms';
@@ -332,89 +399,103 @@ class _AppInfoPageState extends State<AppInfoPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(
-                      _cardAssetPath(),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: accent.withOpacity(0.45), width: 1.5),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 14,
-                      bottom: 12,
-                      right: 52,
-                      child: InkWell(
-                        onTap: _editHolderNameDialog,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.28),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  _holderName.isEmpty
-                                      ? (isId ? 'Ketuk untuk isi nama Anda' : 'Tap to enter your name')
-                                      : _holderName.toUpperCase(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.9,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Icon(Icons.edit_rounded, color: Colors.white70, size: 14),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: accent.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    _tierBadgeLabel(isId),
-                    style: TextStyle(color: accent, fontSize: 10.5, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                InkWell(
+                  onTap: _editHolderNameDialog,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.edit_outlined, size: 14, color: accent),
+                        const SizedBox(width: 4),
+                        Text(
+                          _holderName.isEmpty
+                              ? (isId ? 'Isi Nama' : 'Add Name')
+                              : (isId ? 'Ubah Nama' : 'Edit Name'),
+                          style: TextStyle(color: accent, fontSize: 11.5, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const Spacer(),
                 InkWell(
                   onTap: () => _iap.restorePurchases(),
-                  child: Text(
-                    isId ? 'Pulihkan' : 'Restore',
-                    style: TextStyle(color: accent, fontSize: 11.5, decoration: TextDecoration.underline),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    child: Text(
+                      isId ? 'Pulihkan' : 'Restore',
+                      style: TextStyle(color: accent, fontSize: 11.5, decoration: TextDecoration.underline),
+                    ),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 6),
+            GestureDetector(
+              onTap: () => _onCardTapped(isId),
+              child: RepaintBoundary(
+                key: _cardBoundaryKey,
+                child: AspectRatio(
+                  aspectRatio: 1.586,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.asset(
+                          _cardAssetPath(),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            decoration: BoxDecoration(
+                              color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade100,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: accent.withOpacity(0.45), width: 1.5),
+                            ),
+                          ),
+                        ),
+                        if (_holderName.isNotEmpty)
+                          Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                              child: Text(
+                                _holderName.toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.black87,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 1.1,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: accent.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  _tierBadgeLabel(isId),
+                  style: TextStyle(color: accent, fontSize: 10.5, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                ),
+              ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -458,7 +539,6 @@ class _AppInfoPageState extends State<AppInfoPage> {
       ),
     );
   }
-
   void _showSupportOptionsSheet(bool isId) {
     final tiers = [
       {
