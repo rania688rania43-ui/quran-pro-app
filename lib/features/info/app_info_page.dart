@@ -459,20 +459,19 @@ class _AppInfoPageState extends State<AppInfoPage> {
                           ),
                         ),
                         if (_holderName.isNotEmpty)
-                          Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 20),
-                              child: Text(
-                                _holderName.toUpperCase(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.black87,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 1.1,
-                                ),
+                          Positioned(
+                            left: 18,
+                            right: 18,
+                            bottom: 15,
+                            child: Text(
+                              _holderName.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFFF8F9FA),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.4,
                               ),
                             ),
                           ),
