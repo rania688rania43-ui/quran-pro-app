@@ -15,19 +15,29 @@ class AppInfoPage extends StatefulWidget {
 }
 
 class _AppInfoPageState extends State<AppInfoPage> {
-  static const String _supportEmail = 'afriadi689wira@gmail.com';
-  static const Set<String> _productIds = {'support_tier_1', 'support_tier_2', 'support_tier_3'};
+  static const String _supportEmail = 'contact@quranflow.app';
+  static const Set<String> _productIds = {
+    'support_tier_1',
+    'support_tier_2',
+    'support_tier_3',
+    'support_tier_4',
+  };
+
+  static const int _greenThreshold = 15000;
+  static const int _goldThreshold = 150000;
+  static const int _platinumThreshold = 10000000;
 
   final InAppPurchase _iap = InAppPurchase.instance;
   StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
   List<ProductDetails> _products = [];
   bool _storeAvailable = false;
-  bool _isSupporter = false;
-  String _supporterTier = '';
+
+  int _totalAccumulatedRp = 0;
+  int _highestCardTier = 0; // 0: Abu-abu, 1: Hijau, 2: Gold, 3: Platinum
+  String _holderName = '';
 
   static const Color _darkGreen = Color(0xFF1E5641);
   static const Color _goldDark = Color(0xFFB8860B);
-  static const Color _goldLight = Color(0xFFE6C25A);
 
   @override
   void initState() {
@@ -36,24 +46,62 @@ class _AppInfoPageState extends State<AppInfoPage> {
     _initStore();
   }
 
-  Future<void> _loadSupporterStatus() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _isSupporter = prefs.getBool('is_gold_supporter') ?? false;
-      _supporterTier = prefs.getString('gold_supporter_tier') ?? '';
-    });
+  int _tierFromAmount(int totalRp) {
+    if (totalRp >= _platinumThreshold) return 3;
+    if (totalRp >= _goldThreshold) return 2;
+    if (totalRp >= _greenThreshold) return 1;
+    return 0;
   }
 
-  Future<void> _activateGoldCard(String tierLabel) async {
+  int _nominalFromProductId(String productId) {
+    switch (productId) {
+      case 'support_tier_1':
+        return 15000;
+      case 'support_tier_2':
+        return 50000;
+      case 'support_tier_3':
+        return 150000;
+      case 'support_tier_4':
+        return 1000000;
+      default:
+        return 15000;
+    }
+  }
+
+  Future<void> _loadSupporterStatus() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('is_gold_supporter', true);
-    await prefs.setString('gold_supporter_tier', tierLabel);
-    AppLang.isAdFree.value = true;
+    final savedTotal = prefs.getInt('total_appreciation_rp') ?? 0;
+    final legacySupporter = prefs.getBool('is_gold_supporter') ?? false;
+    final savedTier = prefs.getInt('highest_card_tier') ?? (legacySupporter ? 1 : 0);
+    final effectiveTier = math.max(savedTier, _tierFromAmount(savedTotal));
+    final savedName = prefs.getString('card_holder_name') ?? '';
+
+    if (effectiveTier >= 1) {
+      AppLang.isAdFree.value = true;
+    }
     if (!mounted) return;
     setState(() {
-      _isSupporter = true;
-      _supporterTier = tierLabel;
+      _totalAccumulatedRp = savedTotal;
+      _highestCardTier = effectiveTier;
+      _holderName = savedName;
+    });
+  }
+  Future<void> _recordPurchase(String productId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final addedRp = _nominalFromProductId(productId);
+    final newTotal = _totalAccumulatedRp + addedRp;
+    final newTier = math.max(_highestCardTier, _tierFromAmount(newTotal));
+
+    await prefs.setInt('total_appreciation_rp', newTotal);
+    await prefs.setInt('highest_card_tier', newTier);
+    if (newTier >= 1) {
+      await prefs.setBool('is_gold_supporter', true);
+      AppLang.isAdFree.value = true;
+    }
+    if (!mounted) return;
+    setState(() {
+      _totalAccumulatedRp = newTotal;
+      _highestCardTier = newTier;
     });
   }
 
@@ -61,7 +109,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
     _purchaseSub = _iap.purchaseStream.listen((purchases) async {
       for (final p in purchases) {
         if (p.status == PurchaseStatus.purchased || p.status == PurchaseStatus.restored) {
-          await _activateGoldCard(p.productID);
+          await _recordPurchase(p.productID);
         }
         if (p.pendingCompletePurchase) {
           await _iap.completePurchase(p);
@@ -80,6 +128,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
       });
     } catch (_) {}
   }
+
   Future<void> _buySupport(String productId) async {
     if (_storeAvailable && _products.isNotEmpty) {
       final match = _products.where((p) => p.id == productId).toList();
@@ -98,41 +147,45 @@ class _AppInfoPageState extends State<AppInfoPage> {
     );
   }
 
-  void _showRepeatSupportSheet() {
-    final tiers = [
-      {'id': 'support_tier_1', 'title': AppLang.t('sup_t1'), 'price': 'Rp 15.000'},
-      {'id': 'support_tier_2', 'title': AppLang.t('sup_t2'), 'price': 'Rp 50.000'},
-      {'id': 'support_tier_3', 'title': AppLang.t('sup_t3'), 'price': 'Rp 150.000'},
-    ];
-    showModalBottomSheet(
+  void _editHolderNameDialog() {
+    final ctrl = TextEditingController(text: _holderName);
+    final code = AppLang.currentCode.value;
+    final title = (code == 'id' || code == 'ms') ? 'Nama Pemilik Kartu' : 'Cardholder Name';
+    final hint = (code == 'id' || code == 'ms') ? 'Ketik nama Anda...' : 'Enter your name...';
+    final saveText = (code == 'id' || code == 'ms') ? 'Simpan' : 'Save';
+
+    showDialog(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(AppLang.t('sup_again'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            ...tiers.map((tier) {
-              final pid = tier['id']!;
-              final prod = _products.where((p) => p.id == pid).toList();
-              final displayPrice = prod.isNotEmpty ? prod.first.price : tier['price']!;
-              return ListTile(
-                leading: const Icon(Icons.workspace_premium_rounded, color: _goldDark),
-                title: Text(tier['title']!, style: const TextStyle(fontWeight: FontWeight.w600)),
-                trailing: Text(displayPrice, style: const TextStyle(fontWeight: FontWeight.bold, color: _darkGreen)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _buySupport(pid);
-                },
-              );
-            }),
-          ]),
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5)),
+        content: TextField(
+          controller: ctrl,
+          maxLength: 28,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            hintText: hint,
+            border: const OutlineInputBorder(),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          ),
         ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: _darkGreen, foregroundColor: Colors.white),
+            onPressed: () async {
+              final cleanName = ctrl.text.trim();
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setString('card_holder_name', cleanName);
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) setState(() => _holderName = cleanName);
+            },
+            child: Text(saveText),
+          ),
+        ],
       ),
     );
   }
-
   Future<void> _sendCorrectionEmail() async {
     final uri = Uri(
       scheme: 'mailto',
@@ -155,161 +208,273 @@ class _AppInfoPageState extends State<AppInfoPage> {
     }
   }
 
+  void _showPrivacyPolicyDialog() {
+    final code = AppLang.currentCode.value;
+    final isId = code == 'id' || code == 'ms';
+    final title = isId ? 'Kebijakan Privasi' : 'Privacy Policy';
+    final body = isId
+        ? '1. Data Lokasi (GPS): Quran Flow hanya menggunakan akses lokasi secara lokal di perangkat Anda untuk menghitung jadwal waktu shalat dan arah kiblat yang akurat. Koordinat lokasi tidak pernah dikirim atau disimpan ke server eksternal.\n\n'
+          '2. Penyimpanan Lokal: Pengaturan bahasa, penanda bacaan (bookmark), terakhir baca, nama pemilik kartu, dan daftar putar (playlist) disimpan sepenuhnya di memori perangkat Anda.\n\n'
+          '3. Transaksi Apresiasi: Pembayaran dukungan aplikasi diproses secara aman melalui sistem Google Play Billing resmi tanpa menyimpan data kartu pembayaran Anda di dalam aplikasi.'
+        : '1. Location Data (GPS): Quran Flow uses location access strictly on your device to calculate accurate prayer times and Qibla direction. Your coordinates are never uploaded to external servers.\n\n'
+          '2. Local Storage: Language preferences, bookmarks, last read positions, cardholder name, and custom playlists are stored locally on your device.\n\n'
+          '3. Appreciation Purchases: Voluntary support transactions are processed securely via official Google Play Billing without storing any payment card details inside the app.';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        content: SingleChildScrollView(
+          child: Text(body, style: const TextStyle(fontSize: 13.5, height: 1.5)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close'))),
+        ],
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _purchaseSub?.cancel();
     super.dispose();
   }
-  Widget _buildSupportOrGoldCard() {
-    if (_isSupporter) {
-      return Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [_goldDark, _goldLight, Color(0xFFC59B27)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [BoxShadow(color: _goldDark.withOpacity(0.32), blurRadius: 10, offset: const Offset(0, 4))],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Stack(
-            children: [
-              Positioned.fill(child: CustomPaint(painter: _GoldCardPatternPainter())),
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: Colors.white.withOpacity(0.25), shape: BoxShape.circle),
-                        child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 24),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppLang.t('app_title'),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                            ),
-                            Text(
-                              _supporterTier.isEmpty ? 'GOLD CARD • AD-FREE' : 'GOLD CARD • $_supporterTier',
-                              style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ]),
-                    const SizedBox(height: 12),
-                    Text(
-                      AppLang.t('sup_gold_msg'),
-                      style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.45, fontWeight: FontWeight.w500),
-                    ),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white70),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        ),
-                        onPressed: _showRepeatSupportSheet,
-                        icon: const Icon(Icons.favorite_border_rounded, size: 15),
-                        label: Text(AppLang.t('sup_again'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+
+  String _cardAssetPath() {
+    switch (_highestCardTier) {
+      case 1:
+        return 'assets/cards/card_green.png';
+      case 2:
+        return 'assets/cards/card_gold.png';
+      case 3:
+        return 'assets/cards/card_platinum.png';
+      default:
+        return 'assets/cards/card_gray.png';
     }
+  }
+
+  Color _tierAccentColor() {
+    switch (_highestCardTier) {
+      case 1:
+        return _darkGreen;
+      case 2:
+        return _goldDark;
+      case 3:
+        return const Color(0xFF455A64);
+      default:
+        return Colors.grey.shade600;
+    }
+  }
+
+  String _tierBadgeLabel(bool isId) {
+    switch (_highestCardTier) {
+      case 1:
+        return isId ? 'KARTU HIJAU • PENDUKUNG' : 'GREEN CARD • SUPPORTER';
+      case 2:
+        return isId ? 'KARTU GOLD • MITRA PENUH' : 'GOLD CARD • FULL PARTNER';
+      case 3:
+        return isId ? 'KARTU PLATINUM • PATRON UTAMA' : 'PLATINUM CARD • PATRON';
+      default:
+        return isId ? 'KARTU STANDAR' : 'STANDARD CARD';
+    }
+  }
+
+  Map<String, dynamic> _progressData(bool isId) {
+    if (_highestCardTier >= 3) {
+      return {
+        'ratio': 1.0,
+        'label': isId ? 'Kartu Platinum Aktif Permanen • 100%' : 'Platinum Card Permanently Active • 100%',
+      };
+    }
+    if (_highestCardTier == 2) {
+      final pct = ((_totalAccumulatedRp / _platinumThreshold) * 100).clamp(0, 99).round();
+      return {
+        'ratio': (_totalAccumulatedRp / _platinumThreshold).clamp(0.0, 1.0),
+        'label': isId ? 'Progres menuju Kartu Platinum: $pct%' : 'Progress to Platinum Card: $pct%',
+      };
+    }
+    if (_highestCardTier == 1) {
+      final pct = ((_totalAccumulatedRp / _goldThreshold) * 100).clamp(0, 99).round();
+      return {
+        'ratio': (_totalAccumulatedRp / _goldThreshold).clamp(0.0, 1.0),
+        'label': isId ? 'Progres menuju Kartu Gold: $pct%' : 'Progress to Gold Card: $pct%',
+      };
+    }
+    final pct = ((_totalAccumulatedRp / _greenThreshold) * 100).clamp(0, 99).round();
+    return {
+      'ratio': (_totalAccumulatedRp / _greenThreshold).clamp(0.0, 1.0),
+      'label': isId ? 'Progres menuju Kartu Hijau: $pct%' : 'Progress to Green Card: $pct%',
+    };
+  }
+  Widget _buildSupporterCardSection() {
+    final code = AppLang.currentCode.value;
+    final isId = code == 'id' || code == 'ms';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = _tierAccentColor();
+    final prog = _progressData(isId);
+    final ratio = prog['ratio'] as double;
+    final progLabel = prog['label'] as String;
 
     final tiers = [
       {'id': 'support_tier_1', 'title': AppLang.t('sup_t1'), 'price': 'Rp 15.000'},
       {'id': 'support_tier_2', 'title': AppLang.t('sup_t2'), 'price': 'Rp 50.000'},
       {'id': 'support_tier_3', 'title': AppLang.t('sup_t3'), 'price': 'Rp 150.000'},
+      {'id': 'support_tier_4', 'title': isId ? 'Mitra Utama' : 'Patron', 'price': 'Rp 1.000.000'},
     ];
 
     final cardTitle = AppLang.adsEnabled ? AppLang.t('sup_adfree_title') : AppLang.t('sup_title');
-    final cardDesc = AppLang.adsEnabled ? AppLang.t('sup_adfree_desc') : AppLang.t('sup_desc');
-    return Container(
+    final cardDesc = _highestCardTier >= 1
+        ? AppLang.t('sup_gold_msg')
+        : (AppLang.adsEnabled ? AppLang.t('sup_adfree_desc') : AppLang.t('sup_desc'));
+
+    return Card(
       margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [_darkGreen, Color(0xFF2E7D5B)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Stack(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Positioned.fill(child: CustomPaint(painter: _GoldCardPatternPainter())),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD54F), size: 22),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        cardTitle,
-                        style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.bold),
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      _cardAssetPath(),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: accent.withOpacity(0.45), width: 1.5),
+                        ),
                       ),
                     ),
-                    InkWell(
-                      onTap: () => _iap.restorePurchases(),
-                      child: const Text('Restore', style: TextStyle(color: Colors.white70, fontSize: 11, decoration: TextDecoration.underline)),
-                    ),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text(
-                    cardDesc,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: tiers.map((tier) {
-                      final pid = tier['id']!;
-                      final prod = _products.where((p) => p.id == pid).toList();
-                      final displayPrice = prod.isNotEmpty ? prod.first.price : tier['price']!;
-                      return Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: _darkGreen,
-                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                            onPressed: () => _buySupport(pid),
-                            child: Column(children: [
-                              Text(displayPrice, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5)),
-                              const SizedBox(height: 2),
-                              Text(tier['title']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5, color: Colors.black54)),
-                            ]),
+                    Positioned(
+                      left: 14,
+                      bottom: 12,
+                      right: 52,
+                      child: InkWell(
+                        onTap: _editHolderNameDialog,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.28),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  _holderName.isEmpty
+                                      ? (isId ? 'Ketuk untuk isi nama Anda' : 'Tap to enter your name')
+                                      : _holderName.toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.9,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Icon(Icons.edit_rounded, color: Colors.white70, size: 14),
+                            ],
                           ),
                         ),
-                      );
-                    }).toList(),
-                  ),
-                ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: accent.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    _tierBadgeLabel(isId),
+                    style: TextStyle(color: accent, fontSize: 10.5, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                  ),
+                ),
+                const Spacer(),
+                InkWell(
+                  onTap: () => _iap.restorePurchases(),
+                  child: Text(
+                    isId ? 'Pulihkan' : 'Restore',
+                    style: TextStyle(color: accent, fontSize: 11.5, decoration: TextDecoration.underline),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              cardTitle,
+              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              cardDesc,
+              style: TextStyle(color: isDark ? Colors.white70 : Colors.black87, fontSize: 12.5, height: 1.45),
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 7,
+                backgroundColor: accent.withOpacity(0.14),
+                valueColor: AlwaysStoppedAnimation<Color>(accent),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              progLabel,
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: accent),
+            ),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 2.7,
+              children: tiers.map((tier) {
+                final pid = tier['id']!;
+                final prod = _products.where((p) => p.id == pid).toList();
+                final displayPrice = prod.isNotEmpty ? prod.first.price : tier['price']!;
+                return OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _darkGreen,
+                    side: BorderSide(color: _darkGreen.withOpacity(0.35)),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => _buySupport(pid),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(displayPrice, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      const SizedBox(height: 1),
+                      Text(tier['title']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                    ],
+                  ),
+                );
+              }).toList(),
             ),
           ],
         ),
@@ -320,12 +485,15 @@ class _AppInfoPageState extends State<AppInfoPage> {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
+    final code = AppLang.currentCode.value;
+    final isId = code == 'id' || code == 'ms';
+
     return Scaffold(
       appBar: AppBar(title: Text(AppLang.t('info_title'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _buildSupportOrGoldCard(),
+          _buildSupporterCardSection(),
           _InfoCard(
             title: AppLang.t('info_2_t'),
             primary: primary,
@@ -378,6 +546,17 @@ class _AppInfoPageState extends State<AppInfoPage> {
               ),
             ),
           ),
+          Card(
+            margin: const EdgeInsets.only(bottom: 24),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            child: ListTile(
+              leading: Icon(Icons.privacy_tip_outlined, color: primary),
+              title: Text(isId ? 'Kebijakan Privasi' : 'Privacy Policy', style: TextStyle(fontWeight: FontWeight.bold, color: primary)),
+              subtitle: Text(isId ? 'Perlindungan data lokasi & privasi pengguna' : 'Location data & user privacy protection', style: const TextStyle(fontSize: 12)),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _showPrivacyPolicyDialog,
+            ),
+          ),
         ],
       ),
     );
@@ -408,38 +587,4 @@ class _InfoCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _GoldCardPatternPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = Colors.white.withOpacity(0.08)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-
-    const spacing = 36.0;
-    for (double x = size.width * 0.42; x < size.width + spacing; x += spacing) {
-      for (double y = 0; y < size.height + spacing; y += spacing) {
-        final c = Offset(x, y);
-        canvas.drawCircle(c, 13, p);
-        final path = Path();
-        for (int i = 0; i < 8; i++) {
-          final a = i * math.pi / 4;
-          final r = i.isEven ? 15.0 : 7.0;
-          final pt = Offset(c.dx + r * math.cos(a), c.dy + r * math.sin(a));
-          if (i == 0) {
-            path.moveTo(pt.dx, pt.dy);
-          } else {
-            path.lineTo(pt.dx, pt.dy);
-          }
-        }
-        path.close();
-        canvas.drawPath(path, p);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _GoldCardPatternPainter oldDelegate) => false;
 }
