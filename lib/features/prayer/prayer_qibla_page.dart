@@ -418,13 +418,13 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
             children: [
               Container(
                 width: double.infinity,
-                height: 96,
+                height: 122,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(colors: [Color(0xFF23664D), Color(0xFF2E7D5B)]),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                   child: Stack(
                     children: [
                       Positioned.fill(
@@ -435,33 +435,34 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                         ),
                       ),
                       Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            const Icon(Icons.location_on_rounded, color: Colors.white70, size: 15),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: _RunningCityText(
-                                text: _cityName.isNotEmpty ? _cityName : AppLang.t('city'),
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Row(children: [
+                              const Icon(Icons.location_on_rounded, color: Colors.white70, size: 16),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: _RunningCityText(
+                                  text: _cityName.isNotEmpty ? _cityName : AppLang.t('city'),
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            InkWell(
-                              onTap: () => _refreshGps(forceGps: true),
-                              child: Padding(
-                                padding: const EdgeInsets.all(2),
-                                child: _isSyncing
-                                    ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                    : const Icon(Icons.my_location_rounded, color: Colors.white, size: 17),
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap: () => _refreshGps(forceGps: true),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(3),
+                                  child: _isSyncing
+                                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                      : const Icon(Icons.my_location_rounded, color: Colors.white, size: 18),
+                                ),
                               ),
-                            ),
-                          ]),
-                          const SizedBox(height: 1),
-                          Text(_formatHijriDate(_now), style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                          const SizedBox(height: 6),
+                            ]),
+                            const SizedBox(height: 2),
+                            Text(_formatHijriDate(_now), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                            const SizedBox(height: 11),
                           if (isFirstHalf) ...[
                             Text(
                               _formatPassedTitle(activePrayer['label'] as String),
