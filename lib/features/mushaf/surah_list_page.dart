@@ -584,6 +584,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).primaryColor;
+    final frameColor = QuranTheme.darkerFrame(primary);
     final filteredSurahs = _surahQuery.isEmpty
         ? _surahs
         : _surahs.where((s) => _matchesSmartSurah(s, _surahQuery)).toList();
@@ -610,7 +611,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
       child: Scaffold(
         appBar: AppBar(
           toolbarHeight: 50,
-          backgroundColor: primary,
+          backgroundColor: frameColor,
           foregroundColor: Colors.white,
           elevation: 0,
           title: Row(
@@ -862,7 +863,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                   Expanded(child: _buildSecondaryTabBody()),
               ]),
         bottomNavigationBar: Container(
-          color: primary,
+          color: frameColor,
           child: SafeArea(
             top: false,
             child: SizedBox(
