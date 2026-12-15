@@ -477,27 +477,20 @@ class _PlaylistPageState extends State<PlaylistPage> {
 
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
         child: Container(
           width: double.infinity,
           height: 122,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
-            borderRadius: BorderRadius.circular(14),
+            color: primary,
+            borderRadius: BorderRadius.circular(16),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: Image.asset(
-                    'assets/banners/banner_playlist.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => CustomPaint(painter: _PlaylistPatternPainter()),
-                  ),
-                ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
                   child: Row(children: [
                     Expanded(
                       child: Column(
