@@ -24,12 +24,11 @@ class _AppInfoPageState extends State<AppInfoPage> {
     'support_tier_1',
     'support_tier_2',
     'support_tier_3',
-    'support_tier_4',
   };
 
   static const int _greenThreshold = 15000;
   static const int _goldThreshold = 150000;
-  static const int _platinumThreshold = 10000000;
+  static const int _platinumThreshold = 1000000;
 
   final InAppPurchase _iap = InAppPurchase.instance;
   final GlobalKey _cardBoundaryKey = GlobalKey();
@@ -66,8 +65,6 @@ class _AppInfoPageState extends State<AppInfoPage> {
         return 50000;
       case 'support_tier_3':
         return 150000;
-      case 'support_tier_4':
-        return 1000000;
       default:
         return 15000;
     }
@@ -177,7 +174,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _darkGreen, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).primaryColor, foregroundColor: Colors.white),
             onPressed: () async {
               final cleanName = ctrl.text.trim();
               final prefs = await SharedPreferences.getInstance();
@@ -361,7 +358,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'))),
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: _darkGreen, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).primaryColor, foregroundColor: Colors.white),
             onPressed: () {
               Navigator.pop(ctx);
               _downloadCardImage(isId);
@@ -525,7 +522,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
             const SizedBox(height: 14),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: _darkGreen,
+                backgroundColor: Theme.of(context).primaryColor,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -540,11 +537,12 @@ class _AppInfoPageState extends State<AppInfoPage> {
     );
   }
   void _showSupportOptionsSheet(bool isId) {
+    final brand = Theme.of(context).primaryColor;
     final tiers = [
       {
         'id': 'support_tier_1',
         'title': AppLang.t('sup_t1'),
-        'desc': isId ? 'Aktifkan Kartu Hijau & Bebas Iklan permanen' : 'Activate Green Card & permanent Ad-Free',
+        'desc': isId ? 'Membuka tingkat Kartu Hijau Pendukung' : 'Unlock Green Supporter Card tier',
         'price': 'Rp 15.000',
       },
       {
@@ -558,12 +556,6 @@ class _AppInfoPageState extends State<AppInfoPage> {
         'title': AppLang.t('sup_t3'),
         'desc': isId ? 'Langsung membuka tingkat Kartu Gold' : 'Directly unlock Gold Card tier',
         'price': 'Rp 150.000',
-      },
-      {
-        'id': 'support_tier_4',
-        'title': isId ? 'Mitra Utama' : 'Patron',
-        'desc': isId ? 'Kontribusi besar menuju Kartu Platinum' : 'Major contribution toward Platinum Card',
-        'price': 'Rp 1.000.000',
       },
     ];
 
@@ -585,8 +577,8 @@ class _AppInfoPageState extends State<AppInfoPage> {
               const SizedBox(height: 4),
               Text(
                 isId
-                    ? 'Setiap partisipasi diakumulasikan otomatis dan tidak pernah turun tingkat.'
-                    : 'Every contribution accumulates automatically and never downgrades.',
+                    ? 'Setiap partisipasi diakumulasikan otomatis menuju Kartu Hijau, Gold, hingga Platinum (Rp 1.000.000).'
+                    : 'Every contribution accumulates automatically toward Green, Gold, and Platinum Card (Rp 1.000.000).',
                 style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
               ),
               const SizedBox(height: 12),
@@ -598,17 +590,17 @@ class _AppInfoPageState extends State<AppInfoPage> {
                   margin: const EdgeInsets.only(bottom: 8),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: _darkGreen.withOpacity(0.2)),
+                    side: BorderSide(color: brand.withOpacity(0.24)),
                   ),
                   child: ListTile(
                     dense: true,
-                    leading: const Icon(Icons.workspace_premium_rounded, color: _darkGreen),
+                    leading: Icon(Icons.workspace_premium_rounded, color: brand),
                     title: Text(tier['title']!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                     subtitle: Text(tier['desc']!, style: const TextStyle(fontSize: 11.5)),
                     trailing: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: _darkGreen,
+                        color: brand,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -629,6 +621,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
       ),
     );
   }
+
 
   @override
   Widget build(BuildContext context) {
