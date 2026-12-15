@@ -480,7 +480,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
         child: Container(
           width: double.infinity,
-          height: 96,
+          height: 122,
           decoration: BoxDecoration(
             gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
             borderRadius: BorderRadius.circular(14),
