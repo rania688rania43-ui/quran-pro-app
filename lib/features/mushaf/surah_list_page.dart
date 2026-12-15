@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/localization/app_lang.dart';
+import '../../core/theme/quran_theme.dart';
 import '../../core/models/quran_models.dart';
 import '../audio_player/audio_service.dart';
 import '../doa/doa_dzikir_page.dart';
@@ -289,66 +290,122 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     super.dispose();
   }
 
-  Widget _buildLastReadBanner() {
+  void _showColorThemeDialog() {
+    final code = AppLang.currentCode.value;
+    final title = (code == 'id' || code == 'ms') ? 'Pilih Warna Tema' : 'Select Theme Color';
+    showDialog(
+      context: context,
+      builder: (ctx) => ValueListenableBuilder<Color>(
+        valueListenable: QuranTheme.primaryNotifier,
+        builder: (_, activeColor, __) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Row(children: [
+            Icon(Icons.palette_outlined, color: activeColor, size: 21),
+            const SizedBox(width: 8),
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+          ]),
+          content: Wrap(
+            spacing: 14,
+            runSpacing: 14,
+            alignment: WrapAlignment.center,
+            children: QuranTheme.paletteOptions.map((item) {
+              final c = item['color'] as Color;
+              final name = item['name'] as String;
+              final isSelected = c.value == activeColor.value;
+              return InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () async {
+                  await QuranTheme.setPrimaryColor(c);
+                  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+                    systemNavigationBarColor: c,
+                    systemNavigationBarIconBrightness: Brightness.light,
+                  ));
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: SizedBox(
+                  width: 72,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: c,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isSelected ? Colors.amberAccent : Colors.black12,
+                            width: isSelected ? 3 : 1.5,
+                          ),
+                        ),
+                        child: isSelected ? const Icon(Icons.check_rounded, color: Colors.white, size: 22) : null,
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 10.5, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close'))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLastReadBanner(Color brand) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         onTap: _openLastRead,
         child: Container(
           width: double.infinity,
           height: 122,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
-            borderRadius: BorderRadius.circular(14),
+            color: brand,
+            borderRadius: BorderRadius.circular(16),
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Image.asset(
-                    'assets/banners/banner_quran.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => CustomPaint(painter: _IslamicPatternPainter()),
+          child: Row(children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(AppLang.t('last_read'), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                  const SizedBox(height: 3),
+                  Text(
+                    'QS. $_lastSurahName',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                  child: Row(children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(AppLang.t('last_read'), style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                          const SizedBox(height: 2),
-                          Text(
-                            'QS. $_lastSurahName',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${AppLang.t('verses')} $_lastVerseNumber',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                      child: Text(AppLang.t('continue_read'), style: const TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
-                    ),
-                  ]),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    '${AppLang.t('verses')} $_lastVerseNumber',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
-          ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+              child: Text(AppLang.t('continue_read'), style: TextStyle(color: brand, fontSize: 11.5, fontWeight: FontWeight.bold)),
+            ),
+          ]),
         ),
       ),
     );
@@ -510,14 +567,28 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
       child: Scaffold(
         appBar: AppBar(
           toolbarHeight: 50,
-          backgroundColor: _darkGreen,
+          backgroundColor: primary,
           foregroundColor: Colors.white,
           elevation: 0,
-          title: Text(
-            AppLang.t('app_title'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          title: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  AppLang.t('app_title'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                icon: const Icon(Icons.search_rounded, size: 20, color: Colors.white),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
+              ),
+            ],
           ),
           actions: [
             InkWell(
@@ -539,16 +610,16 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.palette_outlined, size: 20),
+              onPressed: _showColorThemeDialog,
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
               icon: Icon(
                 Theme.of(context).brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                 size: 20,
               ),
               onPressed: widget.onToggleTheme,
-            ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.search_rounded, size: 21),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
@@ -627,7 +698,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     );
                   },
                 ),
-                if (!_showSurahFilter && _bottomNavIndex == 0) _buildLastReadBanner(),
+                if (!_showSurahFilter && _bottomNavIndex == 0) _buildLastReadBanner(primary),
                 if (_bottomNavIndex == 0) ...[
                   SizedBox(
                     height: 36,
@@ -748,7 +819,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                   Expanded(child: _buildSecondaryTabBody()),
               ]),
         bottomNavigationBar: Container(
-          color: _darkGreen,
+          color: primary,
           child: SafeArea(
             top: false,
             child: SizedBox(
