@@ -21,7 +21,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await QuranTheme.init();
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-    systemNavigationBarColor: QuranTheme.primaryNotifier.value,
+    systemNavigationBarColor: QuranTheme.darkerFrame(QuranTheme.primaryNotifier.value),
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   await AppLang.init();
@@ -40,7 +40,7 @@ class QuranProApp extends StatefulWidget {
 }
 
 class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
-  int _themeModeIndex = 0;
+  int _themeModeIndex = 1;
   late bool _privacyAccepted;
 
   @override
@@ -79,7 +79,7 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _themeModeIndex = prefs.getInt('theme_mode_index') ?? 0;
+      _themeModeIndex = prefs.getInt('theme_mode_index') ?? 1;
     });
   }
 
