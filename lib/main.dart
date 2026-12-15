@@ -19,8 +19,9 @@ Future<void> playAdhanFromNotification(List<String> args) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    systemNavigationBarColor: Color(0xFF1E5641),
+  await QuranTheme.init();
+  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+    systemNavigationBarColor: QuranTheme.primaryNotifier.value,
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   await AppLang.init();
@@ -89,11 +90,12 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
     await prefs.setInt('theme_mode_index', nextIndex);
   }
 
-  ThemeData get _activeTheme {
-    if (_themeModeIndex == 1) return QuranTheme.sepiaTheme;
-    if (_themeModeIndex == 2) return QuranTheme.darkTheme;
-    return QuranTheme.lightTheme;
+  ThemeData _buildActiveTheme(Color brand) {
+    if (_themeModeIndex == 1) return QuranTheme.buildSepiaTheme(brand);
+    if (_themeModeIndex == 2) return QuranTheme.buildDarkTheme(brand);
+    return QuranTheme.buildLightTheme(brand);
   }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -102,23 +104,28 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<String>(
-      valueListenable: AppLang.currentCode,
-      builder: (_, langCode, __) {
-        return MaterialApp(
-          key: ValueKey('app_$langCode'),
-          title: AppLang.t('app_title'),
-          debugShowCheckedModeBanner: false,
-          theme: _activeTheme,
-          home: _privacyAccepted
-              ? SurahListPage(onToggleTheme: _cycleTheme)
-              : _WelcomePrivacyScreen(
-                  onAccepted: () async {
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setBool('privacy_accepted_v1', true);
-                    if (mounted) setState(() => _privacyAccepted = true);
-                  },
-                ),
+    return ValueListenableBuilder<Color>(
+      valueListenable: QuranTheme.primaryNotifier,
+      builder: (_, brandColor, __) {
+        return ValueListenableBuilder<String>(
+          valueListenable: AppLang.currentCode,
+          builder: (_, langCode, __) {
+            return MaterialApp(
+              key: ValueKey('app_$langCode'),
+              title: AppLang.t('app_title'),
+              debugShowCheckedModeBanner: false,
+              theme: _buildActiveTheme(brandColor),
+              home: _privacyAccepted
+                  ? SurahListPage(onToggleTheme: _cycleTheme)
+                  : _WelcomePrivacyScreen(
+                      onAccepted: () async {
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setBool('privacy_accepted_v1', true);
+                        if (mounted) setState(() => _privacyAccepted = true);
+                      },
+                    ),
+            );
+          },
         );
       },
     );
