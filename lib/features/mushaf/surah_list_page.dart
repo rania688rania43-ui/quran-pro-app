@@ -297,7 +297,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
         onTap: _openLastRead,
         child: Container(
           width: double.infinity,
-          height: 92,
+          height: 96,
           decoration: BoxDecoration(
             gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
             borderRadius: BorderRadius.circular(14),
@@ -306,7 +306,13 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
             borderRadius: BorderRadius.circular(14),
             child: Stack(
               children: [
-                Positioned.fill(child: CustomPaint(painter: _IslamicPatternPainter())),
+                Positioned.fill(
+                  child: Image.asset(
+                    'assets/banners/banner_quran.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => CustomPaint(painter: _IslamicPatternPainter()),
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   child: Row(children: [
