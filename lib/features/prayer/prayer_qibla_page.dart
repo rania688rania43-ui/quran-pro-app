@@ -386,20 +386,21 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
     final elapsed = _now.difference(activeStart);
     final remaining = nextStart.difference(_now);
     final isFirstHalf = elapsed.inSeconds < (totalSpan.inSeconds ~/ 2);
+    final brand = Theme.of(context).primaryColor;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        systemNavigationBarColor: _deepGreen,
+      value: SystemUiOverlayStyle(
+        systemNavigationBarColor: brand,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [_darkGreen, _deepGreen],
+                colors: [brand, Color.lerp(brand, Colors.black, 0.28)!],
               ),
             ),
           ),
@@ -410,30 +411,21 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
           ),
-          Positioned.fill(
-            child: Container(color: Colors.black.withOpacity(0.32)),
-          ),
           ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
               Container(
                 width: double.infinity,
                 height: 122,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF23664D), Color(0xFF2E7D5B)]),
+                  color: brand,
                   borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.white.withOpacity(0.14)),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(16),
                   child: Stack(
                     children: [
-                      Positioned.fill(
-                        child: Image.asset(
-                          'assets/banners/banner_qibla.png',
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => CustomPaint(painter: _PrayerBannerPatternPainter()),
-                        ),
-                      ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
                         child: Column(
