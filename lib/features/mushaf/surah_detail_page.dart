@@ -931,7 +931,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: primary,
+        backgroundColor: Color.lerp(primary, Colors.black, 0.18)!,
         foregroundColor: Colors.white,
         titleSpacing: 0,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
