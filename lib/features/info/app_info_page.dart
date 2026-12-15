@@ -105,6 +105,11 @@ class _AppInfoPageState extends State<AppInfoPage> {
       _totalAccumulatedRp = newTotal;
       _highestCardTier = newTier;
     });
+    final code = AppLang.currentCode.value;
+    final isId = code == 'id' || code == 'ms';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showAppreciationPrayerDialog(isId);
+    });
   }
 
   Future<void> _initStore() async {
@@ -343,33 +348,144 @@ class _AppInfoPageState extends State<AppInfoPage> {
     }
   }
 
-  void _onCardTapped(bool isId) {
+  void _showAppreciationPrayerDialog(bool isId) {
+    final brand = Theme.of(context).primaryColor;
+    final accent = _tierAccentColor();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final donorGreet = _holderName.trim().isNotEmpty ? ' ${_holderName.trim()}' : '';
+
+    final thankYouText = isId
+        ? 'Terima kasih atas dukungan tulus Anda$donorGreet dalam menjaga keberlangsungan dan pengembangan aplikasi Quran Flow agar tetap ringan serta nyaman digunakan umat.'
+        : 'Thank you for your sincere support$donorGreet in sustaining and developing Quran Flow so it remains lightweight and comfortable for everyone.';
+
+    final prayerMeaning = isId
+        ? '“Semoga Allah memberkahi keluarga dan harta Anda, melapangkan rezeki Anda, serta menjadikannya amal jariyah yang terus mengalir pahalanya. Aamiin.”'
+        : '“May Allah bless your family and wealth, grant you abundant sustenance, and accept this as a continuous charity (Sadaqah Jariyah). Ameen.”';
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text(isId ? 'Unduh Kartu Pendukung' : 'Download Supporter Card', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5)),
-        content: Text(
-          isId
-              ? 'Simpan gambar kartu ini ke folder Download di perangkat Anda?'
-              : 'Save this card image to your device Downloads folder?',
-          style: const TextStyle(height: 1.45),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        contentPadding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AspectRatio(
+                aspectRatio: 1.586,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(13),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        _cardAssetPath(),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          decoration: BoxDecoration(
+                            color: isDark ? Colors.white.withOpacity(0.06) : Colors.grey.shade200,
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(color: accent.withOpacity(0.5), width: 1.5),
+                          ),
+                        ),
+                      ),
+                      if (_holderName.trim().isNotEmpty)
+                        Positioned(
+                          left: 15,
+                          right: 15,
+                          bottom: 12,
+                          child: Text(
+                            _holderName.trim().toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFFF8F9FA),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.3,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Jazakumullahu Khairan Katsiran',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? Colors.white : brand),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                thankYouText,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, height: 1.45, color: isDark ? Colors.white70 : Colors.black87),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: brand.withOpacity(isDark ? 0.22 : 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: brand.withOpacity(0.25)),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      'بَارَكَ اللَّهُ لَكَ فِي أَهْلِكَ وَمَالِكَ، وَجَعَلَهُ فِي مِيزَانِ حَسَنَاتِكَ',
+                      textAlign: TextAlign.center,
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                        fontFamily: 'LPMQ',
+                        fontSize: 16.5,
+                        height: 1.7,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : brand,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      prayerMeaning,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11.8,
+                        fontStyle: FontStyle.italic,
+                        height: 1.45,
+                        color: isDark ? Colors.white70 : Colors.black87,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'))),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(AppLang.t('close')),
+          ),
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).primaryColor, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: brand,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
             onPressed: () {
               Navigator.pop(ctx);
               _downloadCardImage(isId);
             },
-            icon: const Icon(Icons.download_rounded, size: 18),
-            label: Text(isId ? 'Unduh' : 'Download'),
+            icon: const Icon(Icons.download_rounded, size: 17),
+            label: Text(isId ? 'Unduh Kartu' : 'Download Card'),
           ),
         ],
       ),
     );
   }
+
+  void _onCardTapped(bool isId) => _showAppreciationPrayerDialog(isId);
 
   Widget _buildSupporterCardSection() {
     final code = AppLang.currentCode.value;
