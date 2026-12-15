@@ -297,18 +297,9 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
       context: context,
       builder: (ctx) => ValueListenableBuilder<Color>(
         valueListenable: QuranTheme.primaryNotifier,
-        builder: (_, activeColor, __) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Row(children: [
-            Icon(Icons.palette_outlined, color: activeColor, size: 21),
-            const SizedBox(width: 8),
-            Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
-          ]),
-          content: Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            alignment: WrapAlignment.center,
-            children: QuranTheme.paletteOptions.map((item) {
+        builder: (_, activeColor, __) {
+          final items = <Widget>[
+            ...QuranTheme.paletteOptions.map((item) {
               final c = item['color'] as Color;
               final name = item['name'] as String;
               final isSelected = c.value == activeColor.value;
@@ -322,42 +313,94 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                   ));
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
-                child: SizedBox(
-                  width: 72,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: c,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isSelected ? Colors.amberAccent : Colors.black12,
-                            width: isSelected ? 3 : 1.5,
-                          ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: c,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isSelected ? Colors.amberAccent : Colors.black12,
+                          width: isSelected ? 3 : 1.5,
                         ),
-                        child: isSelected ? const Icon(Icons.check_rounded, color: Colors.white, size: 22) : null,
                       ),
-                      const SizedBox(height: 5),
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 10.5, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500),
-                      ),
-                    ],
-                  ),
+                      child: isSelected ? const Icon(Icons.check_rounded, color: Colors.white, size: 22) : null,
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 10.5, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500),
+                    ),
+                  ],
                 ),
               );
-            }).toList(),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close'))),
-          ],
-        ),
+            }),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () async {
+                await QuranTheme.resetPrimaryColor();
+                SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+                  systemNavigationBarColor: QuranTheme.defaultBrandColor,
+                  systemNavigationBarIconBrightness: Brightness.light,
+                ));
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withOpacity(0.14),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.grey.withOpacity(0.45), width: 1.5),
+                    ),
+                    child: Icon(Icons.refresh_rounded, color: activeColor, size: 21),
+                  ),
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Reset',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ];
+
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: Row(children: [
+              Icon(Icons.palette_outlined, color: activeColor, size: 21),
+              const SizedBox(width: 8),
+              Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+            ]),
+            content: SizedBox(
+              width: 260,
+              child: GridView.count(
+                crossAxisCount: 3,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.92,
+                children: items,
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close'))),
+            ],
+          );
+        },
       ),
     );
   }
