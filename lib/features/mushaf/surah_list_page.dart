@@ -308,7 +308,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                 onTap: () async {
                   await QuranTheme.setPrimaryColor(c);
                   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-                    systemNavigationBarColor: c,
+                    systemNavigationBarColor: QuranTheme.darkerFrame(c),
                     systemNavigationBarIconBrightness: Brightness.light,
                   ));
                   if (ctx.mounted) Navigator.pop(ctx);
@@ -345,8 +345,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
               borderRadius: BorderRadius.circular(12),
               onTap: () async {
                 await QuranTheme.resetPrimaryColor();
-                SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-                  systemNavigationBarColor: QuranTheme.defaultBrandColor,
+                SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+                  systemNavigationBarColor: QuranTheme.darkerFrame(QuranTheme.defaultBrandColor),
                   systemNavigationBarIconBrightness: Brightness.light,
                 ));
                 if (ctx.mounted) Navigator.pop(ctx);
