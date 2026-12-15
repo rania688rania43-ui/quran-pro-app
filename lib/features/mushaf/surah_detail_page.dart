@@ -259,7 +259,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: isSuccess ? _darkGreen : Colors.grey.shade800,
+              color: isSuccess ? Theme.of(context).primaryColor : Colors.grey.shade800,
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
@@ -756,20 +756,21 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     );
   }
   Widget _buildSurahHeader() {
+    final primary = Theme.of(context).primaryColor;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final showBasmalah = _currentSurah.id != 1 && _currentSurah.id != 9;
     final vocalizedTitle = (_currentSurah.id >= 1 && _currentSurah.id <= 114) ? _vocalizedSurahNames[_currentSurah.id - 1] : _currentSurah.nameArabic;
     final headerBaseSize = _arabicFontSize > 28.0 ? 28.0 : _arabicFontSize;
-    final titleColor = isDark ? const Color(0xFFF2EFE9) : _darkGreen;
+    final titleColor = isDark ? const Color(0xFFF2EFE9) : primary;
     final subColor = isDark ? Colors.white70 : const Color(0xFF4A5550);
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       decoration: BoxDecoration(
-        color: _darkGreen.withOpacity(isDark ? 0.22 : 0.08),
+        color: primary.withOpacity(isDark ? 0.22 : 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _darkGreen.withOpacity(isDark ? 0.35 : 0.16), width: 1),
+        border: Border.all(color: primary.withOpacity(isDark ? 0.35 : 0.16), width: 1),
       ),
       child: Column(children: [
         Text(
@@ -930,7 +931,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: _darkGreen,
+        backgroundColor: primary,
         foregroundColor: Colors.white,
         titleSpacing: 0,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
