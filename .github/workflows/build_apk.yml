@@ -127,7 +127,10 @@ jobs:
                       Intent(ctx, AdhanAlarmReceiver::class.java).apply { action = ACTION_STOP },
                       piFlags
                   )
-                  val openIntent = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java), piFlags)
+                  val launchIntent = Intent(ctx, MainActivity::class.java).apply {
+                      flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                  }
+                  val openIntent = PendingIntent.getActivity(ctx, id, launchIntent, piFlags)
                   val withAudio = (mode == "adzan" || mode == "alarm")
                   val builder = NotificationCompat.Builder(ctx, CHANNEL_ID)
                       .setContentTitle(title)
