@@ -195,20 +195,22 @@ class _PlaylistPageState extends State<PlaylistPage> {
                       itemBuilder: (_, i) {
                         final s = segList[i];
                         final isSegActive = isPlActive && qIdx == i;
+                        final brand = Theme.of(context).primaryColor;
+                        final isDarkMode = Theme.of(context).brightness == Brightness.dark;
                         return ListTile(
                           dense: true,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                           leading: CircleAvatar(
                             radius: 13,
-                            backgroundColor: isSegActive ? _darkGreen : _darkGreen.withOpacity(0.12),
+                            backgroundColor: isSegActive ? brand : brand.withOpacity(0.14),
                             child: Text(
                               '${i + 1}',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isSegActive ? Colors.white : _darkGreen),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isSegActive ? Colors.white : (isDarkMode ? Colors.white : brand)),
                             ),
                           ),
                           title: Text(
                             s['surahName'],
-                            style: TextStyle(fontWeight: FontWeight.bold, color: isSegActive ? _darkGreen : null),
+                            style: TextStyle(fontWeight: FontWeight.bold, color: isSegActive ? (isDarkMode ? Colors.white : brand) : null),
                           ),
                           subtitle: Text('${AppLang.t('verses')} ${s['start']} - ${s['end']} • ${s['repeat'] ?? 1}x'),
                           trailing: InkWell(
@@ -225,13 +227,13 @@ class _PlaylistPageState extends State<PlaylistPage> {
                               width: 34,
                               height: 34,
                               decoration: BoxDecoration(
-                                color: isSegActive ? _darkGreen : _darkGreen.withOpacity(0.10),
+                                color: isSegActive ? brand : brand.withOpacity(0.14),
                                 shape: BoxShape.circle,
                               ),
                               alignment: Alignment.center,
                               child: isSegActive
                                   ? _EqualizerBars(isPlaying: playing, color: Colors.white)
-                                  : const Icon(Icons.play_arrow_rounded, color: _darkGreen, size: 22),
+                                  : Icon(Icons.play_arrow_rounded, color: isDarkMode ? Colors.white : brand, size: 22),
                             ),
                           ),
                           onTap: () {
@@ -244,7 +246,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: _darkGreen, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).primaryColor, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('Play'),
                     onPressed: () { Navigator.pop(ctx); _playPlaylist(pl, startIndex: 0, openReader: true); },
@@ -511,7 +513,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                        child: Text(AppLang.t('create_btn'), style: const TextStyle(color: _darkGreen, fontSize: 11, fontWeight: FontWeight.bold)),
+                        child: Text(AppLang.t('create_btn'), style: TextStyle(color: primary, fontSize: 11, fontWeight: FontWeight.bold)),
                       ),
                     ),
                   ]),
@@ -533,7 +535,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
 
             return Material(
               color: isThisActive
-                  ? _darkGreen.withOpacity(isDark ? 0.24 : 0.08)
+                  ? primary.withOpacity(isDark ? 0.24 : 0.08)
                   : (isDark ? Colors.white.withOpacity(0.04) : Colors.white),
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
@@ -544,17 +546,17 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: isThisActive ? _darkGreen.withOpacity(0.45) : Colors.grey.withOpacity(0.18),
+                      color: isThisActive ? primary.withOpacity(0.45) : Colors.grey.withOpacity(0.18),
                     ),
                   ),
                   child: Row(
                     children: [
                       CircleAvatar(
                         radius: 20,
-                        backgroundColor: primary.withOpacity(0.12),
+                        backgroundColor: primary.withOpacity(0.14),
                         child: Icon(
                           isCustom ? Icons.playlist_add_check_rounded : Icons.queue_music_rounded,
-                          color: primary,
+                          color: isDark ? Colors.white : primary,
                           size: 21,
                         ),
                       ),
@@ -570,7 +572,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14.5,
-                                color: isThisActive ? _darkGreen : null,
+                                color: isThisActive ? (isDark ? Colors.white : primary) : null,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -613,13 +615,13 @@ class _PlaylistPageState extends State<PlaylistPage> {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: isThisActive ? _darkGreen : primary.withOpacity(0.12),
+                            color: isThisActive ? primary : primary.withOpacity(0.14),
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
                           child: isThisActive
                               ? _EqualizerBars(isPlaying: isPlaying, color: Colors.white)
-                              : Icon(Icons.play_arrow_rounded, color: primary, size: 24),
+                              : Icon(Icons.play_arrow_rounded, color: isDark ? Colors.white : primary, size: 24),
                         ),
                       ),
                     ],
@@ -643,7 +645,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 50,
-        backgroundColor: _darkGreen,
+        backgroundColor: primary,
         foregroundColor: Colors.white,
         title: Text(AppLang.t('playlist_title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         actions: [IconButton(icon: const Icon(Icons.add_circle_outline_rounded), onPressed: () => _openPlaylistEditor())],
