@@ -572,10 +572,10 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                   Expanded(
                     child: SliderTheme(
                       data: SliderTheme.of(context).copyWith(
-                        activeTrackColor: const Color(0xFF9ED5B8),
-                        inactiveTrackColor: Colors.white12,
-                        thumbColor: const Color(0xFFDFF4E8),
-                        overlayColor: const Color(0xFF9ED5B8).withOpacity(0.16),
+                        activeTrackColor: Colors.white70,
+                        inactiveTrackColor: Colors.white24,
+                        thumbColor: const Color(0xFFE0E0E0),
+                        overlayColor: Colors.white.withOpacity(0.16),
                         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                         overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
                         trackHeight: 2.5,
