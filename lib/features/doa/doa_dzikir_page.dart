@@ -124,14 +124,15 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                 ]),
               ),
             Container(
+            Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               decoration: BoxDecoration(
-                color: isAligned ? _darkGreen : primary.withOpacity(0.1),
+                color: isAligned ? primary : primary.withOpacity(0.14),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
                 isAligned ? '✓ Ka\'bah Aligned' : '${AppLang.t('qibla_angle')}: ${diff.abs().toStringAsFixed(0)}°',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isAligned ? Colors.white : primary),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isAligned ? Colors.white : (isDark ? Colors.white : primary)),
               ),
             ),
             const SizedBox(height: 18),
@@ -142,8 +143,9 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                 CustomPaint(
                   size: const Size(236, 236),
                   painter: _QiblaDialPainter(
-                    ringColor: isAligned ? const Color(0xFF2E7D5B) : primary.withOpacity(0.35),
+                    ringColor: isAligned ? primary : primary.withOpacity(0.42),
                     tickColor: isDark ? Colors.white38 : Colors.black26,
+                    majorColor: primary,
                   ),
                 ),
                 Positioned(
@@ -170,7 +172,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                         child: Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: _darkGreen,
+                            color: primary,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(color: isAligned ? _goldTarget : Colors.white, width: 1.8),
                           ),
@@ -179,7 +181,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                       ),
                       CustomPaint(
                         size: const Size(42, 140),
-                        painter: _QiblaNeedlePainter(active: isAligned),
+                        painter: _QiblaNeedlePainter(active: isAligned, brandColor: primary),
                       ),
                     ]),
                   ),
@@ -189,7 +191,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                   height: 15,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: _darkGreen,
+                    color: primary,
                     border: Border.all(color: Colors.white, width: 2.5),
                   ),
                 ),
@@ -258,7 +260,8 @@ class _MetricTile extends StatelessWidget {
 class _QiblaDialPainter extends CustomPainter {
   final Color ringColor;
   final Color tickColor;
-  _QiblaDialPainter({required this.ringColor, required this.tickColor});
+  final Color majorColor;
+  _QiblaDialPainter({required this.ringColor, required this.tickColor, required this.majorColor});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -275,17 +278,19 @@ class _QiblaDialPainter extends CustomPainter {
       final isMajor = deg % 90 == 0;
       final p1 = Offset(center.dx + (radius - (isMajor ? 12 : 7)) * math.cos(rad), center.dy + (radius - (isMajor ? 12 : 7)) * math.sin(rad));
       final p2 = Offset(center.dx + (radius - 2) * math.cos(rad), center.dy + (radius - 2) * math.sin(rad));
-      canvas.drawLine(p1, p2, Paint()..color = isMajor ? const Color(0xFF1E5641) : tickColor..strokeWidth = isMajor ? 2.2 : 1.1);
+      canvas.drawLine(p1, p2, Paint()..color = isMajor ? majorColor : tickColor..strokeWidth = isMajor ? 2.2 : 1.1);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _QiblaDialPainter oldDelegate) => oldDelegate.ringColor != ringColor;
+  bool shouldRepaint(covariant _QiblaDialPainter oldDelegate) =>
+      oldDelegate.ringColor != ringColor || oldDelegate.majorColor != majorColor;
 }
 
 class _QiblaNeedlePainter extends CustomPainter {
   final bool active;
-  _QiblaNeedlePainter({required this.active});
+  final Color brandColor;
+  _QiblaNeedlePainter({required this.active, required this.brandColor});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -297,7 +302,7 @@ class _QiblaNeedlePainter extends CustomPainter {
       ..lineTo(cx - 10, cy)
       ..lineTo(cx + 10, cy)
       ..close();
-    canvas.drawPath(northPath, Paint()..color = active ? const Color(0xFF1E5641) : const Color(0xFF2E7D5B));
+    canvas.drawPath(northPath, Paint()..color = active ? brandColor : brandColor.withOpacity(0.85));
 
     final southPath = Path()
       ..moveTo(cx, size.height - 16)
@@ -308,7 +313,8 @@ class _QiblaNeedlePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _QiblaNeedlePainter oldDelegate) => oldDelegate.active != active;
+  bool shouldRepaint(covariant _QiblaNeedlePainter oldDelegate) =>
+      oldDelegate.active != active || oldDelegate.brandColor != brandColor;
 }
 
 class _QiblaPatternPainter extends CustomPainter {
