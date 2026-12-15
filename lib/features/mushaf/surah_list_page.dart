@@ -455,7 +455,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   }
 
   Widget _buildSecondaryTabBody() {
-    if (_bottomNavIndex == 1) {
+    if (_bottomNavIndex == 0) {
       return const PrayerQiblaPage(embedded: true);
     }
     if (_bottomNavIndex == 2) {
@@ -600,13 +600,13 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
           setState(() { _isBookmarkSelectMode = false; _selectedBookmarks.clear(); });
         } else if (_showSurahFilter) {
           setState(() { _showSurahFilter = false; _filterCtrl.clear(); _surahQuery = ''; });
+        } else if (_bottomNavIndex == 1 && _tabController.index != 0) {
+          _tabController.animateTo(0);
         } else if (_bottomNavIndex != 0) {
           setState(() {
             _bottomNavIndex = 0;
             _tabController.index = 0;
           });
-        } else if (_tabController.index != 0) {
-          _tabController.animateTo(0);
         } else {
           _confirmExitApp();
         }
@@ -745,8 +745,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     );
                   },
                 ),
-                if (!_showSurahFilter && _bottomNavIndex == 0) _buildLastReadBanner(primary),
-                if (_bottomNavIndex == 0) ...[
+            if (!_showSurahFilter && _bottomNavIndex == 1) _buildLastReadBanner(primary),
+            if (_bottomNavIndex == 1) ...[
                   SizedBox(
                     height: 36,
                     child: TabBar(
@@ -874,23 +874,23 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
               child: Row(
                 children: [
                   _BottomMenuTile(
+                    icon: Icons.mosque_rounded,
+                    label: AppLang.t('tab_prayer'),
+                    isActive: _bottomNavIndex == 0,
+                    onTap: () => setState(() => _bottomNavIndex = 0),
+                  ),
+                  _BottomMenuTile(
                     icon: Icons.menu_book_rounded,
                     label: AppLang.t('tab_quran'),
-                    isActive: _bottomNavIndex == 0,
+                    isActive: _bottomNavIndex == 1,
                     onTap: () {
-                      if (_bottomNavIndex != 0) {
+                      if (_bottomNavIndex != 1) {
                         setState(() {
-                          _bottomNavIndex = 0;
+                          _bottomNavIndex = 1;
                           _tabController.index = 0;
                         });
                       }
                     },
-                  ),
-                  _BottomMenuTile(
-                    icon: Icons.mosque_rounded,
-                    label: AppLang.t('tab_prayer'),
-                    isActive: _bottomNavIndex == 1,
-                    onTap: () => setState(() => _bottomNavIndex = 1),
                   ),
                   _BottomMenuTile(
                     icon: Icons.headphones_rounded,
