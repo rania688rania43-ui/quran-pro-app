@@ -124,7 +124,6 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                 ]),
               ),
             Container(
-            Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               decoration: BoxDecoration(
                 color: isAligned ? primary : primary.withOpacity(0.14),
