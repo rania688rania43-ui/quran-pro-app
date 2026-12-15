@@ -463,9 +463,12 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     }
     return const DoaDzikirPage(embedded: true);
   }
-  Widget _buildBookmarkTab() {
+  Widget _buildBookmarkTab(Color primary, bool isDark) {
+    final activeAccent = isDark ? Colors.white : primary;
     if (_bookmarks.isEmpty) {
-      return const Center(child: Text('-', style: TextStyle(color: Colors.grey)));
+      return Center(
+        child: Icon(Icons.bookmark_border_rounded, size: 40, color: primary.withOpacity(0.28)),
+      );
     }
     final allSelected = _selectedBookmarks.length == _bookmarks.length;
     return Column(
@@ -485,8 +488,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                       }
                     });
                   },
-                  icon: Icon(allSelected ? Icons.deselect : Icons.select_all_rounded, size: 18, color: _darkGreen),
-                  label: Text(allSelected ? 'Batal Semua' : 'Pilih Semua', style: const TextStyle(fontSize: 12, color: _darkGreen, fontWeight: FontWeight.bold)),
+                  icon: Icon(allSelected ? Icons.deselect : Icons.select_all_rounded, size: 18, color: activeAccent),
+                  label: Text(allSelected ? 'Batal Semua' : 'Pilih Semua', style: TextStyle(fontSize: 12, color: activeAccent, fontWeight: FontWeight.bold)),
                 ),
                 const Spacer(),
                 TextButton(
@@ -516,8 +519,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     _isBookmarkSelectMode = true;
                     _selectedBookmarks.clear();
                   }),
-                  icon: const Icon(Icons.checklist_rounded, size: 18, color: _darkGreen),
-                  label: const Text('Tandai', style: TextStyle(fontSize: 12, color: _darkGreen, fontWeight: FontWeight.bold)),
+                  icon: Icon(Icons.checklist_rounded, size: 18, color: activeAccent),
+                  label: Text('Tandai', style: TextStyle(fontSize: 12, color: activeAccent, fontWeight: FontWeight.bold)),
                 ),
               ],
             ],
@@ -541,7 +544,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
               return ListTile(
                 leading: _isBookmarkSelectMode
                     ? Checkbox(
-                        activeColor: _darkGreen,
+                        activeColor: primary,
                         value: isChecked,
                         onChanged: (v) {
                           setState(() {
@@ -553,7 +556,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                           });
                         },
                       )
-                    : const Icon(Icons.bookmark, color: _darkGreen),
+                    : Icon(Icons.bookmark, color: activeAccent),
                 title: Text('${surahObj.nameLatin} • ${AppLang.t('verses')} $vNum', style: const TextStyle(fontWeight: FontWeight.bold)),
                 onLongPress: () {
                   setState(() {
@@ -748,9 +751,9 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     height: 36,
                     child: TabBar(
                       controller: _tabController,
-                      indicatorColor: _darkGreen,
+                      indicatorColor: Theme.of(context).brightness == Brightness.dark ? Colors.white : primary,
                       indicatorWeight: 2.5,
-                      labelColor: _darkGreen,
+                      labelColor: Theme.of(context).brightness == Brightness.dark ? Colors.white : primary,
                       unselectedLabelColor: Colors.grey,
                       labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                       onTap: (idx) {
@@ -856,7 +859,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                           );
                         },
                       ),
-                      _buildBookmarkTab(),
+                      _buildBookmarkTab(primary, Theme.of(context).brightness == Brightness.dark),
                     ]),
                   ),
                 ] else
