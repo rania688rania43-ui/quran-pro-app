@@ -391,28 +391,50 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
         systemNavigationBarColor: _deepGreen,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
-      child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_darkGreen, _deepGreen],
-          ),
-        ),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF23664D), Color(0xFF2E7D5B)]),
-                borderRadius: BorderRadius.circular(14),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [_darkGreen, _deepGreen],
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Stack(
-                  children: [
-                    Positioned.fill(child: CustomPaint(painter: _PrayerBannerPatternPainter())),
-                    Padding(
+            ),
+          ),
+          Positioned.fill(
+            child: Image.asset(
+              'assets/banners/bg_prayer.png',
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+          Positioned.fill(
+            child: Container(color: Colors.black.withOpacity(0.32)),
+          ),
+          ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            children: [
+              Container(
+                width: double.infinity,
+                height: 96,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF23664D), Color(0xFF2E7D5B)]),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Image.asset(
+                          'assets/banners/banner_qibla.png',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => CustomPaint(painter: _PrayerBannerPatternPainter()),
+                        ),
+                      ),
+                      Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -633,9 +655,10 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
             ]),
           ],
         ),
-      ),
-    );
-  }
+      ],
+    ),
+  );
+}
 
   @override
   Widget build(BuildContext context) {
