@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class QuranTheme {
+  static const Color defaultBrandColor = Color(0xFF1E5641);
+
   static const List<Map<String, dynamic>> paletteOptions = [
-    {'id': 'verdant', 'name': 'Verdant Olive', 'color': Color(0xFF54583E)},
     {'id': 'emerald', 'name': 'Emerald Klasik', 'color': Color(0xFF1E5641)},
+    {'id': 'verdant', 'name': 'Verdant Olive', 'color': Color(0xFF54583E)},
     {'id': 'deep_moss', 'name': 'Deep Moss', 'color': Color(0xFF4A5946)},
     {'id': 'olive_sage', 'name': 'Olive Sage', 'color': Color(0xFF6D7D68)},
     {'id': 'deep_olive', 'name': 'Deep Olive', 'color': Color(0xFF4A5228)},
@@ -12,7 +14,7 @@ class QuranTheme {
     {'id': 'tree_bark', 'name': 'Tree Bark', 'color': Color(0xFF343524)},
   ];
 
-  static final ValueNotifier<Color> primaryNotifier = ValueNotifier<Color>(const Color(0xFF54583E));
+  static final ValueNotifier<Color> primaryNotifier = ValueNotifier<Color>(defaultBrandColor);
 
   static Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -26,6 +28,12 @@ class QuranTheme {
     primaryNotifier.value = color;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('app_primary_color', color.value);
+  }
+
+  static Future<void> resetPrimaryColor() async {
+    primaryNotifier.value = defaultBrandColor;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('app_primary_color');
   }
 
   static ThemeData buildLightTheme(Color brand) => ThemeData(
