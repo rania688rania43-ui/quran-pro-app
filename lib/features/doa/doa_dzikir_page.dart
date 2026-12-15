@@ -76,22 +76,21 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
         final angleRad = (_qiblaAngle - currentHeading) * (math.pi / 180);
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: Column(children: [
             Container(
               width: double.infinity,
-              height: 92,
+              height: 122,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [_darkGreen, Color(0xFF2E7D5B)]),
-                borderRadius: BorderRadius.circular(14),
+                color: primary,
+                borderRadius: BorderRadius.circular(16),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
                 child: Stack(
                   children: [
-                    Positioned.fill(child: CustomPaint(painter: _QiblaPatternPainter())),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
                       child: Row(children: [
                         const Icon(Icons.explore_outlined, color: Colors.white, size: 30),
                         const SizedBox(width: 12),
