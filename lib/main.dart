@@ -188,7 +188,7 @@ class _WelcomePrivacyScreen extends StatelessWidget {
                         ),
                       ),
                       const Text(
-                        ' aplikasi Quran Flow.',
+                        ' aplikasi Quran Pintar.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 13.5, height: 1.5, color: Colors.black54),
                       ),
