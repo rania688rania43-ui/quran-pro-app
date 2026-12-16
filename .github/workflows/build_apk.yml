@@ -73,7 +73,7 @@ jobs:
           db.commit()
           db.close()
           '
-      - name: Bangkitkan Android + Ikon Quran Flow & Audio Raw
+      - name: Bangkitkan Android + Ikon Quran Pintar & Audio Raw
         run: |
           flutter create --platforms=android .
           flutter pub get
@@ -110,7 +110,7 @@ jobs:
               fun ensureChannel(ctx: Context) {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                       val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                      val ch = NotificationChannel(CHANNEL_ID, "Adzan dan Pengingat Quran Flow", NotificationManager.IMPORTANCE_HIGH).apply {
+                      val ch = NotificationChannel(CHANNEL_ID, "Adzan dan Pengingat Quran Pintar", NotificationManager.IMPORTANCE_HIGH).apply {
                           setSound(null, null)
                           enableVibration(true)
                           lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -193,7 +193,7 @@ jobs:
                   for (item in alarms) {
                       val id = (item["id"] as Number).toInt()
                       val trig = (item["triggerAtMillis"] as Number).toLong()
-                      val title = item["title"] as? String ?: "Quran Flow"
+                      val title = item["title"] as? String ?: "Quran Pintar"
                       val body = item["body"] as? String ?: ""
                       val isSubuh = item["isSubuh"] as? Boolean ?: false
                       val mode = item["mode"] as? String ?: "silent"
@@ -395,7 +395,7 @@ jobs:
                           AdhanNativeHelper.fire(
                               context,
                               intent.getIntExtra("id", 101),
-                              intent.getStringExtra("title") ?: "Quran Flow",
+                              intent.getStringExtra("title") ?: "Quran Pintar",
                               intent.getStringExtra("body") ?: "Waktu shalat telah tiba",
                               intent.getBooleanExtra("isSubuh", false),
                               intent.getStringExtra("mode") ?: "adzan"
@@ -427,7 +427,7 @@ jobs:
 
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
                   val id = intent?.getIntExtra("id", 101) ?: 101
-                  val title = intent?.getStringExtra("title") ?: "Quran Flow"
+                  val title = intent?.getStringExtra("title") ?: "Quran Pintar"
                   val body = intent?.getStringExtra("body") ?: "Waktu shalat telah tiba"
                   val isSubuh = intent?.getBooleanExtra("isSubuh", false) ?: false
                   val mode = intent?.getStringExtra("mode") ?: "adzan"
@@ -550,7 +550,7 @@ jobs:
           open(os.path.join(kt_dir, "AdhanPlayerService.kt"), "w").write(svc_code)
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
-          s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Quran Flow\"", s, count=1)
+          s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Quran Pintar\"", s, count=1)
           perms = "\n    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.WAKE_LOCK\"/>\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\"/>\n    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\"/>\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>\n    <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.USE_FULL_SCREEN_INTENT\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>\n    <uses-permission android:name=\"com.android.vending.BILLING\"/>\n"
           s = s.replace(">", ">" + perms, 1)
           s = s.replace("android:launchMode=\"singleTop\"", "android:launchMode=\"singleTask\"")
