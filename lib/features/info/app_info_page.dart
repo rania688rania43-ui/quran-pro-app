@@ -220,10 +220,10 @@ class _AppInfoPageState extends State<AppInfoPage> {
     final isId = code == 'id' || code == 'ms';
     final title = isId ? 'Kebijakan Privasi' : 'Privacy Policy';
     final body = isId
-        ? '1. Data Lokasi (GPS): Quran Flow hanya menggunakan akses lokasi secara lokal di perangkat Anda untuk menghitung jadwal waktu shalat dan arah kiblat yang akurat. Koordinat lokasi tidak pernah dikirim atau disimpan ke server eksternal.\n\n'
+        ? '1. Data Lokasi (GPS): Quran Pintar hanya menggunakan akses lokasi secara lokal di perangkat Anda untuk menghitung jadwal waktu shalat dan arah kiblat yang akurat. Koordinat lokasi tidak pernah dikirim atau disimpan ke server eksternal.\n\n'
           '2. Penyimpanan Lokal: Pengaturan bahasa, penanda bacaan (bookmark), terakhir baca, nama pemilik kartu, dan daftar putar (playlist) disimpan sepenuhnya di memori perangkat Anda.\n\n'
           '3. Transaksi Apresiasi: Pembayaran dukungan aplikasi diproses secara aman melalui sistem Google Play Billing resmi tanpa menyimpan data kartu pembayaran Anda di dalam aplikasi.'
-        : '1. Location Data (GPS): Quran Flow uses location access strictly on your device to calculate accurate prayer times and Qibla direction. Your coordinates are never uploaded to external servers.\n\n'
+        : '1. Location Data (GPS): Quran Pintar uses location access strictly on your device to calculate accurate prayer times and Qibla direction. Your coordinates are never uploaded to external servers.\n\n'
           '2. Local Storage: Language preferences, bookmarks, last read positions, cardholder name, and custom playlists are stored locally on your device.\n\n'
           '3. Appreciation Purchases: Voluntary support transactions are processed securely via official Google Play Billing without storing any payment card details inside the app.';
 
@@ -329,7 +329,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
       } else {
         targetDir = await getApplicationDocumentsDirectory();
       }
-      final fileName = 'QuranFlow_Card_${DateTime.now().millisecondsSinceEpoch}.png';
+          final fileName = 'QuranPintar_Card_${DateTime.now().millisecondsSinceEpoch}.png';
       final file = File('${targetDir.path}/$fileName');
       await file.writeAsBytes(pngBytes, flush: true);
 
@@ -355,8 +355,8 @@ class _AppInfoPageState extends State<AppInfoPage> {
     final donorGreet = _holderName.trim().isNotEmpty ? ' ${_holderName.trim()}' : '';
 
     final thankYouText = isId
-        ? 'Terima kasih atas dukungan tulus Anda$donorGreet dalam menjaga keberlangsungan dan pengembangan aplikasi Quran Flow agar tetap ringan serta nyaman digunakan umat.'
-        : 'Thank you for your sincere support$donorGreet in sustaining and developing Quran Flow so it remains lightweight and comfortable for everyone.';
+        ? 'Terima kasih atas dukungan tulus Anda$donorGreet dalam menjaga keberlangsungan dan pengembangan aplikasi Quran Pintar agar tetap ringan serta nyaman digunakan umat.'
+        : 'Thank you for your sincere support$donorGreet in sustaining and developing Quran Pintar so it remains lightweight and comfortable for everyone.';
 
     final prayerMeaning = isId
         ? '“Semoga Allah memberkahi keluarga dan harta Anda, melapangkan rezeki Anda, serta menjadikannya amal jariyah yang terus mengalir pahalanya. Aamiin.”'
