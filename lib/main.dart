@@ -84,7 +84,7 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
   }
 
   Future<void> _cycleTheme() async {
-    final nextIndex = (_themeModeIndex + 1) % 3;
+    final nextIndex = _themeModeIndex == 1 ? 0 : (_themeModeIndex == 0 ? 2 : 1);
     setState(() => _themeModeIndex = nextIndex);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('theme_mode_index', nextIndex);
