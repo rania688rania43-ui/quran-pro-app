@@ -665,8 +665,9 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
               icon: Icon(
                 Theme.of(context).brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                 size: 20,
+                color: _bottomNavIndex == 0 ? Colors.white30 : Colors.white,
               ),
-              onPressed: widget.onToggleTheme,
+              onPressed: _bottomNavIndex == 0 ? null : widget.onToggleTheme,
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
