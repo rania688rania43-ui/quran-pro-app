@@ -7,6 +7,7 @@ class QuranTheme {
   static const List<Map<String, dynamic>> paletteOptions = [
     {'id': 'verdant', 'name': 'Verdant Olive', 'color': Color(0xFF54583E)},
     {'id': 'emerald', 'name': 'Emerald Klasik', 'color': Color(0xFF1E5641)},
+    {'id': 'royal_teal', 'name': 'Royal Teal', 'color': Color(0xFF0F6E6E)},
     {'id': 'deep_moss', 'name': 'Deep Moss', 'color': Color(0xFF4A5946)},
     {'id': 'olive_sage', 'name': 'Olive Sage', 'color': Color(0xFF6D7D68)},
     {'id': 'deep_olive', 'name': 'Deep Olive', 'color': Color(0xFF4A5228)},
