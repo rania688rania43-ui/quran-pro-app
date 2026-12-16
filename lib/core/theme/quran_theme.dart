@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class QuranTheme {
-  static const Color defaultBrandColor = Color(0xFF54583E);
+  static const Color defaultBrandColor = Color(0xFF6D7D68);
 
   static const List<Map<String, dynamic>> paletteOptions = [
+    {'id': 'olive_sage', 'name': 'Olive Sage', 'color': Color(0xFF6D7D68)},
     {'id': 'verdant', 'name': 'Verdant Olive', 'color': Color(0xFF54583E)},
     {'id': 'emerald', 'name': 'Emerald Klasik', 'color': Color(0xFF1E5641)},
     {'id': 'royal_teal', 'name': 'Royal Teal', 'color': Color(0xFF0F6E6E)},
     {'id': 'deep_moss', 'name': 'Deep Moss', 'color': Color(0xFF4A5946)},
-    {'id': 'olive_sage', 'name': 'Olive Sage', 'color': Color(0xFF6D7D68)},
     {'id': 'deep_olive', 'name': 'Deep Olive', 'color': Color(0xFF4A5228)},
     {'id': 'olive_green', 'name': 'Olive Green', 'color': Color(0xFF6B7340)},
     {'id': 'tree_bark', 'name': 'Tree Bark', 'color': Color(0xFF343524)},
