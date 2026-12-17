@@ -181,7 +181,21 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
       artist: selectedReciter.value.name,
     ));
     playbackState.add(playbackState.value.copyWith(
-      controls: [MediaControl.skipToPrevious, playing ? MediaControl.pause : MediaControl.play, MediaControl.skipToNext, MediaControl.stop],
+      controls: [
+        MediaControl.skipToPrevious,
+        playing ? MediaControl.pause : MediaControl.play,
+        MediaControl.skipToNext,
+        MediaControl.stop,
+      ],
+      systemActions: const {
+        MediaAction.play,
+        MediaAction.pause,
+        MediaAction.playPause,
+        MediaAction.skipToNext,
+        MediaAction.skipToPrevious,
+        MediaAction.stop,
+      },
+      androidCompactActionIndices: const,
       playing: playing,
       processingState: AudioProcessingState.ready,
     ));
