@@ -460,9 +460,13 @@ jobs:
           )
           open("android/app/src/main/res/layout/prayer_widget_layout.xml", "w").write(layout_xml)
 
-          q = chr(39)
-          os.system(f"convert -size 640x260 xc:none -fill {q}#6D7D68{q} -draw {q}roundrectangle 0,0 639,259 44,44{q} -stroke {q}#55FFFFFF{q} -strokewidth 1.5 -draw {q}line 28,74 612,74{q} -draw {q}line 28,176 612,176{q} -stroke none -fill {q}#FFFFFF{q} -pointsize 22 -annotate +32+46 {q}Jakarta, Indonesia{q} -fill {q}#B0FFFFFF{q} -pointsize 19 -annotate +48+116 {q}Subuh{q} -annotate +48+146 {q}04:12{q} -annotate +172+116 {q}Dzuhur{q} -annotate +172+146 {q}11:52{q} -annotate +300+116 {q}Ashar{q} -annotate +300+146 {q}15:19{q} -fill {q}#FFFFFF{q} -annotate +418+116 {q}Maghrib{q} -annotate +422+146 {q}18:05{q} -fill {q}#B0FFFFFF{q} -annotate +552+116 {q}Isya{q} -annotate +546+146 {q}19:22{q} -fill {q}#35FFFFFF{q} -draw {q}roundrectangle 28,194 162,240 20,20{q} -draw {q}roundrectangle 176,194 310,240 20,20{q} -draw {q}roundrectangle 324,194 458,240 20,20{q} -draw {q}roundrectangle 472,194 612,240 20,20{q} -fill {q}#FFFFFF{q} -pointsize 19 -annotate +66+224 {q}Shalat{q} -annotate +214+224 {q}Quran{q} -annotate +358+224 {q}Playlist{q} -annotate +514+224 {q}Kiblat{q} android/app/src/main/res/drawable/widget_preview_sage.png || true")
-          open("android/app/src/main/res/xml/prayer_widget_info.xml", "w").write(f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<appwidget-provider xmlns:android=\"{ns}\" android:minWidth=\"250dp\" android:minHeight=\"112dp\" android:targetCellWidth=\"4\" android:targetCellHeight=\"2\" android:updatePeriodMillis=\"1800000\" android:initialLayout=\"@layout/prayer_widget_layout\" android:previewLayout=\"@layout/prayer_widget_layout\" android:previewImage=\"@drawable/widget_preview_sage\" android:resizeMode=\"horizontal|vertical\" android:widgetCategory=\"home_screen\" />\n")
+          open("android/app/src/main/res/drawable/widget_preview_sage.xml", "w").write(
+              f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<layer-list xmlns:android=\"{ns}\"><item><shape android:shape=\"rectangle\"><solid android:color=\"#F26D7D68\" /><corners android:radius=\"22dp\" /><size android:width=\"320dp\" android:height=\"130dp\" /></shape></item><item android:top=\"38dp\" android:bottom=\"91dp\" android:left=\"14dp\" android:right=\"14dp\"><shape android:shape=\"rectangle\"><solid android:color=\"#38FFFFFF\" /></shape></item><item android:top=\"86dp\" android:bottom=\"43dp\" android:left=\"14dp\" android:right=\"14dp\"><shape android:shape=\"rectangle\"><solid android:color=\"#38FFFFFF\" /></shape></item></layer-list>\n"
+          )
+          open("android/app/src/main/res/xml/prayer_widget_info.xml", "w").write(
+              f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<appwidget-provider xmlns:android=\"{ns}\" android:minWidth=\"250dp\" android:minHeight=\"112dp\" android:targetCellWidth=\"4\" android:targetCellHeight=\"2\" android:updatePeriodMillis=\"1800000\" android:initialLayout=\"@layout/prayer_widget_layout\" android:previewLayout=\"@layout/prayer_widget_layout\" android:previewImage=\"@drawable/widget_preview_sage\" android:resizeMode=\"horizontal|vertical\" android:widgetCategory=\"home_screen\" />\n"
+          )
+
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Quran Pintar\"", s, count=1)
@@ -488,7 +492,7 @@ jobs:
               ag += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
               open("android/app/build.gradle.kts", "w").write(ag)
           if os.path.exists("android/build.gradle.kts"):
-              open("android/build.gradle.kts", "w").write(open("android/build.gradle.kts").read() + "\nsubprojects { pluginManager.withPlugin(\"com.android.library\") { extensions.configure<com.android.build.gradle.BaseExtension> { compileSdkVersion(36) } }; tasks.matching { it.name.contains(\"lintVital\") }.configureEach { enabled = false } }\n")
+              open("android/build.gradle.kts", "w").write(open("android/build.gradle.kts").read() + "\nsubprojects { tasks.matching { it.name.contains(\"lintVital\") }.configureEach { enabled = false } }\n")
           '
           flutter build apk --release --no-shrink
 
