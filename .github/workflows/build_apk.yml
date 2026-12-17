@@ -661,29 +661,29 @@ jobs:
           open("android/app/src/main/res/xml/prayer_widget_info.xml", "w").write(info_xml)
 
           svc = (
-              '\n    <service android:name=".AdhanPlayerService" android:foregroundServiceType="mediaPlayback" android:exported="false"/>'
-              '\n    <receiver android:name=".AdhanAlarmReceiver" android:exported="false">'
-              '\n        <intent-filter>'
-              '\n            <action android:name="android.intent.action.BOOT_COMPLETED"/>'
-              '\n            <action android:name="android.intent.action.TIME_SET"/>'
-              '\n            <action android:name="android.intent.action.TIMEZONE_CHANGED"/>'
-              '\n            <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>'
-              '\n        </intent-filter>'
-              '\n    </receiver>'
-              '\n    <receiver android:name=".PrayerWidgetProvider" android:exported="true" android:label="Jadwal Shalat Quran Pintar">'
-              '\n        <intent-filter>'
-              '\n            <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>'
-              '\n        </intent-filter>'
-              '\n        <meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_widget_info"/>'
-              '\n    </receiver>'
-              '\n    <service android:name="com.ryanheise.audioservice.AudioService" android:foregroundServiceType="mediaPlayback" android:exported="true">'
-              '\n        <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>'
-              '\n    </service>'
-              '\n    <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver" android:exported="true">'
-              '\n        <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON"/></intent-filter>'
-              '\n    </receiver>'
-              '\n    <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>'
-              '\n</application>'
+              "\n    <service android:name=\".AdhanPlayerService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"false\"/>"
+              "\n    <receiver android:name=\".AdhanAlarmReceiver\" android:exported=\"false\">"
+              "\n        <intent-filter>"
+              "\n            <action android:name=\"android.intent.action.BOOT_COMPLETED\"/>"
+              "\n            <action android:name=\"android.intent.action.TIME_SET\"/>"
+              "\n            <action android:name=\"android.intent.action.TIMEZONE_CHANGED\"/>"
+              "\n            <action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/>"
+              "\n        </intent-filter>"
+              "\n    </receiver>"
+              "\n    <receiver android:name=\".PrayerWidgetProvider\" android:exported=\"true\" android:label=\"Jadwal Shalat Quran Pintar\">"
+              "\n        <intent-filter>"
+              "\n            <action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\"/>"
+              "\n        </intent-filter>"
+              "\n        <meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/prayer_widget_info\"/>"
+              "\n    </receiver>"
+              "\n    <service android:name=\"com.ryanheise.audioservice.AudioService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"true\">"
+              "\n        <intent-filter><action android:name=\"android.media.browse.MediaBrowserService\"/></intent-filter>"
+              "\n    </service>"
+              "\n    <receiver android:name=\"com.ryanheise.audioservice.MediaButtonReceiver\" android:exported=\"true\">"
+              "\n        <intent-filter><action android:name=\"android.intent.action.MEDIA_BUTTON\"/></intent-filter>"
+              "\n    </receiver>"
+              "\n    <receiver android:exported=\"false\" android:name=\"com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver\"/>"
+              "\n</application>"
           )
           s = s.replace("</application>", svc)
           open(p, "w").write(s)
