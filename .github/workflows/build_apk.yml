@@ -121,64 +121,39 @@ jobs:
               fun buildNotification(ctx: Context, id: Int, title: String, body: String, mode: String): Notification {
                   ensureChannel(ctx)
                   val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                  val stopIntent = PendingIntent.getBroadcast(
-                      ctx, 888,
-                      Intent(ctx, AdhanAlarmReceiver::class.java).apply { action = ACTION_STOP },
-                      piFlags
-                  )
-                  val launchIntent = Intent(ctx, MainActivity::class.java).apply {
-                      flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                  }
+                  val stopIntent = PendingIntent.getBroadcast(ctx, 888, Intent(ctx, AdhanAlarmReceiver::class.java).apply { action = ACTION_STOP }, piFlags)
+                  val launchIntent = Intent(ctx, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP }
                   val openIntent = PendingIntent.getActivity(ctx, id, launchIntent, piFlags)
                   val withAudio = (mode == "adzan" || mode == "alarm")
                   val builder = NotificationCompat.Builder(ctx, CHANNEL_ID)
-                      .setContentTitle(title)
-                      .setContentText(body)
-                      .setSmallIcon(ctx.applicationInfo.icon)
-                      .setContentIntent(openIntent)
-                      .setDeleteIntent(stopIntent)
-                      .setPriority(NotificationCompat.PRIORITY_MAX)
-                      .setCategory(NotificationCompat.CATEGORY_ALARM)
-                      .setVisibility(Notification.VISIBILITY_PUBLIC)
-                      .setOngoing(withAudio)
-                      .setAutoCancel(true)
+                      .setContentTitle(title).setContentText(body).setSmallIcon(ctx.applicationInfo.icon)
+                      .setContentIntent(openIntent).setDeleteIntent(stopIntent)
+                      .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
+                      .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(withAudio).setAutoCancel(true)
                   if (withAudio) {
                       builder.addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent)
                       builder.setFullScreenIntent(openIntent, true)
                   }
                   return builder.build()
               }
-
               fun fire(ctx: Context, id: Int, title: String, body: String, isSubuh: Boolean, mode: String) {
                   if (mode == "off") return
                   val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                   val vol = sp.getFloat("adhan_volume", 0.7f)
-                  try {
-                      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                      nm.notify(id, buildNotification(ctx, id, title, body, mode))
-                  } catch (e: Throwable) {
-                      Log.e(TAG, "gagal menampilkan notifikasi", e)
-                  }
+                  try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(id, buildNotification(ctx, id, title, body, mode)) } catch (e: Throwable) { Log.e(TAG, "gagal notif", e) }
                   if (mode == "adzan" || mode == "alarm") {
                       try {
-                          val svc = Intent(ctx, AdhanPlayerService::class.java).apply {
-                              putExtra("id", id); putExtra("title", title); putExtra("body", body)
-                              putExtra("isSubuh", isSubuh); putExtra("mode", mode); putExtra("volume", vol)
-                          }
+                          val svc = Intent(ctx, AdhanPlayerService::class.java).apply { putExtra("id", id); putExtra("title", title); putExtra("body", body); putExtra("isSubuh", isSubuh); putExtra("mode", mode); putExtra("volume", vol) }
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(svc) else ctx.startService(svc)
-                      } catch (e: Throwable) {
-                          Log.e(TAG, "gagal memulai service adzan", e)
-                      }
+                      } catch (e: Throwable) { Log.e(TAG, "gagal service", e) }
                   }
               }
+
               fun replaceAllAndSchedule(ctx: Context, alarms: List<Map<String, Any>>) {
                   val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                   val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                   val oldArr = JSONArray(sp.getString("alarms_json", "[]") ?: "[]")
-                  for (i in 0 until oldArr.length()) {
-                      val oldId = oldArr.getJSONObject(i).optInt("id", -1)
-                      if (oldId > 0) cancelSingle(ctx, am, oldId)
-                  }
+                  for (i in 0 until oldArr.length()) { val oldId = oldArr.getJSONObject(i).optInt("id", -1); if (oldId > 0) cancelSingle(ctx, am, oldId) }
                   val newArr = JSONArray()
                   val now = System.currentTimeMillis()
                   for (item in alarms) {
@@ -190,16 +165,11 @@ jobs:
                       val mode = item["mode"] as? String ?: "silent"
                       if (trig > now - 55000L && mode != "off") {
                           val safeTrig = if (trig <= now) now + 1500L else trig
-                          val obj = JSONObject().apply {
-                              put("id", id); put("triggerAtMillis", safeTrig); put("title", title)
-                              put("body", body); put("isSubuh", isSubuh); put("mode", mode)
-                          }
-                          newArr.put(obj)
+                          newArr.put(JSONObject().apply { put("id", id); put("triggerAtMillis", safeTrig); put("title", title); put("body", body); put("isSubuh", isSubuh); put("mode", mode) })
                           scheduleSingle(ctx, am, id, safeTrig, title, body, isSubuh, mode)
                       }
                   }
                   sp.edit().putString("alarms_json", newArr.toString()).apply()
-                  Log.i(TAG, "alarm dijadwalkan: " + newArr.length())
               }
 
               fun rescheduleStored(ctx: Context) {
@@ -211,34 +181,21 @@ jobs:
                       val o = arr.getJSONObject(i)
                       val trig = o.getLong("triggerAtMillis")
                       val mode = o.optString("mode", "silent")
-                      if (trig > now - 55000L && mode != "off") {
-                          val safeTrig = if (trig <= now) now + 1500L else trig
-                          scheduleSingle(ctx, am, o.getInt("id"), safeTrig, o.getString("title"), o.getString("body"), o.getBoolean("isSubuh"), mode)
-                      }
+                      if (trig > now - 55000L && mode != "off") scheduleSingle(ctx, am, o.getInt("id"), if (trig <= now) now + 1500L else trig, o.getString("title"), o.getString("body"), o.getBoolean("isSubuh"), mode)
                   }
               }
 
               private fun alarmPendingIntent(ctx: Context, id: Int, title: String, body: String, isSubuh: Boolean, mode: String): PendingIntent {
-                  val i = Intent(ctx, AdhanAlarmReceiver::class.java).apply {
-                      action = ACTION_ALARM_PREFIX + id
-                      putExtra("id", id); putExtra("title", title); putExtra("body", body)
-                      putExtra("isSubuh", isSubuh); putExtra("mode", mode)
-                  }
+                  val i = Intent(ctx, AdhanAlarmReceiver::class.java).apply { action = ACTION_ALARM_PREFIX + id; putExtra("id", id); putExtra("title", title); putExtra("body", body); putExtra("isSubuh", isSubuh); putExtra("mode", mode) }
                   return PendingIntent.getBroadcast(ctx, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
               }
 
-              fun cancelSingle(ctx: Context, am: AlarmManager, id: Int) {
-                  try { am.cancel(alarmPendingIntent(ctx, id, "", "", false, "silent")) } catch (_: Throwable) {}
-              }
+              fun cancelSingle(ctx: Context, am: AlarmManager, id: Int) { try { am.cancel(alarmPendingIntent(ctx, id, "", "", false, "silent")) } catch (_: Throwable) {} }
 
               fun scheduleSingle(ctx: Context, am: AlarmManager, id: Int, trig: Long, title: String, body: String, isSubuh: Boolean, mode: String) {
                   val pi = alarmPendingIntent(ctx, id, title, body, isSubuh, mode)
                   val showIntent = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                  try {
-                      am.setAlarmClock(AlarmManager.AlarmClockInfo(trig, showIntent), pi)
-                  } catch (e: Throwable) {
-                      try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi) } catch (_: Throwable) { try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi) } catch (_: Throwable) {} }
-                  }
+                  try { am.setAlarmClock(AlarmManager.AlarmClockInfo(trig, showIntent), pi) } catch (_: Throwable) { try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trig, pi) } catch (_: Throwable) {} }
               }
           }
           """)
@@ -254,10 +211,8 @@ jobs:
           pkg_line = open(kt_path).readline().strip()
 
           main_code = pkg_line + "\n" + textwrap.dedent("""
-          import android.app.AlarmManager
-          import android.app.NotificationManager
-          import android.content.Context
-          import android.content.Intent
+          import android.app.*
+          import android.content.*
           import android.net.Uri
           import android.os.Build
           import android.provider.Settings
@@ -271,63 +226,33 @@ jobs:
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.quranpro.app/adhan")
                       .setMethodCallHandler { call, result ->
                           when (call.method) {
-                              "syncAllAlarms" -> {
-                                  val alarms = call.argument<List<Map<String, Any>>>("alarms") ?: emptyList()
-                                  AdhanNativeHelper.replaceAllAndSchedule(this, alarms)
-                                  result.success(true)
-                              }
+                              "syncAllAlarms" -> { AdhanNativeHelper.replaceAllAndSchedule(this, call.argument<List<Map<String, Any>>>("alarms") ?: emptyList()); result.success(true) }
                               "scheduleTest5s" -> {
-                                  val id = call.argument<Number>("id")?.toInt() ?: 999
-                                  val trig = call.argument<Number>("triggerAtMillis")?.toLong() ?: (System.currentTimeMillis() + 5000L)
-                                  val title = call.argument<String>("title") ?: "Tes Adzan"
-                                  val body = call.argument<String>("body") ?: ""
-                                  val isSubuh = call.argument<Boolean>("isSubuh") ?: false
-                                  val mode = call.argument<String>("mode") ?: "adzan"
                                   val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                                  AdhanNativeHelper.scheduleSingle(this, am, id, trig, title, body, isSubuh, mode)
+                                  AdhanNativeHelper.scheduleSingle(this, am, call.argument<Number>("id")?.toInt() ?: 999, call.argument<Number>("triggerAtMillis")?.toLong() ?: (System.currentTimeMillis() + 5000L), call.argument<String>("title") ?: "Tes Adzan", call.argument<String>("body") ?: "", call.argument<Boolean>("isSubuh") ?: false, call.argument<String>("mode") ?: "adzan")
                                   result.success(true)
                               }
                               "setAdhanVolume" -> {
                                   val vol = (call.argument<Number>("volume")?.toFloat() ?: 0.7f).coerceIn(0.0f, 1.0f)
                                   getSharedPreferences(AdhanNativeHelper.PREFS, Context.MODE_PRIVATE).edit().putFloat("adhan_volume", vol).apply()
-                                  AdhanPlayerService.updateLiveVolume(vol)
-                                  result.success(true)
+                                  AdhanPlayerService.updateLiveVolume(vol); result.success(true)
                               }
                               "playNow" -> {
-                                  val id = call.argument<Number>("id")?.toInt() ?: 777
-                                  val isSubuh = call.argument<Boolean>("isSubuh") ?: false
-                                  val mode = call.argument<String>("mode") ?: "adzan"
-                                  val title = call.argument<String>("title") ?: "Waktu Shalat"
-                                  val body = call.argument<String>("body") ?: ""
                                   val sp = getSharedPreferences(AdhanNativeHelper.PREFS, Context.MODE_PRIVATE)
                                   val vol = (call.argument<Number>("volume")?.toFloat() ?: sp.getFloat("adhan_volume", 0.7f)).coerceIn(0.0f, 1.0f)
-                                  val svc = Intent(this, AdhanPlayerService::class.java).apply {
-                                      putExtra("id", id); putExtra("title", title); putExtra("body", body)
-                                      putExtra("isSubuh", isSubuh); putExtra("mode", mode); putExtra("volume", vol)
-                                  }
-                                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc) else startService(svc)
-                                  result.success(true)
+                                  val svc = Intent(this, AdhanPlayerService::class.java).apply { putExtra("id", call.argument<Number>("id")?.toInt() ?: 777); putExtra("title", call.argument<String>("title") ?: "Waktu Shalat"); putExtra("body", call.argument<String>("body") ?: ""); putExtra("isSubuh", call.argument<Boolean>("isSubuh") ?: false); putExtra("mode", call.argument<String>("mode") ?: "adzan"); putExtra("volume", vol) }
+                                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc) else startService(svc); result.success(true)
                               }
                               "isPlayingNow" -> result.success(AdhanPlayerService.isCurrentlyPlaying)
-                              "stopNow" -> {
-                                  stopService(Intent(this, AdhanPlayerService::class.java))
-                                  (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
-                                  result.success(true)
-                              }
-                              "updateHomeWidget" -> {
-                                  PrayerWidgetProvider.updateAllWidgets(this)
-                                  result.success(true)
-                              }
+                              "stopNow" -> { stopService(Intent(this, AdhanPlayerService::class.java)); (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll(); result.success(true) }
+                              "updateHomeWidget" -> { PrayerWidgetProvider.updateAllWidgets(this); result.success(true) }
                               "consumeWidgetTab" -> {
                                   val sp = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                                   val tab = sp.getInt("widget_pending_tab", -1)
                                   if (tab >= 0) sp.edit().remove("widget_pending_tab").apply()
                                   result.success(if (tab >= 0) tab else null)
                               }
-                              "openAppSettings" -> {
-                                  startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply { data = Uri.fromParts("package", packageName, null) })
-                                  result.success(true)
-                              }
+                              "openAppSettings" -> { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply { data = Uri.fromParts("package", packageName, null) }); result.success(true) }
                               else -> result.notImplemented()
                           }
                       }
@@ -336,6 +261,7 @@ jobs:
           """)
           open(kt_path, "w").write(main_code)
           '
+
       - name: Tulis AdhanPlayerService, AndroidManifest & Rakit APK Release
         run: |
           python3 -c '
@@ -361,22 +287,12 @@ jobs:
                           context.stopService(Intent(context, AdhanPlayerService::class.java))
                           (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
                       } else if (act.startsWith(AdhanNativeHelper.ACTION_ALARM_PREFIX)) {
-                          AdhanNativeHelper.fire(
-                              context,
-                              intent.getIntExtra("id", 101),
-                              intent.getStringExtra("title") ?: "Quran Pintar",
-                              intent.getStringExtra("body") ?: "Waktu shalat telah tiba",
-                              intent.getBooleanExtra("isSubuh", false),
-                              intent.getStringExtra("mode") ?: "adzan"
-                          )
+                          AdhanNativeHelper.fire(context, intent.getIntExtra("id", 101), intent.getStringExtra("title") ?: "Quran Pintar", intent.getStringExtra("body") ?: "Waktu shalat telah tiba", intent.getBooleanExtra("isSubuh", false), intent.getStringExtra("mode") ?: "adzan")
                           PrayerWidgetProvider.updateAllWidgets(context)
                       } else {
-                          AdhanNativeHelper.rescheduleStored(context)
-                          PrayerWidgetProvider.updateAllWidgets(context)
+                          AdhanNativeHelper.rescheduleStored(context); PrayerWidgetProvider.updateAllWidgets(context)
                       }
-                  } catch (e: Throwable) {
-                      Log.e(AdhanNativeHelper.TAG, "receiver gagal", e)
-                  }
+                  } catch (e: Throwable) { Log.e(AdhanNativeHelper.TAG, "receiver gagal", e) }
               }
           }
 
@@ -386,12 +302,8 @@ jobs:
                   var activePlayer: MediaPlayer? = null
                   var activeRingtone: Ringtone? = null
                   var wakeLock: PowerManager.WakeLock? = null
-
-                  fun updateLiveVolume(vol: Float) {
-                      try { val v = vol.coerceIn(0.0f, 1.0f); activePlayer?.setVolume(v, v) } catch (_: Throwable) {}
-                  }
+                  fun updateLiveVolume(vol: Float) { try { val v = vol.coerceIn(0.0f, 1.0f); activePlayer?.setVolume(v, v) } catch (_: Throwable) {} }
               }
-
               override fun onBind(intent: Intent?): IBinder? = null
 
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -403,17 +315,10 @@ jobs:
                   val sp = getSharedPreferences(AdhanNativeHelper.PREFS, Context.MODE_PRIVATE)
                   val vol = (intent?.getFloatExtra("volume", sp.getFloat("adhan_volume", 0.7f)) ?: 0.7f).coerceIn(0.0f, 1.0f)
 
-                  try {
-                      startForeground(id, AdhanNativeHelper.buildNotification(this, id, title, body, mode))
-                  } catch (e: Throwable) {
-                      stopSelf(); return START_NOT_STICKY
-                  }
-
+                  try { startForeground(id, AdhanNativeHelper.buildNotification(this, id, title, body, mode)) } catch (e: Throwable) { stopSelf(); return START_NOT_STICKY }
                   cleanupPlayer()
                   isCurrentlyPlaying = (mode == "adzan" || mode == "alarm")
-                  if (mode == "silent") {
-                      stopForeground(STOP_FOREGROUND_DETACH); stopSelf(); return START_NOT_STICKY
-                  }
+                  if (mode == "silent") { stopForeground(STOP_FOREGROUND_DETACH); stopSelf(); return START_NOT_STICKY }
                   try {
                       val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
                       wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QuranPintar:AdhanLock").apply { acquire(5 * 60 * 1000L) }
@@ -443,8 +348,7 @@ jobs:
               }
 
               private fun openAdhanFd(isSubuh: Boolean): AssetFileDescriptor? {
-                  val names = if (isSubuh) listOf("adzan_subuh", "adzan_reguler") else listOf("adzan_reguler")
-                  for (name in names) {
+                  for (name in (if (isSubuh) listOf("adzan_subuh", "adzan_reguler") else listOf("adzan_reguler"))) {
                       val resId = resources.getIdentifier(name, "raw", packageName)
                       if (resId != 0) { try { return resources.openRawResourceFd(resId) } catch (_: Throwable) {} }
                       try { return assets.openFd("flutter_assets/assets/audio/" + name + ".mp3") } catch (_: Throwable) {}
@@ -453,24 +357,13 @@ jobs:
               }
 
               private fun finishService() { cleanupPlayer(); try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Throwable) {}; stopSelf() }
-
-              private fun fallbackToSilent(id: Int, title: String, body: String) {
-                  cleanupPlayer(); try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Throwable) {}
-                  try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(id, AdhanNativeHelper.buildNotification(this, id, title, body, "silent")) } catch (_: Throwable) {}
-                  stopSelf()
-              }
-
-              private fun cleanupPlayer() {
-                  isCurrentlyPlaying = false
-                  try { activePlayer?.stop(); activePlayer?.release() } catch (_: Exception) {}; activePlayer = null
-                  try { activeRingtone?.stop() } catch (_: Exception) {}; activeRingtone = null
-                  try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}; wakeLock = null
-              }
-
+              private fun fallbackToSilent(id: Int, title: String, body: String) { cleanupPlayer(); try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Throwable) {}; try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(id, AdhanNativeHelper.buildNotification(this, id, title, body, "silent")) } catch (_: Throwable) {}; stopSelf() }
+              private fun cleanupPlayer() { isCurrentlyPlaying = false; try { activePlayer?.stop(); activePlayer?.release() } catch (_: Exception) {}; activePlayer = null; try { activeRingtone?.stop() } catch (_: Exception) {}; activeRingtone = null; try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}; wakeLock = null }
               override fun onDestroy() { cleanupPlayer(); super.onDestroy() }
           }
           """)
           open(os.path.join(kt_dir, "AdhanPlayerService.kt"), "w").write(svc_code)
+
           widget_kt = pkg_line + "\n" + textwrap.dedent("""
           import android.app.*
           import android.appwidget.*
@@ -478,10 +371,8 @@ jobs:
           import android.view.View
           import android.widget.RemoteViews
 
-          open class BasePrayerWidgetProvider(private val isDarkTheme: Boolean, private val hasMenu: Boolean) : AppWidgetProvider() {
-              override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
-                  for (id in ids) updateSingleWidget(context, mgr, id, isDarkTheme, hasMenu)
-              }
+          class PrayerWidgetProvider : AppWidgetProvider() {
+              override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) { for (id in ids) updateSingleWidget(context, mgr, id) }
 
               override fun onReceive(context: Context, intent: Intent) {
                   super.onReceive(context, intent)
@@ -489,133 +380,89 @@ jobs:
                   if (act == ACTION_STOP_WIDGET) {
                       context.stopService(Intent(context, AdhanPlayerService::class.java))
                       (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
-                      PrayerWidgetProvider.updateAllWidgets(context)
+                      updateAllWidgets(context)
                   } else if (act.startsWith(ACTION_OPEN_TAB_PREFIX)) {
                       val tab = act.removePrefix(ACTION_OPEN_TAB_PREFIX).toIntOrNull() ?: 0
                       context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE).edit().putInt("widget_pending_tab", tab).apply()
-                      val launch = Intent(context, MainActivity::class.java).apply {
-                          flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                      }
-                      context.startActivity(launch)
+                      context.startActivity(Intent(context, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP })
                   }
               }
 
               companion object {
                   const val ACTION_STOP_WIDGET = "com.quranpro.app.WIDGET_STOP"
                   const val ACTION_OPEN_TAB_PREFIX = "com.quranpro.app.WIDGET_TAB_"
+                  fun updateAllWidgets(context: Context) {
+                      val mgr = AppWidgetManager.getInstance(context)
+                      for (id in mgr.getAppWidgetIds(ComponentName(context, PrayerWidgetProvider::class.java))) updateSingleWidget(context, mgr, id)
+                  }
 
-                  fun updateSingleWidget(context: Context, mgr: AppWidgetManager, widgetId: Int, isDark: Boolean, withMenu: Boolean) {
+                  fun updateSingleWidget(context: Context, mgr: AppWidgetManager, widgetId: Int) {
                       val sp = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                       val city = sp.getString("flutter.widget_city", "Jakarta") ?: "Jakarta"
                       val sageColor = ((sp.getLong("flutter.app_primary_color", 0xFF6D7D68L).toInt()) and 0x00FFFFFF) or (0xF2 shl 24)
-                      val layoutId = if (withMenu) R.layout.prayer_widget_menu_layout else R.layout.prayer_widget_compact_layout
+                      val now = System.currentTimeMillis()
+                      val tList = listOf(sp.getLong("flutter.widget_ms_subuh", 0L), sp.getLong("flutter.widget_ms_dzuhur", 0L), sp.getLong("flutter.widget_ms_ashar", 0L), sp.getLong("flutter.widget_ms_maghrib", 0L), sp.getLong("flutter.widget_ms_isya", 0L))
+                      var activeIdx = 0
+                      if (tList.first() > 0L) { for (i in tList.indices) { if (now < tList[i]) { activeIdx = i; break } } }
 
-                      val views = RemoteViews(context.packageName, layoutId)
-                      if (isDark) {
-                          views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_dark)
-                      } else {
-                          views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_sage)
-                          views.setInt(R.id.widget_root, "setBackgroundColor", sageColor)
-                      }
+                      val views = RemoteViews(context.packageName, R.layout.prayer_widget_layout)
+                      views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_sage)
+                      views.setInt(R.id.widget_root, "setBackgroundColor", sageColor)
                       views.setTextViewText(R.id.tv_widget_city, city)
-                      views.setTextViewText(R.id.tv_w_subuh, "Subuh\\n${sp.getString("flutter.widget_subuh", "--:--")}")
-                      views.setTextViewText(R.id.tv_w_dzuhur, "Dzuhur\\n${sp.getString("flutter.widget_dzuhur", "--:--")}")
-                      views.setTextViewText(R.id.tv_w_ashar, "Ashar\\n${sp.getString("flutter.widget_ashar", "--:--")}")
-                      views.setTextViewText(R.id.tv_w_maghrib, "Maghrib\\n${sp.getString("flutter.widget_maghrib", "--:--")}")
-                      views.setTextViewText(R.id.tv_w_isya, "Isya\\n${sp.getString("flutter.widget_isya", "--:--")}")
 
-                      val isAdhanOn = AdhanPlayerService.isCurrentlyPlaying
-                      views.setViewVisibility(R.id.btn_widget_stop, if (isAdhanOn) View.VISIBLE else View.GONE)
+                      val items = listOf(Pair(R.id.tv_w_subuh, "Subuh\\n${sp.getString("flutter.widget_subuh", "--:--")}"), Pair(R.id.tv_w_dzuhur, "Dzuhur\\n${sp.getString("flutter.widget_dzuhur", "--:--")}"), Pair(R.id.tv_w_ashar, "Ashar\\n${sp.getString("flutter.widget_ashar", "--:--")}"), Pair(R.id.tv_w_maghrib, "Maghrib\\n${sp.getString("flutter.widget_maghrib", "--:--")}"), Pair(R.id.tv_w_isya, "Isya\\n${sp.getString("flutter.widget_isya", "--:--")}"))
+                      for (i in items.indices) { views.setTextViewText(items[i].first, items[i].second); views.setTextColor(items[i].first, if (i == activeIdx) 0xFFFFFFFF.toInt() else 0x8CFFFFFF.toInt()) }
+                      views.setViewVisibility(R.id.btn_widget_stop, if (AdhanPlayerService.isCurrentlyPlaying) View.VISIBLE else View.GONE)
 
                       val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                      val openIntent = Intent(context, MainActivity::class.java).apply { this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP }
-                      views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 505, openIntent, flags))
+                      views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 505, Intent(context, MainActivity::class.java).apply { this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP }, flags))
                       views.setOnClickPendingIntent(R.id.btn_widget_stop, PendingIntent.getBroadcast(context, 507, Intent(context, PrayerWidgetProvider::class.java).apply { action = ACTION_STOP_WIDGET }, flags))
-
-                      if (withMenu) {
-                          val menuIds = listOf(Pair(R.id.btn_w_tab_prayer, 0), Pair(R.id.btn_w_tab_quran, 1), Pair(R.id.btn_w_tab_playlist, 2), Pair(R.id.btn_w_tab_qibla, 3))
-                          for ((viewId, tabIdx) in menuIds) {
-                              val tabIntent = Intent(context, PrayerWidgetProvider::class.java).apply { action = ACTION_OPEN_TAB_PREFIX + tabIdx }
-                              views.setOnClickPendingIntent(viewId, PendingIntent.getBroadcast(context, 510 + tabIdx, tabIntent, flags))
-                          }
+                      for ((viewId, tabIdx) in listOf(Pair(R.id.btn_w_tab_prayer, 0), Pair(R.id.btn_w_tab_quran, 1), Pair(R.id.btn_w_tab_playlist, 2), Pair(R.id.btn_w_tab_qibla, 3))) {
+                          views.setOnClickPendingIntent(viewId, PendingIntent.getBroadcast(context, 510 + tabIdx, Intent(context, PrayerWidgetProvider::class.java).apply { action = ACTION_OPEN_TAB_PREFIX + tabIdx }, flags))
                       }
                       mgr.updateAppWidget(widgetId, views)
                   }
               }
           }
-
-          class PrayerWidgetProvider : BasePrayerWidgetProvider(false, false) {
-              companion object {
-                  fun updateAllWidgets(context: Context) {
-                      val mgr = AppWidgetManager.getInstance(context)
-                      for (id in mgr.getAppWidgetIds(ComponentName(context, PrayerWidgetProvider::class.java))) updateSingleWidget(context, mgr, id, false, false)
-                      for (id in mgr.getAppWidgetIds(ComponentName(context, PrayerWidgetSageMenuProvider::class.java))) updateSingleWidget(context, mgr, id, false, true)
-                      for (id in mgr.getAppWidgetIds(ComponentName(context, PrayerWidgetDarkCompactProvider::class.java))) updateSingleWidget(context, mgr, id, true, false)
-                      for (id in mgr.getAppWidgetIds(ComponentName(context, PrayerWidgetDarkMenuProvider::class.java))) updateSingleWidget(context, mgr, id, true, true)
-                  }
-              }
-          }
-          class PrayerWidgetSageMenuProvider : BasePrayerWidgetProvider(false, true)
-          class PrayerWidgetDarkCompactProvider : BasePrayerWidgetProvider(true, false)
-          class PrayerWidgetDarkMenuProvider : BasePrayerWidgetProvider(true, true)
           """)
           open(os.path.join(kt_dir, "PrayerWidgetProvider.kt"), "w").write(widget_kt)
+
           os.makedirs("android/app/src/main/res/drawable", exist_ok=True)
           os.makedirs("android/app/src/main/res/layout", exist_ok=True)
           os.makedirs("android/app/src/main/res/xml", exist_ok=True)
           ns = "http:" + chr(47) + chr(47) + "schemas" + chr(46) + "android" + chr(46) + "com" + chr(47) + "apk" + chr(47) + "res" + chr(47) + "android"
+          open("android/app/src/main/res/drawable/widget_bg_sage.xml", "w").write(f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"{ns}\" android:shape=\"rectangle\"><solid android:color=\"#F26D7D68\" /><corners android:radius=\"22dp\" /></shape>\n")
+          open("android/app/src/main/res/drawable/widget_btn_pill.xml", "w").write(f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"{ns}\" android:shape=\"rectangle\"><solid android:color=\"#29FFFFFF\" /><corners android:radius=\"12dp\" /></shape>\n")
 
-          for fn, col in [("widget_bg_sage.xml", "#F26D7D68"), ("widget_bg_dark.xml", "#B3121212"), ("widget_btn_pill.xml", "#29FFFFFF")]:
-              rad = "12dp" if "pill" in fn else "22dp"
-              open(f"android/app/src/main/res/drawable/{fn}", "w").write(
-                  f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"{ns}\" android:shape=\"rectangle\"><solid android:color=\"{col}\" /><corners android:radius=\"{rad}\" /></shape>\n"
-              )
-
-          header_and_times = (
-              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\">\n"
+          layout_xml = (
+              f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"{ns}\" android:id=\"@+id/widget_root\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\" android:paddingLeft=\"14dp\" android:paddingRight=\"14dp\" android:paddingTop=\"10dp\" android:paddingBottom=\"10dp\" android:background=\"@drawable/widget_bg_sage\">\n"
+              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"0dp\" android:layout_weight=\"1\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\">\n"
               "        <ImageView android:layout_width=\"13dp\" android:layout_height=\"13dp\" android:src=\"@android:drawable/ic_menu_mylocation\" android:tint=\"#FFFFFF\" android:layout_marginEnd=\"5dp\" />\n"
-              "        <TextView android:id=\"@+id/tv_widget_city\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:text=\"Jakarta, Indonesia\" android:textColor=\"#FFFFFF\" android:textSize=\"12.5sp\" android:textStyle=\"bold\" android:singleLine=\"true\" android:ellipsize=\"marquee\" android:marqueeRepeatLimit=\"marquee_forever\" />\n"
+              "        <TextView android:id=\"@+id/tv_widget_city\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:text=\"Kebayoran Lama, Jakarta\" android:textColor=\"#FFFFFF\" android:textSize=\"12.5sp\" android:textStyle=\"bold\" android:singleLine=\"true\" android:ellipsize=\"marquee\" android:marqueeRepeatLimit=\"marquee_forever\" />\n"
               "        <TextView android:id=\"@+id/btn_widget_stop\" android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:layout_marginStart=\"6dp\" android:paddingLeft=\"10dp\" android:paddingRight=\"10dp\" android:paddingTop=\"2dp\" android:paddingBottom=\"2dp\" android:background=\"#FFFFFF\" android:text=\"Stop\" android:textColor=\"#121212\" android:textSize=\"10.5sp\" android:textStyle=\"bold\" android:visibility=\"gone\" />\n"
               "    </LinearLayout>\n"
-              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:layout_marginTop=\"8dp\" android:orientation=\"horizontal\" android:weightSum=\"5\">\n"
-              "        <TextView android:id=\"@+id/tv_w_subuh\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Subuh&#10;04:12\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
-              "        <TextView android:id=\"@+id/tv_w_dzuhur\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Dzuhur&#10;11:52\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
-              "        <TextView android:id=\"@+id/tv_w_ashar\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Ashar&#10;15:19\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
+              "    <View android:layout_width=\"match_parent\" android:layout_height=\"0.8dp\" android:background=\"#2EFFFFFF\" />\n"
+              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"0dp\" android:layout_weight=\"1.35\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\" android:weightSum=\"5\">\n"
+              "        <TextView android:id=\"@+id/tv_w_subuh\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Subuh&#10;04:12\" android:textColor=\"#8CFFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/tv_w_dzuhur\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Dzuhur&#10;11:52\" android:textColor=\"#8CFFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/tv_w_ashar\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Ashar&#10;15:19\" android:textColor=\"#8CFFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
               "        <TextView android:id=\"@+id/tv_w_maghrib\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Maghrib&#10;18:05\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
-              "        <TextView android:id=\"@+id/tv_w_isya\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Isya&#10;19:22\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/tv_w_isya\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Isya&#10;19:22\" android:textColor=\"#8CFFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
               "    </LinearLayout>\n"
-          )
-
-          compact_xml = (
-              f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"{ns}\" android:id=\"@+id/widget_root\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\" android:gravity=\"center_vertical\" android:padding=\"13dp\" android:background=\"@drawable/widget_bg_sage\">\n"
-              + header_and_times + "</LinearLayout>\n"
-          )
-          open("android/app/src/main/res/layout/prayer_widget_compact_layout.xml", "w").write(compact_xml)
-
-          menu_bar = (
-              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:layout_marginTop=\"10dp\" android:orientation=\"horizontal\" android:weightSum=\"4\">\n"
-              "        <TextView android:id=\"@+id/btn_w_tab_prayer\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"6dp\" android:paddingBottom=\"6dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Shalat\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
-              "        <TextView android:id=\"@+id/btn_w_tab_quran\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"6dp\" android:paddingBottom=\"6dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Quran\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
-              "        <TextView android:id=\"@+id/btn_w_tab_playlist\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"6dp\" android:paddingBottom=\"6dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Playlist\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
-              "        <TextView android:id=\"@+id/btn_w_tab_qibla\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:paddingTop=\"6dp\" android:paddingBottom=\"6dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Kiblat\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
+              "    <View android:layout_width=\"match_parent\" android:layout_height=\"0.8dp\" android:background=\"#2EFFFFFF\" />\n"
+              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"0dp\" android:layout_weight=\"1.1\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\" android:weightSum=\"4\">\n"
+              "        <TextView android:id=\"@+id/btn_w_tab_prayer\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Shalat\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/btn_w_tab_quran\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Quran\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/btn_w_tab_playlist\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Playlist\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/btn_w_tab_qibla\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Kiblat\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
               "    </LinearLayout>\n"
+              "</LinearLayout>\n"
           )
-          menu_xml = (
-              f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"{ns}\" android:id=\"@+id/widget_root\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\" android:gravity=\"center_vertical\" android:padding=\"13dp\" android:background=\"@drawable/widget_bg_sage\">\n"
-              + header_and_times + menu_bar + "</LinearLayout>\n"
-          )
-          open("android/app/src/main/res/layout/prayer_widget_menu_layout.xml", "w").write(menu_xml)
+          open("android/app/src/main/res/layout/prayer_widget_layout.xml", "w").write(layout_xml)
 
-          for info_fn, lay_name, prev_bg, h_dp, rows in [
-              ("widget_info_sage_compact.xml", "prayer_widget_compact_layout", "widget_bg_sage", "74dp", "1"),
-              ("widget_info_sage_menu.xml", "prayer_widget_menu_layout", "widget_bg_sage", "112dp", "2"),
-              ("widget_info_dark_compact.xml", "prayer_widget_compact_layout", "widget_bg_dark", "74dp", "1"),
-              ("widget_info_dark_menu.xml", "prayer_widget_menu_layout", "widget_bg_dark", "112dp", "2"),
-          ]:
-              open(f"android/app/src/main/res/xml/{info_fn}", "w").write(
-                  f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<appwidget-provider xmlns:android=\"{ns}\" android:minWidth=\"250dp\" android:minHeight=\"{h_dp}\" android:targetCellWidth=\"4\" android:targetCellHeight=\"{rows}\" android:updatePeriodMillis=\"1800000\" android:initialLayout=\"@layout/{lay_name}\" android:previewLayout=\"@layout/{lay_name}\" android:previewImage=\"@drawable/{prev_bg}\" android:resizeMode=\"horizontal|vertical\" android:widgetCategory=\"home_screen\" />\n"
-              )
-
+          q = chr(39)
+          os.system(f"convert -size 640x260 xc:none -fill {q}#6D7D68{q} -draw {q}roundrectangle 0,0 639,259 44,44{q} -stroke {q}#55FFFFFF{q} -strokewidth 1.5 -draw {q}line 28,74 612,74{q} -draw {q}line 28,176 612,176{q} -stroke none -fill {q}#FFFFFF{q} -pointsize 22 -annotate +32+46 {q}Jakarta, Indonesia{q} -fill {q}#B0FFFFFF{q} -pointsize 19 -annotate +48+116 {q}Subuh{q} -annotate +48+146 {q}04:12{q} -annotate +172+116 {q}Dzuhur{q} -annotate +172+146 {q}11:52{q} -annotate +300+116 {q}Ashar{q} -annotate +300+146 {q}15:19{q} -fill {q}#FFFFFF{q} -annotate +418+116 {q}Maghrib{q} -annotate +422+146 {q}18:05{q} -fill {q}#B0FFFFFF{q} -annotate +552+116 {q}Isya{q} -annotate +546+146 {q}19:22{q} -fill {q}#35FFFFFF{q} -draw {q}roundrectangle 28,194 162,240 20,20{q} -draw {q}roundrectangle 176,194 310,240 20,20{q} -draw {q}roundrectangle 324,194 458,240 20,20{q} -draw {q}roundrectangle 472,194 612,240 20,20{q} -fill {q}#FFFFFF{q} -pointsize 19 -annotate +66+224 {q}Shalat{q} -annotate +214+224 {q}Quran{q} -annotate +358+224 {q}Playlist{q} -annotate +514+224 {q}Kiblat{q} android/app/src/main/res/drawable/widget_preview_sage.png || true")
+          open("android/app/src/main/res/xml/prayer_widget_info.xml", "w").write(f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<appwidget-provider xmlns:android=\"{ns}\" android:minWidth=\"250dp\" android:minHeight=\"112dp\" android:targetCellWidth=\"4\" android:targetCellHeight=\"2\" android:updatePeriodMillis=\"1800000\" android:initialLayout=\"@layout/prayer_widget_layout\" android:previewLayout=\"@layout/prayer_widget_layout\" android:previewImage=\"@drawable/widget_preview_sage\" android:resizeMode=\"horizontal|vertical\" android:widgetCategory=\"home_screen\" />\n")
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Quran Pintar\"", s, count=1)
@@ -625,10 +472,7 @@ jobs:
           svc = (
               "\n    <service android:name=\".AdhanPlayerService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"false\"/>"
               "\n    <receiver android:name=\".AdhanAlarmReceiver\" android:exported=\"false\"><intent-filter><action android:name=\"android.intent.action.BOOT_COMPLETED\"/><action android:name=\"android.intent.action.TIME_SET\"/><action android:name=\"android.intent.action.TIMEZONE_CHANGED\"/><action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/></intent-filter></receiver>"
-              "\n    <receiver android:name=\".PrayerWidgetProvider\" android:exported=\"true\" android:label=\"Jadwal Shalat (Sage)\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\"/><action android:name=\"com.quranpro.app.WIDGET_STOP\"/></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/widget_info_sage_compact\"/></receiver>"
-           "\n    <receiver android:name=\".PrayerWidgetSageMenuProvider\" android:exported=\"true\" android:label=\"Jadwal &amp; Menu (Sage)\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\"/></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/widget_info_sage_menu\"/></receiver>"
-           "\n    <receiver android:name=\".PrayerWidgetDarkCompactProvider\" android:exported=\"true\" android:label=\"Jadwal Shalat (Hitam)\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\"/></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/widget_info_dark_compact\"/></receiver>"
-           "\n    <receiver android:name=\".PrayerWidgetDarkMenuProvider\" android:exported=\"true\" android:label=\"Jadwal &amp; Menu (Hitam)\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\"/></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/widget_info_dark_menu\"/></receiver>"
+              "\n    <receiver android:name=\".PrayerWidgetProvider\" android:exported=\"true\" android:label=\"Jadwal Shalat Quran Pintar\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\"/><action android:name=\"com.quranpro.app.WIDGET_STOP\"/></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/prayer_widget_info\"/></receiver>"
               "\n    <service android:name=\"com.ryanheise.audioservice.AudioService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"true\"><intent-filter><action android:name=\"android.media.browse.MediaBrowserService\"/></intent-filter></service>"
               "\n    <receiver android:name=\"com.ryanheise.audioservice.MediaButtonReceiver\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MEDIA_BUTTON\"/></intent-filter></receiver>"
               "\n    <receiver android:exported=\"false\" android:name=\"com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver\"/>"
@@ -644,8 +488,7 @@ jobs:
               ag += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
               open("android/app/build.gradle.kts", "w").write(ag)
           if os.path.exists("android/build.gradle.kts"):
-              root_g = open("android/build.gradle.kts").read()
-              open("android/build.gradle.kts", "w").write(root_g + "\nsubprojects { pluginManager.withPlugin(\"com.android.library\") { extensions.configure<com.android.build.gradle.BaseExtension> { compileSdkVersion(36) } }; tasks.matching { it.name.contains(\"lintVital\") }.configureEach { enabled = false } }\n")
+              open("android/build.gradle.kts", "w").write(open("android/build.gradle.kts").read() + "\nsubprojects { pluginManager.withPlugin(\"com.android.library\") { extensions.configure<com.android.build.gradle.BaseExtension> { compileSdkVersion(36) } }; tasks.matching { it.name.contains(\"lintVital\") }.configureEach { enabled = false } }\n")
           '
           flutter build apk --release --no-shrink
 
