@@ -269,102 +269,179 @@ class _PlaylistPageState extends State<PlaylistPage> {
   void _openPlaylistEditor({int? editIndex}) {
     final existing = editIndex != null ? _customPlaylists[editIndex] : null;
     final titleCtrl = TextEditingController(text: existing != null ? existing['title'] as String : '');
-    final List<Map<String, dynamic>> drafts = existing != null
-        ? (existing['segments'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()
-        : [];
-    int selSurah = 1;
-    bool isFull = true;
-    int startV = 1;
-    int endV = 7;
-    int rep = 1;
+    final searchCtrl = TextEditingController();
+    String q = '';
+    final Map<int, Map<String, dynamic>> picked = {};
+    if (existing != null) {
+      for (final raw in (existing['segments'] as List)) {
+        final m = Map<String, dynamic>.from(raw as Map);
+        final sId = m['surahId'] as int;
+        final maxV = QuranAudioService.surahVerseCounts[sId - 1];
+        picked[sId] = {
+          'surahId': sId,
+          'surahName': m['surahName'],
+          'start': m['start'] ?? 1,
+          'end': m['end'] ?? maxV,
+          'repeat': m['repeat'] ?? 1,
+          'isFull': (m['start'] ?? 1) == 1 && (m['end'] ?? maxV) == maxV,
+        };
+      }
+    }
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) {
-          final maxV = QuranAudioService.surahVerseCounts[selSurah - 1];
-          final surahObj = _allSurahs.firstWhere((s) => s.id == selSurah, orElse: () => Surah(id: selSurah, nameArabic: '', nameLatin: 'Surah $selSurah', translationId: '', revelationPlace: '', totalVerses: maxV));
+          final brand = Theme.of(context).primaryColor;
+          final filtered = q.isEmpty
+              ? _allSurahs
+              : _allSurahs.where((s) => s.nameLatin.toLowerCase().contains(q.toLowerCase()) || '${s.id}' == q.trim()).toList();
           return AlertDialog(
-            title: Text(AppLang.t('create_btn')),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            titlePadding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
+            contentPadding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+            title: Text(editIndex == null ? AppLang.t('create_btn') : 'Edit Playlist', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold)),
             content: SizedBox(
-              width: 330,
-              child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TextField(controller: titleCtrl, decoration: InputDecoration(labelText: AppLang.t('playlist_title'), border: const OutlineInputBorder())),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<int>(
-                    value: selSurah,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: AppLang.t('surah'), border: const OutlineInputBorder()),
-                    items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}'))).toList(),
-                    onChanged: (v) => setDlgState(() { selSurah = v ?? 1; startV = 1; endV = QuranAudioService.surahVerseCounts[selSurah - 1]; }),
+              width: 340,
+              height: 410,
+              child: Column(children: [
+                TextField(
+                  controller: titleCtrl,
+                  decoration: InputDecoration(
+                    hintText: '${AppLang.t('playlist_title')} (Opsional)',
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Full'), value: isFull, onChanged: (v) => setDlgState(() { isFull = v; if (v) { startV = 1; endV = maxV; } })),
-                  if (!isFull) Row(children: [
-                    Expanded(child: DropdownButton<int>(isExpanded: true, value: startV.clamp(1, maxV), items: List.generate(maxV, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('${AppLang.t('verses')} $v'))).toList(), onChanged: (v) => setDlgState(() => startV = v ?? 1))),
-                    const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('-')),
-                    Expanded(child: DropdownButton<int>(isExpanded: true, value: endV.clamp(startV, maxV), items: List.generate(maxV - startV + 1, (i) => startV + i).map((v) => DropdownMenuItem(value: v, child: Text('${AppLang.t('verses')} $v'))).toList(), onChanged: (v) => setDlgState(() => endV = v ?? maxV))),
-                  ]),
-                  Row(children: [
-                    Text('${AppLang.t('repeat')}: '),
-                    DropdownButton<int>(value: rep, items: [1, 2, 3, 5, 10].map((r) => DropdownMenuItem(value: r, child: Text('${r}x'))).toList(), onChanged: (v) => setDlgState(() => rep = v ?? 1)),
-                    const Spacer(),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.add, size: 16),
-                      label: const Text('+'),
-                      onPressed: () => setDlgState(() {
-                        drafts.add({'surahId': selSurah, 'surahName': surahObj.nameLatin, 'start': isFull ? 1 : startV, 'end': isFull ? maxV : endV, 'repeat': rep});
-                      }),
-                    ),
-                  ]),
-                  if (drafts.isNotEmpty) ...[
-                    const Divider(),
-                    ...drafts.asMap().entries.map((entry) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('${entry.key + 1}. ${entry.value['surahName']} (${entry.value['start']}-${entry.value['end']}) • ${entry.value['repeat']}x', style: const TextStyle(fontSize: 12)),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.close_rounded, color: Colors.grey, size: 18),
-                        onPressed: () => setDlgState(() => drafts.removeAt(entry.key)),
-                      ),
-                    )),
-                  ],
-                ]),
-              ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: searchCtrl,
+                  decoration: InputDecoration(
+                    hintText: AppLang.t('search_hint'),
+                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                    suffixIcon: q.isNotEmpty
+                        ? IconButton(icon: const Icon(Icons.close_rounded, size: 16), onPressed: () => setDlgState(() { searchCtrl.clear(); q = ''; }))
+                        : null,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onChanged: (v) => setDlgState(() => q = v),
+                ),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, idx) {
+                      final s = filtered[idx];
+                      final maxV = QuranAudioService.surahVerseCounts[s.id - 1];
+                      final item = picked[s.id];
+                      final isChecked = item != null;
+                      final isFull = item?['isFull'] as bool? ?? true;
+                      final rep = item?['repeat'] as int? ?? 1;
+                      final startV = (item?['start'] as int? ?? 1).clamp(1, maxV);
+                      final endV = (item?['end'] as int? ?? maxV).clamp(startV, maxV);
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Row(children: [
+                            Checkbox(
+                              activeColor: brand,
+                              visualDensity: VisualDensity.compact,
+                              value: isChecked,
+                              onChanged: (val) => setDlgState(() {
+                                if (val == true) {
+                                  picked[s.id] = {'surahId': s.id, 'surahName': s.nameLatin, 'start': 1, 'end': maxV, 'repeat': 1, 'isFull': true};
+                                } else {
+                                  picked.remove(s.id);
+                                }
+                              }),
+                            ),
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => setDlgState(() {
+                                  if (isChecked) {
+                                    picked.remove(s.id);
+                                  } else {
+                                    picked[s.id] = {'surahId': s.id, 'surahName': s.nameLatin, 'start': 1, 'end': maxV, 'repeat': 1, 'isFull': true};
+                                  }
+                                }),
+                                child: Text('${s.id}. ${s.nameLatin}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: isChecked ? FontWeight.bold : FontWeight.w500)),
+                              ),
+                            ),
+                            if (isChecked) ...[
+                              InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => setDlgState(() {
+                                  final nextFull = !isFull;
+                                  item['isFull'] = nextFull;
+                                  if (nextFull) { item['start'] = 1; item['end'] = maxV; }
+                                }),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(color: isFull ? brand : brand.withOpacity(0.14), borderRadius: BorderRadius.circular(12)),
+                                  child: Text(isFull ? 'Full' : '${AppLang.t('verses')}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: isFull ? Colors.white : brand)),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => setDlgState(() {
+                                  const cycle =;
+                                  final nextIdx = (cycle.indexOf(rep) + 1) % cycle.length;
+                                  item['repeat'] = cycle[nextIdx];
+                                }),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                  decoration: BoxDecoration(color: Colors.grey.withOpacity(0.16), borderRadius: BorderRadius.circular(12)),
+                                  child: Text('${rep}x', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                ),
+                              ),
+                            ],
+                          ]),
+                          if (isChecked && !isFull)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 38, right: 8, bottom: 4),
+                              child: Row(children: [
+                                Text('${AppLang.t('verses')}: ', style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+                                DropdownButton<int>(isDense: true, value: startV, items: List.generate(maxV, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v', style: const TextStyle(fontSize: 12)))).toList(), onChanged: (v) => setDlgState(() { item['start'] = v ?? 1; if ((item['end'] as int) < (v ?? 1)) item['end'] = v ?? 1; })),
+                                const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('-')),
+                                DropdownButton<int>(isDense: true, value: endV, items: List.generate(maxV - startV + 1, (i) => startV + i).map((v) => DropdownMenuItem(value: v, child: Text('$v', style: const TextStyle(fontSize: 12)))).toList(), onChanged: (v) => setDlgState(() => item['end'] = v ?? maxV)),
+                              ]),
+                            ),
+                        ]),
+                      );
+                    },
+                  ),
+                ),
+              ]),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close'))),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'))),
               ElevatedButton(
-                onPressed: () async {
-                  if (drafts.isEmpty) {
-                    drafts.add({
-                      'surahId': selSurah,
-                      'surahName': surahObj.nameLatin,
-                      'start': isFull ? 1 : startV,
-                      'end': isFull ? maxV : endV,
-                      'repeat': rep,
-                    });
-                  }
+                style: ElevatedButton.styleFrom(backgroundColor: brand, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                onPressed: picked.isEmpty ? null : () async {
+                  final orderedKeys = picked.keys.toList()..sort();
+                  final segments = orderedKeys.map((k) {
+                    final m = picked[k]!;
+                    return {'surahId': m['surahId'], 'surahName': m['surahName'], 'start': m['start'], 'end': m['end'], 'repeat': m['repeat']};
+                  }).toList();
                   var finalTitle = titleCtrl.text.trim();
                   if (finalTitle.isEmpty) {
                     int num = _customPlaylists.length + 1;
-                    while (_customPlaylists.any((p) => (p['title'] as String).toLowerCase() == 'playlist $num')) {
-                      num++;
-                    }
+                    while (_customPlaylists.any((p) => (p['title'] as String).toLowerCase() == 'playlist $num')) { num++; }
                     finalTitle = 'Playlist $num';
                   }
-                  final updatedPl = {'title': finalTitle, 'subtitle': '${drafts.length} Surah', 'segments': drafts};
+                  final updatedPl = {'title': finalTitle, 'subtitle': '${segments.length} Surah', 'segments': segments};
                   final prefs = await SharedPreferences.getInstance();
-                  if (editIndex == null) {
-                    _customPlaylists.add(updatedPl);
-                  } else {
-                    _customPlaylists[editIndex] = updatedPl;
-                  }
+                  if (editIndex == null) { _customPlaylists.add(updatedPl); } else { _customPlaylists[editIndex] = updatedPl; }
                   await prefs.setStringList('custom_playlists', _customPlaylists.map((e) => jsonEncode(e)).toList());
                   if (ctx.mounted) Navigator.pop(ctx);
                   setState(() {});
                 },
-                child: const Text('OK'),
+                child: Text(picked.isEmpty ? 'Tambahkan' : 'Tambahkan (${picked.length})'),
               ),
             ],
           );
