@@ -636,27 +636,27 @@ jobs:
 
           ns = "http:" + chr(47) + chr(47) + "schemas" + chr(46) + "android" + chr(46) + "com" + chr(47) + "apk" + chr(47) + "res" + chr(47) + "android"
           layout_xml = (
-              '<?xml version="1.0" encoding="utf-8"?>\n'
-              f'<LinearLayout xmlns:android="{ns}" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp" android:background="#E66D7D68">\n'
-              '    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">\n'
-              '        <TextView android:id="@+id/tv_widget_city" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Jakarta" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />\n'
-              '        <TextView android:id="@+id/tv_widget_hijri" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Quran Pintar" android:textColor="#E0E4DF" android:textSize="11sp" android:maxLines="1" />\n'
-              '    </LinearLayout>\n'
-              '    <TextView android:id="@+id/tv_widget_next" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_marginBottom="8dp" android:text="Dzuhur  12:00" android:textColor="#FFFFFF" android:textSize="19sp" android:textStyle="bold" />\n'
-              '    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:weightSum="5">\n'
-              '        <TextView android:id="@+id/tv_w_subuh" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Subuh&#10;04:30" android:textColor="#F2F4F1" android:textSize="11sp" />\n'
-              '        <TextView android:id="@+id/tv_w_dzuhur" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Dzuhur&#10;12:00" android:textColor="#F2F4F1" android:textSize="11sp" />\n'
-              '        <TextView android:id="@+id/tv_w_ashar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Ashar&#10;15:15" android:textColor="#F2F4F1" android:textSize="11sp" />\n'
-              '        <TextView android:id="@+id/tv_w_maghrib" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Maghrib&#10;18:00" android:textColor="#F2F4F1" android:textSize="11sp" />\n'
-              '        <TextView android:id="@+id/tv_w_isya" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Isya&#10;19:15" android:textColor="#F2F4F1" android:textSize="11sp" />\n'
-              '    </LinearLayout>\n'
-              '</LinearLayout>\n'
+              "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+              f"<LinearLayout xmlns:android=\"{ns}\" android:id=\"@+id/widget_root\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\" android:padding=\"14dp\" android:background=\"#E66D7D68\">\n"
+              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\">\n"
+              "        <TextView android:id=\"@+id/tv_widget_city\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:text=\"Jakarta\" android:textColor=\"#FFFFFF\" android:textSize=\"13sp\" android:textStyle=\"bold\" android:maxLines=\"1\" android:ellipsize=\"end\" />\n"
+              "        <TextView android:id=\"@+id/tv_widget_hijri\" android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:text=\"Quran Pintar\" android:textColor=\"#E0E4DF\" android:textSize=\"11sp\" android:maxLines=\"1\" />\n"
+              "    </LinearLayout>\n"
+              "    <TextView android:id=\"@+id/tv_widget_next\" android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:layout_marginTop=\"4dp\" android:layout_marginBottom=\"8dp\" android:text=\"Dzuhur  12:00\" android:textColor=\"#FFFFFF\" android:textSize=\"19sp\" android:textStyle=\"bold\" />\n"
+              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\" android:weightSum=\"5\">\n"
+              "        <TextView android:id=\"@+id/tv_w_subuh\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Subuh&#10;04:30\" android:textColor=\"#F2F4F1\" android:textSize=\"11sp\" />\n"
+              "        <TextView android:id=\"@+id/tv_w_dzuhur\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Dzuhur&#10;12:00\" android:textColor=\"#F2F4F1\" android:textSize=\"11sp\" />\n"
+              "        <TextView android:id=\"@+id/tv_w_ashar\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Ashar&#10;15:15\" android:textColor=\"#F2F4F1\" android:textSize=\"11sp\" />\n"
+              "        <TextView android:id=\"@+id/tv_w_maghrib\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Maghrib&#10;18:00\" android:textColor=\"#F2F4F1\" android:textSize=\"11sp\" />\n"
+              "        <TextView android:id=\"@+id/tv_w_isya\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Isya&#10;19:15\" android:textColor=\"#F2F4F1\" android:textSize=\"11sp\" />\n"
+              "    </LinearLayout>\n"
+              "</LinearLayout>\n"
           )
           open("android/app/src/main/res/layout/prayer_widget_layout.xml", "w").write(layout_xml)
 
           info_xml = (
-              '<?xml version="1.0" encoding="utf-8"?>\n'
-              f'<appwidget-provider xmlns:android="{ns}" android:minWidth="250dp" android:minHeight="100dp" android:updatePeriodMillis="1800000" android:initialLayout="@layout/prayer_widget_layout" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" />\n'
+              "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+              f"<appwidget-provider xmlns:android=\"{ns}\" android:minWidth=\"250dp\" android:minHeight=\"100dp\" android:updatePeriodMillis=\"1800000\" android:initialLayout=\"@layout/prayer_widget_layout\" android:resizeMode=\"horizontal|vertical\" android:widgetCategory=\"home_screen\" />\n"
           )
           open("android/app/src/main/res/xml/prayer_widget_info.xml", "w").write(info_xml)
 
