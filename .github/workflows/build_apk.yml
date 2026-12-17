@@ -607,26 +607,25 @@ jobs:
           )
           open("android/app/src/main/res/layout/prayer_widget_layout.xml", "w").write(layout_xml)
 
-          try:
-              from PIL import Image, ImageDraw
-              w, h = 640, 260
-              img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-              draw = ImageDraw.Draw(img)
-              draw.rounded_rectangle([0, 0, w - 1, h - 1], radius=36, fill=(18, 18, 18, 195))
-              draw.pieslice([0, 0, 72, 72], 180, 270, fill=(109, 125, 104, 245))
-              draw.pieslice([w - 73, 0, w - 1, 72], 270, 360, fill=(109, 125, 104, 245))
-              draw.rectangle([36, 0, w - 36, 62], fill=(109, 125, 104, 245))
-              draw.rectangle([0, 36, w - 1, 62], fill=(109, 125, 104, 245))
-              draw.text((28, 22), "Jakarta, Indonesia", fill=(255, 255, 255, 255))
-              for idx, (nm, tm) in enumerate([("Subuh", "04:12"), ("Dzuhur", "11:52"), ("Ashar", "15:19"), ("Maghrib", "18:05"), ("Isya", "19:22")]):
-                  cx = 64 + idx * 128
-                  draw.text((cx - 24, 96), nm, fill=(255, 255, 255, 255))
-                  draw.text((cx - 20, 122), tm, fill=(255, 255, 255, 255))
-              draw.text((28, 198), "Menuju waktu Maghrib", fill=(255, 255, 255, 255))
-              draw.text((w - 195, 200), "1 jam 43 menit lagi", fill=(230, 235, 230, 255))
-              img.save("android/app/src/main/res/drawable/widget_preview.png")
-          except Exception as e:
-              print("Lewati preview png:", e)
+          preview_xml = (
+              "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+              f"<layer-list xmlns:android=\"{ns}\">\n"
+              "    <item>\n"
+              "        <shape android:shape=\"rectangle\">\n"
+              "            <solid android:color=\"#B3121212\" />\n"
+              "            <corners android:radius=\"22dp\" />\n"
+              "            <size android:width=\"320dp\" android:height=\"130dp\" />\n"
+              "        </shape>\n"
+              "    </item>\n"
+              "    <item android:bottom=\"92dp\">\n"
+              "        <shape android:shape=\"rectangle\">\n"
+              "            <solid android:color=\"#F26D7D68\" />\n"
+              "            <corners android:topLeftRadius=\"22dp\" android:topRightRadius=\"22dp\" />\n"
+              "        </shape>\n"
+              "    </item>\n"
+              "</layer-list>\n"
+          )
+          open("android/app/src/main/res/drawable/widget_preview.xml", "w").write(preview_xml)
 
           info_xml = (
               "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
