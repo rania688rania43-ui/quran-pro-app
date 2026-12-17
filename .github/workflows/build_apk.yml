@@ -77,8 +77,14 @@ jobs:
         run: |
           flutter create --platforms=android .
           flutter pub get
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
           if [ -f assets/app_icon.png ]; then
             dart run flutter_launcher_icons
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
+            for d in android/app/src/main/res/mipmap-*; do
+              cp -f assets/app_icon.png "$d/ic_launcher.png"
+              [ -f "$d/ic_launcher_foreground.png" ] && cp -f assets/app_icon.png "$d/ic_launcher_foreground.png" || true
+            done
           fi
           mkdir -p android/app/src/main/res/raw
           [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
@@ -433,14 +439,13 @@ jobs:
           open("android/app/src/main/res/drawable/widget_btn_pill.xml", "w").write(f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"{ns}\" android:shape=\"rectangle\"><solid android:color=\"#29FFFFFF\" /><corners android:radius=\"10dp\" /></shape>\n")
 
           layout_xml = (
-              f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"{ns}\" android:id=\"@+id/widget_root\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\" android:gravity=\"center_vertical\" android:paddingLeft=\"14dp\" android:paddingRight=\"14dp\" android:paddingTop=\"11dp\" android:paddingBottom=\"11dp\" android:background=\"@drawable/widget_bg_sage\">\n"
+              f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"{ns}\" android:id=\"@+id/widget_root\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\" android:gravity=\"center_vertical\" android:paddingLeft=\"14dp\" android:paddingRight=\"14dp\" android:paddingTop=\"10dp\" android:paddingBottom=\"10dp\" android:background=\"@drawable/widget_bg_sage\">\n"
               "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\">\n"
-              "        <ImageView android:layout_width=\"13dp\" android:layout_height=\"13dp\" android:src=\"@android:drawable/ic_menu_mylocation\" android:layout_marginEnd=\"5dp\" />\n"
-              "        <TextView android:id=\"@+id/tv_widget_city\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:text=\"Kebayoran Lama, Jakarta\" android:textColor=\"#FFFFFF\" android:textSize=\"12.5sp\" android:textStyle=\"bold\" android:singleLine=\"true\" android:ellipsize=\"marquee\" android:marqueeRepeatLimit=\"marquee_forever\" />\n"
+              "        <TextView android:id=\"@+id/tv_widget_city\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:text=\"Kebayoran Lama, Jakarta\" android:textColor=\"#FFFFFF\" android:textSize=\"12.5sp\" android:textStyle=\"bold\" android:maxLines=\"1\" android:ellipsize=\"end\" />\n"
               "        <TextView android:id=\"@+id/btn_widget_stop\" android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:layout_marginStart=\"6dp\" android:paddingLeft=\"10dp\" android:paddingRight=\"10dp\" android:paddingTop=\"2dp\" android:paddingBottom=\"2dp\" android:background=\"#FFFFFF\" android:text=\"Stop\" android:textColor=\"#121212\" android:textSize=\"10.5sp\" android:textStyle=\"bold\" android:visibility=\"gone\" />\n"
               "    </LinearLayout>\n"
               "    <TextView android:layout_width=\"match_parent\" android:layout_height=\"1dp\" android:layout_marginTop=\"7dp\" android:layout_marginBottom=\"8dp\" android:background=\"#2EFFFFFF\" />\n"
-              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\" android:weightSum=\"5\">\n"
+              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\">\n"
               "        <TextView android:id=\"@+id/tv_w_subuh\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Subuh&#10;04:12\" android:textColor=\"#8CFFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
               "        <TextView android:id=\"@+id/tv_w_dzuhur\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Dzuhur&#10;11:52\" android:textColor=\"#8CFFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
               "        <TextView android:id=\"@+id/tv_w_ashar\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Ashar&#10;15:19\" android:textColor=\"#8CFFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
@@ -448,11 +453,11 @@ jobs:
               "        <TextView android:id=\"@+id/tv_w_isya\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Isya&#10;19:22\" android:textColor=\"#8CFFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
               "    </LinearLayout>\n"
               "    <TextView android:layout_width=\"match_parent\" android:layout_height=\"1dp\" android:layout_marginTop=\"8dp\" android:layout_marginBottom=\"7dp\" android:background=\"#2EFFFFFF\" />\n"
-              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\" android:weightSum=\"4\">\n"
-              "        <TextView android:id=\"@+id/btn_w_tab_prayer\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Shalat\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
-              "        <TextView android:id=\"@+id/btn_w_tab_quran\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Quran\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
-              "        <TextView android:id=\"@+id/btn_w_tab_playlist\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Playlist\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
-              "        <TextView android:id=\"@+id/btn_w_tab_qibla\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"@drawable/widget_btn_pill\" android:text=\"Kiblat\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
+              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\">\n"
+              "        <TextView android:id=\"@+id/btn_w_tab_prayer\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"#29FFFFFF\" android:text=\"Shalat\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/btn_w_tab_quran\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"#29FFFFFF\" android:text=\"Quran\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/btn_w_tab_playlist\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:layout_marginEnd=\"4dp\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"#29FFFFFF\" android:text=\"Playlist\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/btn_w_tab_qibla\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:paddingTop=\"5dp\" android:paddingBottom=\"5dp\" android:gravity=\"center\" android:background=\"#29FFFFFF\" android:text=\"Kiblat\" android:textColor=\"#FFFFFF\" android:textSize=\"11sp\" android:textStyle=\"bold\" />\n"
               "    </LinearLayout>\n"
               "</LinearLayout>\n"
           )
