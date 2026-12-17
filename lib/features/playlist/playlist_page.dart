@@ -238,7 +238,14 @@ class _PlaylistPageState extends State<PlaylistPage> {
                           ),
                           onTap: () {
                             Navigator.pop(ctx);
-                            _playPlaylist(pl, startIndex: i, openReader: true);
+                            if (isSegActive) {
+                              _openSurahReader(
+                                QuranAudioService.instance.currentSurahId.value,
+                                QuranAudioService.instance.currentVerse.value,
+                              );
+                            } else {
+                              _playPlaylist(pl, startIndex: i, openReader: true);
+                            }
                           },
                         );
                       },
