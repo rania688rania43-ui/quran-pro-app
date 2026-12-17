@@ -164,15 +164,54 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
     } catch (_) {
     } finally {
       final prefs = await SharedPreferences.getInstance();
+      final newLat = prefs.getDouble('saved_lat') ?? _lat;
+      final newLng = prefs.getDouble('saved_lng') ?? _lng;
+      final newCity = prefs.getString('saved_city_name') ?? _cityName;
+      await _pushWidgetData(prefs, newLat, newLng, newCity);
       if (mounted) {
         setState(() {
-          _lat = prefs.getDouble('saved_lat') ?? _lat;
-          _lng = prefs.getDouble('saved_lng') ?? _lng;
-          _cityName = prefs.getString('saved_city_name') ?? _cityName;
+          _lat = newLat;
+          _lng = newLng;
+          _cityName = newCity;
           _isSyncing = false;
         });
       }
     }
+  }
+
+  Future<void> _pushWidgetData(SharedPreferences prefs, double lat, double lng, String city) async {
+    final now = DateTime.now();
+    final pt = AdhanScheduler.computePrayerTimes(lat, lng, date: now);
+    final tomorrowPt = AdhanScheduler.computePrayerTimes(lat, lng, date: now.add(const Duration(days: 1)));
+    final list = [
+      {'name': AppLang.t('p_subuh'), 'time': pt.fajr},
+      {'name': AppLang.t('p_dzuhur'), 'time': pt.dhuhr},
+      {'name': AppLang.t('p_ashar'), 'time': pt.asr},
+      {'name': AppLang.t('p_maghrib'), 'time': pt.maghrib},
+      {'name': AppLang.t('p_isya'), 'time': pt.isha},
+    ];
+    String nextName = AppLang.t('p_subuh');
+    String nextTimeStr = _fmtTime(tomorrowPt.fajr);
+    for (final item in list) {
+      final dt = item['time'] as DateTime;
+      if (now.isBefore(dt)) {
+        nextName = item['name'] as String;
+        nextTimeStr = _fmtTime(dt);
+        break;
+      }
+    }
+    await prefs.setString('widget_city', city.isNotEmpty ? city : AppLang.t('city'));
+    await prefs.setString('widget_hijri', _formatHijriDate(now));
+    await prefs.setString('widget_next_name', nextName);
+    await prefs.setString('widget_next_time', nextTimeStr);
+    await prefs.setString('widget_subuh', _fmtTime(pt.fajr));
+    await prefs.setString('widget_dzuhur', _fmtTime(pt.dhuhr));
+    await prefs.setString('widget_ashar', _fmtTime(pt.asr));
+    await prefs.setString('widget_maghrib', _fmtTime(pt.maghrib));
+    await prefs.setString('widget_isya', _fmtTime(pt.isha));
+    try {
+      await _nativeAdhanCh.invokeMethod('updateHomeWidget');
+    } catch (_) {}
   }
   void _showExactAlarmPermissionDialog() {
     showDialog(
