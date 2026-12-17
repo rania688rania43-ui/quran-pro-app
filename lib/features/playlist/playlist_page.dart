@@ -389,7 +389,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                               InkWell(
                                 borderRadius: BorderRadius.circular(12),
                                 onTap: () => setDlgState(() {
-                                  const cycle =;
+                               final cycle = List<int>.of(<int>{1, 2, 3, 5});
                                   final nextIdx = (cycle.indexOf(rep) + 1) % cycle.length;
                                   item['repeat'] = cycle[nextIdx];
                                 }),
