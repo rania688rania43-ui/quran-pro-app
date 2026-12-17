@@ -195,7 +195,6 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
         MediaAction.skipToPrevious,
         MediaAction.stop,
       },
-      androidCompactActionIndices: const,
       playing: playing,
       processingState: AudioProcessingState.ready,
     ));
