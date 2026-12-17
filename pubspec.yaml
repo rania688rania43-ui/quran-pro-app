@@ -1,5 +1,5 @@
 name: quran_pro_app
-description: Quran Flow - Aplikasi Al-Quran Digital Offline-First.
+description: Quran Pintar - Aplikasi Al-Quran Digital Offline-First.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -39,7 +39,7 @@ flutter_launcher_icons:
   android: true
   ios: false
   image_path: "assets/app_icon.png"
-  adaptive_icon_background: "#1E5641"
+  adaptive_icon_background: "#6D7D68"
   adaptive_icon_foreground: "assets/app_icon.png"
 
 flutter:
