@@ -699,23 +699,32 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                   builder: (_, visible, __) {
                     if (!visible || _bottomNavIndex == 2) return const SizedBox.shrink();
                     final activeSId = QuranAudioService.instance.currentSurahId.value;
+                    final activePlTitle = QuranAudioService.instance.activePlaylistTitle.value;
                     final sObj = _surahs.firstWhere((s) => s.id == activeSId, orElse: () => Surah(id: activeSId, nameArabic: '', nameLatin: 'Surah $activeSId', translationId: '', revelationPlace: '', totalVerses: 7));
                     return Container(
                       width: double.infinity,
-                      color: const Color(0xFF2E7D5B),
+                      color: primary,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                       child: Row(children: [
                         Expanded(
                           child: InkWell(
-                            onTap: () => _openSurahById(activeSId, sObj.nameLatin, verseNumber: QuranAudioService.instance.currentVerse.value),
+                            onTap: () {
+                              if (activePlTitle != null && activePlTitle.isNotEmpty) {
+                                setState(() => _bottomNavIndex = 2);
+                              } else {
+                                _openSurahById(activeSId, sObj.nameLatin, verseNumber: QuranAudioService.instance.currentVerse.value);
+                              }
+                            },
                             child: Row(children: [
-                              const Icon(Icons.volume_up_rounded, color: Colors.white, size: 17),
+                              Icon(activePlTitle != null ? Icons.queue_music_rounded : Icons.volume_up_rounded, color: Colors.white, size: 17),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: ValueListenableBuilder<int>(
                                   valueListenable: QuranAudioService.instance.currentVerse,
                                   builder: (_, vNum, __) => Text(
-                                    'QS. ${sObj.nameLatin} • ${AppLang.t('verses')} $vNum',
+                                    activePlTitle != null && activePlTitle.isNotEmpty
+                                        ? '$activePlTitle • ${sObj.nameLatin} ($vNum)'
+                                        : 'QS. ${sObj.nameLatin} • ${AppLang.t('verses')} $vNum',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold),
