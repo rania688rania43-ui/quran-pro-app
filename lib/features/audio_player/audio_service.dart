@@ -70,10 +70,26 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   QuranAudioService._init() {
     _loadReciterPref();
     _player.setPlayerMode(PlayerMode.mediaPlayer);
+    _player.setReleaseMode(ReleaseMode.stop);
     _player.setAudioContext(AudioContext(
-      android: const AudioContextAndroid(isSpeakerphoneOn: false, stayAwake: true, contentType: AndroidContentType.music, usageType: AndroidUsageType.media, audioFocus: AndroidAudioFocus.gain),
+      android: const AudioContextAndroid(
+        isSpeakerphoneOn: false,
+        stayAwake: true,
+        contentType: AndroidContentType.speech,
+        usageType: AndroidUsageType.media,
+        audioFocus: AndroidAudioFocus.gain,
+      ),
       iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
     ));
+    _player.onPlayerStateChanged.listen((state) {
+      final actuallyPlaying = state == PlayerState.playing;
+      if (isPlaying.value != actuallyPlaying) {
+        isPlaying.value = actuallyPlaying;
+        if (isPlayerVisible.value) {
+          _updateMediaNotification(currentSurahId.value, currentVerse.value, actuallyPlaying);
+        }
+      }
+    });
     _player.onPlayerComplete.listen((_) => _handleVerseFinished());
   }
   Future<void> _loadReciterPref() async {
@@ -233,6 +249,7 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     } else {
       await _player.play(UrlSource(_buildAudioUrl(trackSurahId, trackVerseNumber)));
     }
+    isPlaying.value = true;
     if (!_playingBasmalahIntro) {
       _autoDownloadSurahSafe(trackSurahId);
     }
@@ -279,10 +296,9 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> _handleVerseFinished() async {
-    if (!isPlaying.value) return;
+    if (!isPlayerVisible.value) return;
     final sId = currentSurahId.value;
     final vNum = currentVerse.value;
-
     if (_playingBasmalahIntro) {
       _playingBasmalahIntro = false;
       await _playAudioTrack(sId, vNum);
