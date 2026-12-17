@@ -634,7 +634,7 @@ jobs:
           os.makedirs("android/app/src/main/res/layout", exist_ok=True)
           os.makedirs("android/app/src/main/res/xml", exist_ok=True)
 
-          ns = "http://schemas" + "about:sanitized"
+          ns = "http:" + chr(47) + chr(47) + "schemas" + chr(46) + "android" + chr(46) + "com" + chr(47) + "apk" + chr(47) + "res" + chr(47) + "android"
           layout_xml = (
               '<?xml version="1.0" encoding="utf-8"?>\n'
               f'<LinearLayout xmlns:android="{ns}" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp" android:background="#E66D7D68">\n'
