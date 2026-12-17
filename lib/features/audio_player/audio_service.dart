@@ -70,12 +70,11 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   QuranAudioService._init() {
     _loadReciterPref();
     _player.setPlayerMode(PlayerMode.mediaPlayer);
-    _player.setReleaseMode(ReleaseMode.stop);
     _player.setAudioContext(AudioContext(
       android: const AudioContextAndroid(
         isSpeakerphoneOn: false,
         stayAwake: true,
-        contentType: AndroidContentType.speech,
+        contentType: AndroidContentType.music,
         usageType: AndroidUsageType.media,
         audioFocus: AndroidAudioFocus.gain,
       ),
