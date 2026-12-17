@@ -234,10 +234,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
 
   void _onAudioVerseChanged() {
     if (!mounted) return;
+    if (!QuranAudioService.instance.isPlayerVisible.value) return;
     if (QuranAudioService.instance.currentSurahId.value != _currentSurah.id) return;
     final verseNum = QuranAudioService.instance.currentVerse.value;
     _focusedVerseNotifier.value = verseNum;
-    if (!_isLoading && QuranAudioService.instance.isPlaying.value) {
+    if (!_isLoading) {
       _jumpToFocusedVerse(withBlink: false);
     }
   }
