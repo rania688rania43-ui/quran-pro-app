@@ -26,14 +26,14 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   final AudioPlayer _player = AudioPlayer();
 
   static const List<ReciterOption> reciters = [
-    ReciterOption(id: 'alafasy', name: 'Mishary Rashid', folder: 'Alafasy_128kbps'),
-    ReciterOption(id: 'sudais', name: 'Abdul Rahman Al-Sudais', folder: 'Abdurrahmaan_As-Sudais_192kbps'),
-    ReciterOption(id: 'muaiqly', name: 'Maher Al-Muaiqly', folder: 'MaherAlMuaiqly128kbps'),
+    ReciterOption(id: 'alafasy', name: 'Mishary Rashid', folder: 'Alafasy_64kbps'),
+    ReciterOption(id: 'sudais', name: 'Abdul Rahman Al-Sudais', folder: 'Abdurrahmaan_As-Sudais_64kbps'),
+    ReciterOption(id: 'muaiqly', name: 'Maher Al-Muaiqly', folder: 'MaherAlMuaiqly64kbps'),
     ReciterOption(id: 'ghamdi', name: 'Saad Al-Ghamdi', folder: 'Ghamadi_40kbps'),
-    ReciterOption(id: 'husary', name: 'Mahmoud Khalil Al-Husary', folder: 'Husary_128kbps'),
-    ReciterOption(id: 'rifai', name: 'Hani Ar-Rifai', folder: 'Hani_Rifai_192kbps'),
+    ReciterOption(id: 'husary', name: 'Mahmoud Khalil Al-Husary', folder: 'Husary_64kbps'),
+    ReciterOption(id: 'rifai', name: 'Hani Ar-Rifai', folder: 'Hani_Rifai_64kbps'),
     ReciterOption(id: 'abbad', name: 'Fares Abbad', folder: 'Fares_Abbad_64kbps'),
-    ReciterOption(id: 'jibril', name: 'Muhammad Jibril', folder: 'Muhammad_Jibreel_128kbps'),
+    ReciterOption(id: 'jibril', name: 'Muhammad Jibril', folder: 'Muhammad_Jibreel_64kbps'),
   ];
 
   final ValueNotifier<int> currentSurahId = ValueNotifier<int>(1);
