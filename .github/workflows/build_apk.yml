@@ -471,6 +471,7 @@ jobs:
           import android.app.*
           import android.appwidget.*
           import android.content.*
+          import android.view.View
           import android.widget.RemoteViews
 
           class PrayerWidgetProvider : AppWidgetProvider() {
@@ -482,16 +483,9 @@ jobs:
               override fun onReceive(context: Context, intent: Intent) {
                   super.onReceive(context, intent)
                   val act = intent.action ?: ""
-                  if (act == ACTION_MUTE_WIDGET) {
+                  if (act == ACTION_STOP_WIDGET) {
                       context.stopService(Intent(context, AdhanPlayerService::class.java))
                       (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
-                      val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                      for (id in listOf(101, 102, 103, 104, 105)) AdhanNativeHelper.cancelSingle(context, am, id)
-                      val sp = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-                      sp.edit().putBoolean("flutter.widget_notif_enabled", false)
-                          .putString("flutter.prayer_mode_Subuh", "off").putString("flutter.prayer_mode_Dzuhur", "off")
-                          .putString("flutter.prayer_mode_Ashar", "off").putString("flutter.prayer_mode_Maghrib", "off")
-                          .putString("flutter.prayer_mode_Isya", "off").apply()
                       updateAllWidgets(context)
                   } else if (act == ACTION_TICK_WIDGET) {
                       updateAllWidgets(context)
@@ -500,7 +494,7 @@ jobs:
               }
 
               companion object {
-                  const val ACTION_MUTE_WIDGET = "com.quranpro.app.WIDGET_MUTE"
+                  const val ACTION_STOP_WIDGET = "com.quranpro.app.WIDGET_STOP"
                   const val ACTION_TICK_WIDGET = "com.quranpro.app.WIDGET_TICK"
 
                   fun scheduleMinuteTick(context: Context) {
@@ -520,7 +514,6 @@ jobs:
                       val sp = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                       val city = sp.getString("flutter.widget_city", "Jakarta") ?: "Jakarta"
                       val hijri = sp.getString("flutter.widget_hijri", "Quran Pintar") ?: "Quran Pintar"
-                      val notifOn = sp.getBoolean("flutter.widget_notif_enabled", true)
                       val bgColor = ((sp.getLong("flutter.app_primary_color", 0xFF6D7D68L).toInt()) and 0x00FFFFFF) or (0xEB shl 24)
 
                       val now = System.currentTimeMillis()
@@ -533,8 +526,8 @@ jobs:
                       val tmSubuh = sp.getLong("flutter.widget_ms_t_subuh", 0L)
 
                       val times = listOf(Pair("Subuh", tSubuh), Pair("Dzuhur", tDzuhur), Pair("Ashar", tAshar), Pair("Maghrib", tMaghrib), Pair("Isya", tIsya))
-                      var line1 = "Waktu Shalat"
-                      var line2 = "Buka aplikasi untuk sinkronisasi"
+                      var leftText = "Waktu Shalat"
+                      var rightText = "--"
                       if (tSubuh > 0L) {
                           var actP = Pair("Isya", yIsya)
                           var nxtP = Pair("Subuh", tmSubuh)
@@ -545,11 +538,11 @@ jobs:
                           val elMin = ((now - actP.second) / 60000L).coerceAtLeast(0L)
                           val rmMin = ((nxtP.second - now) / 60000L).coerceAtLeast(0L)
                           if (elMin <= 30L) {
-                              line1 = "Waktu ${actP.first} sudah lewat"
-                              line2 = if (elMin == 0L) "Baru saja masuk" else "$elMin menit yang lalu"
+                              leftText = "Waktu ${actP.first} sudah lewat"
+                              rightText = if (elMin == 0L) "Baru saja masuk" else "$elMin menit yang lalu"
                           } else {
-                              line1 = "Menuju waktu ${nxtP.first}"
-                              line2 = if (rmMin >= 60L) "${rmMin / 60L} jam ${rmMin % 60L} menit lagi" else "$rmMin menit lagi"
+                              leftText = "Menuju waktu ${nxtP.first}"
+                              rightText = if (rmMin >= 60L) "${rmMin / 60L} jam ${rmMin % 60L} menit lagi" else "$rmMin menit lagi"
                           }
                       }
 
@@ -562,20 +555,74 @@ jobs:
                       views.setTextViewText(R.id.tv_w_ashar, "Ashar\\n${sp.getString("flutter.widget_ashar", "--:--")}")
                       views.setTextViewText(R.id.tv_w_maghrib, "Maghrib\\n${sp.getString("flutter.widget_maghrib", "--:--")}")
                       views.setTextViewText(R.id.tv_w_isya, "Isya\\n${sp.getString("flutter.widget_isya", "--:--")}")
-                      views.setTextViewText(R.id.tv_widget_status_title, line1)
-                      views.setTextViewText(R.id.tv_widget_status_sub, line2)
-                      views.setTextViewText(R.id.btn_widget_mute, when { AdhanPlayerService.isCurrentlyPlaying -> "Stop Adzan"; notifOn -> "Matikan Notif"; else -> "Notif Mati" })
+                      views.setTextViewText(R.id.tv_widget_status_left, leftText)
+                      views.setTextViewText(R.id.tv_widget_status_right, rightText)
+
+                      val isAdhanOn = AdhanPlayerService.isCurrentlyPlaying
+                      views.setViewVisibility(R.id.btn_widget_stop, if (isAdhanOn) View.VISIBLE else View.GONE)
+                      views.setViewVisibility(R.id.tv_widget_status_right, if (isAdhanOn) View.GONE else View.VISIBLE)
 
                       val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                       val openIntent = Intent(context, MainActivity::class.java).apply { this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP }
                       views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 505, openIntent, flags))
-                      views.setOnClickPendingIntent(R.id.btn_widget_mute, PendingIntent.getBroadcast(context, 507, Intent(context, PrayerWidgetProvider::class.java).apply { action = ACTION_MUTE_WIDGET }, flags))
+                      views.setOnClickPendingIntent(R.id.btn_widget_stop, PendingIntent.getBroadcast(context, 507, Intent(context, PrayerWidgetProvider::class.java).apply { action = ACTION_STOP_WIDGET }, flags))
                       mgr.updateAppWidget(widgetId, views)
                   }
               }
           }
           """)
           open(os.path.join(kt_dir, "PrayerWidgetProvider.kt"), "w").write(widget_kt)
+          os.makedirs("android/app/src/main/res/layout", exist_ok=True)
+          os.makedirs("android/app/src/main/res/xml", exist_ok=True)
+          ns = "http:" + chr(47) + chr(47) + "schemas" + chr(46) + "android" + chr(46) + "com" + chr(47) + "apk" + chr(47) + "res" + chr(47) + "android"
+
+          layout_xml = (
+              "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+              f"<LinearLayout xmlns:android=\"{ns}\" android:id=\"@+id/widget_root\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\" android:padding=\"14dp\" android:background=\"#EB6D7D68\">\n"
+              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\">\n"
+              "        <ImageView android:layout_width=\"14dp\" android:layout_height=\"14dp\" android:src=\"@android:drawable/ic_menu_mylocation\" android:tint=\"#E0E4DF\" android:layout_marginEnd=\"5dp\" />\n"
+              "        <TextView android:id=\"@+id/tv_widget_city\" android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:text=\"Jakarta\" android:textColor=\"#FFFFFF\" android:textSize=\"14sp\" android:textStyle=\"bold\" android:singleLine=\"true\" android:ellipsize=\"marquee\" android:marqueeRepeatLimit=\"marquee_forever\" android:focusable=\"true\" android:focusableInTouchMode=\"true\" />\n"
+              "    </LinearLayout>\n"
+              "    <TextView android:id=\"@+id/tv_widget_hijri\" android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:layout_marginTop=\"2dp\" android:text=\"8 Rajab 1448 H\" android:textColor=\"#E0E4DF\" android:textSize=\"11.5sp\" android:maxLines=\"1\" />\n"
+              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:layout_marginTop=\"12dp\" android:layout_marginBottom=\"12dp\" android:orientation=\"horizontal\">\n"
+              "        <TextView android:id=\"@+id/tv_w_subuh\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"start\" android:text=\"Subuh&#10;04:12\" android:textColor=\"#FFFFFF\" android:textSize=\"13sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/tv_w_dzuhur\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Dzuhur&#10;11:52\" android:textColor=\"#FFFFFF\" android:textSize=\"13sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/tv_w_ashar\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Ashar&#10;15:19\" android:textColor=\"#FFFFFF\" android:textSize=\"13sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/tv_w_maghrib\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Maghrib&#10;18:05\" android:textColor=\"#FFFFFF\" android:textSize=\"13sp\" android:textStyle=\"bold\" />\n"
+              "        <TextView android:id=\"@+id/tv_w_isya\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"end\" android:text=\"Isya&#10;19:22\" android:textColor=\"#FFFFFF\" android:textSize=\"13sp\" android:textStyle=\"bold\" />\n"
+              "    </LinearLayout>\n"
+              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\">\n"
+              "        <TextView android:id=\"@+id/tv_widget_status_left\" android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:text=\"Menuju waktu Maghrib\" android:textColor=\"#FFFFFF\" android:textSize=\"13sp\" android:textStyle=\"bold\" android:maxLines=\"1\" />\n"
+              "        <TextView android:id=\"@+id/tv_widget_status_right\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"end\" android:text=\"1 jam 1 menit lagi\" android:textColor=\"#E0E4DF\" android:textSize=\"12.5sp\" android:textStyle=\"bold\" android:maxLines=\"1\" />\n"
+              "        <TextView android:id=\"@+id/btn_widget_stop\" android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:layout_marginStart=\"8dp\" android:paddingLeft=\"12dp\" android:paddingRight=\"12dp\" android:paddingTop=\"4dp\" android:paddingBottom=\"4dp\" android:background=\"#FFFFFF\" android:text=\"Stop\" android:textColor=\"#343524\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" android:visibility=\"gone\" />\n"
+              "    </LinearLayout>\n"
+              "</LinearLayout>\n"
+          )
+          open("android/app/src/main/res/layout/prayer_widget_layout.xml", "w").write(layout_xml)
+
+          info_xml = (
+              "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+              f"<appwidget-provider xmlns:android=\"{ns}\" android:minWidth=\"250dp\" android:minHeight=\"110dp\" android:updatePeriodMillis=\"1800000\" android:initialLayout=\"@layout/prayer_widget_layout\" android:resizeMode=\"horizontal|vertical\" android:widgetCategory=\"home_screen\" />\n"
+          )
+          open("android/app/src/main/res/xml/prayer_widget_info.xml", "w").write(info_xml)
+
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Quran Pintar\"", s, count=1)
+          perms = "\n    <uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.WAKE_LOCK\"/>\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\"/>\n    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\"/>\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\"/>\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>\n    <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\"/>\n    <uses-permission android:name=\"android.permission.USE_FULL_SCREEN_INTENT\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>\n    <uses-permission android:name=\"com.android.vending.BILLING\"/>\n"
+          s = s.replace(">", ">" + perms, 1)
+          s = s.replace("android:launchMode=\"singleTop\"", "android:launchMode=\"singleTask\"")
+          svc = (
+              "\n    <service android:name=\".AdhanPlayerService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"false\"/>"
+              "\n    <receiver android:name=\".AdhanAlarmReceiver\" android:exported=\"false\"><intent-filter><action android:name=\"android.intent.action.BOOT_COMPLETED\"/><action android:name=\"android.intent.action.TIME_SET\"/><action android:name=\"android.intent.action.TIMEZONE_CHANGED\"/><action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/></intent-filter></receiver>"
+              "\n    <receiver android:name=\".PrayerWidgetProvider\" android:exported=\"true\" android:label=\"Jadwal Shalat Quran Pintar\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\"/><action android:name=\"com.quranpro.app.WIDGET_STOP\"/><action android:name=\"com.quranpro.app.WIDGET_TICK\"/></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/prayer_widget_info\"/></receiver>"
+              "\n    <service android:name=\"com.ryanheise.audioservice.AudioService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"true\"><intent-filter><action android:name=\"android.media.browse.MediaBrowserService\"/></intent-filter></service>"
+              "\n    <receiver android:name=\"com.ryanheise.audioservice.MediaButtonReceiver\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MEDIA_BUTTON\"/></intent-filter></receiver>"
+              "\n    <receiver android:exported=\"false\" android:name=\"com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver\"/>"
+              "\n</application>"
+          )
+          s = s.replace("</application>", svc)
+          open(p, "w").write(s)          
 
 
           os.makedirs("android/app/src/main/res/layout", exist_ok=True)
