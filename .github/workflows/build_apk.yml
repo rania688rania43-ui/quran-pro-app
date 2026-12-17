@@ -491,8 +491,6 @@ jobs:
               ag = ag.replace("getByName(\"release\") {", "getByName(\"release\") {\n            isMinifyEnabled = false\n            isShrinkResources = false")
               ag += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
               open("android/app/build.gradle.kts", "w").write(ag)
-          if os.path.exists("android/build.gradle.kts"):
-              open("android/build.gradle.kts", "w").write(open("android/build.gradle.kts").read() + "\nsubprojects { tasks.matching { it.name.contains(\"lintVital\") }.configureEach { enabled = false } }\n")
           '
           flutter build apk --release --no-shrink
 
