@@ -346,6 +346,9 @@ jobs:
                                   }
                                   result.success(true)
                               }
+                              "isPlayingNow" -> {
+                                  result.success(AdhanPlayerService.isCurrentlyPlaying)
+                              }
                               "stopNow" -> {
                                   stopService(Intent(this, AdhanPlayerService::class.java))
                                   val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -411,6 +414,7 @@ jobs:
 
           class AdhanPlayerService : Service() {
               companion object {
+                  @Volatile var isCurrentlyPlaying: Boolean = false
                   var activePlayer: MediaPlayer? = null
                   var activeRingtone: Ringtone? = null
                   var wakeLock: PowerManager.WakeLock? = null
@@ -442,6 +446,7 @@ jobs:
                   }
 
                   cleanupPlayer()
+                  isCurrentlyPlaying = (mode == "adzan" || mode == "alarm")
                   if (mode == "silent") {
                       stopForeground(STOP_FOREGROUND_DETACH)
                       stopSelf()
@@ -533,6 +538,7 @@ jobs:
               }
 
               private fun cleanupPlayer() {
+                  isCurrentlyPlaying = false
                   try { activePlayer?.stop(); activePlayer?.release() } catch (_: Exception) {}
                   activePlayer = null
                   try { activeRingtone?.stop() } catch (_: Exception) {}
