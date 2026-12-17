@@ -182,33 +182,27 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
   Future<void> _pushWidgetData(SharedPreferences prefs, double lat, double lng, String city) async {
     final now = DateTime.now();
     final pt = AdhanScheduler.computePrayerTimes(lat, lng, date: now);
+    final yesterdayPt = AdhanScheduler.computePrayerTimes(lat, lng, date: now.subtract(const Duration(days: 1)));
     final tomorrowPt = AdhanScheduler.computePrayerTimes(lat, lng, date: now.add(const Duration(days: 1)));
-    final list = [
-      {'name': AppLang.t('p_subuh'), 'time': pt.fajr},
-      {'name': AppLang.t('p_dzuhur'), 'time': pt.dhuhr},
-      {'name': AppLang.t('p_ashar'), 'time': pt.asr},
-      {'name': AppLang.t('p_maghrib'), 'time': pt.maghrib},
-      {'name': AppLang.t('p_isya'), 'time': pt.isha},
-    ];
-    String nextName = AppLang.t('p_subuh');
-    String nextTimeStr = _fmtTime(tomorrowPt.fajr);
-    for (final item in list) {
-      final dt = item['time'] as DateTime;
-      if (now.isBefore(dt)) {
-        nextName = item['name'] as String;
-        nextTimeStr = _fmtTime(dt);
-        break;
-      }
-    }
+
+    final anyNotifOn = _modes.values.any((m) => m != 'off');
+    await prefs.setBool('widget_notif_enabled', anyNotifOn);
     await prefs.setString('widget_city', city.isNotEmpty ? city : AppLang.t('city'));
     await prefs.setString('widget_hijri', _formatHijriDate(now));
-    await prefs.setString('widget_next_name', nextName);
-    await prefs.setString('widget_next_time', nextTimeStr);
     await prefs.setString('widget_subuh', _fmtTime(pt.fajr));
     await prefs.setString('widget_dzuhur', _fmtTime(pt.dhuhr));
     await prefs.setString('widget_ashar', _fmtTime(pt.asr));
     await prefs.setString('widget_maghrib', _fmtTime(pt.maghrib));
     await prefs.setString('widget_isya', _fmtTime(pt.isha));
+
+    await prefs.setInt('widget_ms_y_isya', yesterdayPt.isha.millisecondsSinceEpoch);
+    await prefs.setInt('widget_ms_subuh', pt.fajr.millisecondsSinceEpoch);
+    await prefs.setInt('widget_ms_dzuhur', pt.dhuhr.millisecondsSinceEpoch);
+    await prefs.setInt('widget_ms_ashar', pt.asr.millisecondsSinceEpoch);
+    await prefs.setInt('widget_ms_maghrib', pt.maghrib.millisecondsSinceEpoch);
+    await prefs.setInt('widget_ms_isya', pt.isha.millisecondsSinceEpoch);
+    await prefs.setInt('widget_ms_t_subuh', tomorrowPt.fajr.millisecondsSinceEpoch);
+
     try {
       await _nativeAdhanCh.invokeMethod('updateHomeWidget');
     } catch (_) {}
@@ -259,6 +253,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
     setState(() => _modes[prayerKey] = mode);
     final pt = AdhanScheduler.computePrayerTimes(_lat, _lng);
     await AdhanScheduler.scheduleAllPrayers(pt);
+    await _pushWidgetData(prefs, _lat, _lng, _cityName);
   }
 
 
