@@ -336,8 +336,24 @@ class _PlaylistPageState extends State<PlaylistPage> {
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close'))),
               ElevatedButton(
                 onPressed: () async {
-                  if (titleCtrl.text.trim().isEmpty || drafts.isEmpty) return;
-                  final updatedPl = {'title': titleCtrl.text.trim(), 'subtitle': '${drafts.length} Surah', 'segments': drafts};
+                  if (drafts.isEmpty) {
+                    drafts.add({
+                      'surahId': selSurah,
+                      'surahName': surahObj.nameLatin,
+                      'start': isFull ? 1 : startV,
+                      'end': isFull ? maxV : endV,
+                      'repeat': rep,
+                    });
+                  }
+                  var finalTitle = titleCtrl.text.trim();
+                  if (finalTitle.isEmpty) {
+                    int num = _customPlaylists.length + 1;
+                    while (_customPlaylists.any((p) => (p['title'] as String).toLowerCase() == 'playlist $num')) {
+                      num++;
+                    }
+                    finalTitle = 'Playlist $num';
+                  }
+                  final updatedPl = {'title': finalTitle, 'subtitle': '${drafts.length} Surah', 'segments': drafts};
                   final prefs = await SharedPreferences.getInstance();
                   if (editIndex == null) {
                     _customPlaylists.add(updatedPl);
