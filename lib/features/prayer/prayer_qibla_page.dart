@@ -36,16 +36,26 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
   };
 
   static const Color _darkGreen = Color(0xFF1E5641);
-  static const Color _deepGreen = Color(0xFF133A2C);
-  static const Color _goldText = Color(0xFFFFD54F);
+  static const MethodChannel _nativeAdhanCh = MethodChannel('com.quranpro.app/adhan');
+
+  Future<void> _syncPlayingState() async {
+    try {
+      final active = await _nativeAdhanCh.invokeMethod<bool>('isPlayingNow') ?? false;
+      if (mounted && active != _isPlayingTest) {
+        setState(() => _isPlayingTest = active);
+      }
+    } catch (_) {}
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadSavedDataAndMaybeAskLocation();
+    _syncPlayingState();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
+      _syncPlayingState();
     });
   }
 
@@ -53,6 +63,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _checkAndSyncLocation(askIfDenied: false);
+      _syncPlayingState();
     }
   }
   Future<void> _loadSavedDataAndMaybeAskLocation() async {
@@ -455,101 +466,170 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                             const SizedBox(height: 2),
                             Text(_formatHijriDate(_now), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
                             const SizedBox(height: 11),
-                          if (isFirstHalf) ...[
-                            Text(
-                              _formatPassedTitle(activePrayer['label'] as String),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                            ),
-                            Text(
-                              _formatElapsedText(elapsed),
-                              style: const TextStyle(color: Colors.white70, fontSize: 12),
-                            ),
-                          ] else ...[
-                            Text(
-                              _formatNextTitle(nextPrayer['label'] as String),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15.5),
-                            ),
-                            Text(
-                              _formatCountdown(remaining),
-                              style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.8),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if (isFirstHalf) ...[
+                                        Text(
+                                          _formatPassedTitle(activePrayer['label'] as String),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15.5),
+                                        ),
+                                        Text(
+                                          _formatElapsedText(elapsed),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                        ),
+                                      ] else ...[
+                                        Text(
+                                          _formatNextTitle(nextPrayer['label'] as String),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15.5),
+                                        ),
+                                        Text(
+                                          _formatCountdown(remaining),
+                                          style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.8),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                if (_isPlayingTest) ...[
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(20),
+                                    onTap: () async {
+                                      await AdhanScheduler.stopFullAdhanAudio();
+                                      if (mounted) setState(() => _isPlayingTest = false);
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _AdhanWaveBars(color: brand),
+                                          const SizedBox(width: 5),
+                                          Icon(Icons.stop_rounded, size: 15, color: brand),
+                                          const SizedBox(width: 2),
+                                          Text(
+                                            AppLang.t('stop'),
+                                            style: TextStyle(color: brand, fontWeight: FontWeight.bold, fontSize: 11.5),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              ...list.map((item) {
+                final key = item['key'] as String;
+                final label = item['label'] as String;
+                final time = item['time'] as DateTime;
+                final hasBell = item['hasBell'] as bool;
+                final mode = _modes[key] ?? 'silent';
+                final isNextRow = nextPrayer['key'] == key;
+                final isAdzan = mode == 'adzan';
+
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontWeight: isNextRow ? FontWeight.bold : FontWeight.w600,
+                                      fontSize: 14.5,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                if (isNextRow) ...[
+                                  const SizedBox(width: 7),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withOpacity(0.16),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      AppLang.t('next_prayer'),
+                                      style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          SizedBox(
+                            width: 48,
+                            child: Text(
+                              _fmtTime(time),
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          if (hasBell)
+                            SizedBox(
+                              width: 84,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: () => _showModeSelector(key, label),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: isAdzan ? Colors.white : Colors.white.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                    Icon(_modeIcon(mode), size: 14, color: isAdzan ? brand : Colors.white70),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        _modeLabel(mode),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isAdzan ? brand : Colors.white70),
+                                      ),
+                                    ),
+                                  ]),
+                                ),
+                              ),
+                            )
+                          else
+                            const SizedBox(width: 84),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            ...list.map((item) {
-              final key = item['key'] as String;
-              final label = item['label'] as String;
-              final time = item['time'] as DateTime;
-              final hasBell = item['hasBell'] as bool;
-              final mode = _modes[key] ?? 'silent';
-              final isActiveRow = activePrayer['key'] == key;
-              final isAdzan = mode == 'adzan';
-              final textColor = isActiveRow ? _goldText : Colors.white;
-
-              return Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            label,
-                            style: TextStyle(
-                              fontWeight: isActiveRow ? FontWeight.bold : FontWeight.w600,
-                              fontSize: 14.5,
-                              color: textColor,
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 48,
-                          child: Text(
-                            _fmtTime(time),
-                            textAlign: TextAlign.right,
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: textColor),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        if (hasBell)
-                          SizedBox(
-                            width: 84,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(20),
-                              onTap: () => _showModeSelector(key, label),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: isAdzan ? Colors.white : Colors.white.withOpacity(0.12),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  Icon(_modeIcon(mode), size: 14, color: isAdzan ? _darkGreen : Colors.white70),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      _modeLabel(mode),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isAdzan ? _darkGreen : Colors.white70),
-                                    ),
-                                  ),
-                                ]),
-                              ),
-                            ),
-                          )
-                        else
-                          const SizedBox(width: 84),
-                      ],
-                    ),
-                  ),
-                  const Divider(color: Colors.white12, height: 1),
+                    const Divider(color: Colors.white12, height: 1),
                 ],
               );
             }),
@@ -756,4 +836,54 @@ class _PrayerBannerPatternPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _AdhanWaveBars extends StatefulWidget {
+  final Color color;
+  const _AdhanWaveBars({required this.color});
+
+  @override
+  State<_AdhanWaveBars> createState() => _AdhanWaveBarsState();
+}
+
+class _AdhanWaveBarsState extends State<_AdhanWaveBars> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, __) {
+        final v = _ctrl.value;
+        final h1 = 5.0 + (8.0 * v);
+        final h2 = 13.0 - (7.0 * v);
+        final h3 = 6.0 + (7.0 * (1.0 - v));
+        return SizedBox(
+          width: 13,
+          height: 14,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(width: 3, height: h1, decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2))),
+              Container(width: 3, height: h2, decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2))),
+              Container(width: 3, height: h3, decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2))),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
