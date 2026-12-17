@@ -89,11 +89,26 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     {'juz': 29, 'surahId': 67, 'surahName': 'Al-Mulk', 'ayah': 1},
     {'juz': 30, 'surahId': 78, 'surahName': 'An-Naba\'', 'ayah': 1},
   ];
+  static const MethodChannel _widgetNavCh = MethodChannel('com.quranpro.app/adhan');
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _loadInitialData();
+    _checkWidgetTabRoute();
+  }
+
+  Future<void> _checkWidgetTabRoute() async {
+    try {
+      final idx = await _widgetNavCh.invokeMethod<int>('consumeWidgetTab');
+      if (idx != null && idx >= 0 && idx <= 3 && mounted) {
+        setState(() {
+          _bottomNavIndex = idx;
+          if (idx == 1) _tabController.index = 0;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadInitialData() async {
@@ -281,6 +296,12 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     final nameNorm = _normQuery(s.nameLatin);
     final transNorm = _normQuery(s.translationId);
     return nameNorm.contains(nq) || transNorm.contains(nq);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _checkWidgetTabRoute();
   }
 
   @override
