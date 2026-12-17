@@ -407,7 +407,6 @@ jobs:
 
                       val views = RemoteViews(context.packageName, R.layout.prayer_widget_layout)
                       views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_sage)
-                      views.setInt(R.id.widget_root, "setBackgroundColor", sageColor)
                       views.setTextViewText(R.id.tv_widget_city, city)
 
                       val items = listOf(Pair(R.id.tv_w_subuh, "Subuh\\n${sp.getString("flutter.widget_subuh", "--:--")}"), Pair(R.id.tv_w_dzuhur, "Dzuhur\\n${sp.getString("flutter.widget_dzuhur", "--:--")}"), Pair(R.id.tv_w_ashar, "Ashar\\n${sp.getString("flutter.widget_ashar", "--:--")}"), Pair(R.id.tv_w_maghrib, "Maghrib\\n${sp.getString("flutter.widget_maghrib", "--:--")}"), Pair(R.id.tv_w_isya, "Isya\\n${sp.getString("flutter.widget_isya", "--:--")}"))
@@ -437,7 +436,7 @@ jobs:
           layout_xml = (
               f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"{ns}\" android:id=\"@+id/widget_root\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\" android:paddingLeft=\"14dp\" android:paddingRight=\"14dp\" android:paddingTop=\"10dp\" android:paddingBottom=\"10dp\" android:background=\"@drawable/widget_bg_sage\">\n"
               "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"0dp\" android:layout_weight=\"1\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\">\n"
-              "        <ImageView android:layout_width=\"13dp\" android:layout_height=\"13dp\" android:src=\"@android:drawable/ic_menu_mylocation\" android:tint=\"#FFFFFF\" android:layout_marginEnd=\"5dp\" />\n"
+              "        <ImageView android:layout_width=\"13dp\" android:layout_height=\"13dp\" android:src=\"@android:drawable/ic_menu_mylocation\" android:layout_marginEnd=\"5dp\" />\n"
               "        <TextView android:id=\"@+id/tv_widget_city\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:text=\"Kebayoran Lama, Jakarta\" android:textColor=\"#FFFFFF\" android:textSize=\"12.5sp\" android:textStyle=\"bold\" android:singleLine=\"true\" android:ellipsize=\"marquee\" android:marqueeRepeatLimit=\"marquee_forever\" />\n"
               "        <TextView android:id=\"@+id/btn_widget_stop\" android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:layout_marginStart=\"6dp\" android:paddingLeft=\"10dp\" android:paddingRight=\"10dp\" android:paddingTop=\"2dp\" android:paddingBottom=\"2dp\" android:background=\"#FFFFFF\" android:text=\"Stop\" android:textColor=\"#121212\" android:textSize=\"10.5sp\" android:textStyle=\"bold\" android:visibility=\"gone\" />\n"
               "    </LinearLayout>\n"
