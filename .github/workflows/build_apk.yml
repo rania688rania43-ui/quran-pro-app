@@ -576,7 +576,7 @@ jobs:
           bg_shape = (
               "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
               f"<shape xmlns:android=\"{ns}\" android:shape=\"rectangle\">\n"
-              "    <solid android:color=\"#D6121212\" />\n"
+              "    <solid android:color=\"#B3121212\" />\n"
               "    <corners android:radius=\"22dp\" />\n"
               "</shape>\n"
           )
@@ -584,22 +584,22 @@ jobs:
 
           layout_xml = (
               "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-              f"<LinearLayout xmlns:android=\"{ns}\" android:id=\"@+id/widget_root\" android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"vertical\" android:background=\"@drawable/widget_dark_bg\" android:clipToOutline=\"true\">\n"
+              f"<LinearLayout xmlns:android=\"{ns}\" android:id=\"@+id/widget_root\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\" android:background=\"@drawable/widget_dark_bg\" android:clipToOutline=\"true\">\n"
               "    <LinearLayout android:id=\"@+id/widget_header\" android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\" android:paddingLeft=\"14dp\" android:paddingRight=\"14dp\" android:paddingTop=\"9dp\" android:paddingBottom=\"9dp\" android:background=\"#F26D7D68\">\n"
               "        <ImageView android:layout_width=\"13dp\" android:layout_height=\"13dp\" android:src=\"@android:drawable/ic_menu_mylocation\" android:tint=\"#FFFFFF\" android:layout_marginEnd=\"5dp\" />\n"
               "        <TextView android:id=\"@+id/tv_widget_city\" android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:text=\"Kebayoran Lama, Jakarta\" android:textColor=\"#FFFFFF\" android:textSize=\"13sp\" android:textStyle=\"bold\" android:singleLine=\"true\" android:ellipsize=\"marquee\" android:marqueeRepeatLimit=\"marquee_forever\" android:focusable=\"true\" android:focusableInTouchMode=\"true\" />\n"
               "    </LinearLayout>\n"
-              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"vertical\" android:paddingLeft=\"14dp\" android:paddingRight=\"14dp\" android:paddingTop=\"10dp\" android:paddingBottom=\"11dp\">\n"
-              "        <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\">\n"
-              "            <TextView android:id=\"@+id/tv_w_subuh\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"start\" android:text=\"Subuh&#10;04:12\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
+              "    <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"0dp\" android:layout_weight=\"1\" android:orientation=\"vertical\" android:gravity=\"center_vertical\" android:paddingLeft=\"12dp\" android:paddingRight=\"12dp\" android:paddingTop=\"10dp\" android:paddingBottom=\"14dp\">\n"
+              "        <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:orientation=\"horizontal\" android:weightSum=\"5\">\n"
+              "            <TextView android:id=\"@+id/tv_w_subuh\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Subuh&#10;04:12\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
               "            <TextView android:id=\"@+id/tv_w_dzuhur\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Dzuhur&#10;11:52\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
               "            <TextView android:id=\"@+id/tv_w_ashar\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Ashar&#10;15:19\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
               "            <TextView android:id=\"@+id/tv_w_maghrib\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Maghrib&#10;18:05\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
-              "            <TextView android:id=\"@+id/tv_w_isya\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"end\" android:text=\"Isya&#10;19:22\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
+              "            <TextView android:id=\"@+id/tv_w_isya\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"center\" android:text=\"Isya&#10;19:22\" android:textColor=\"#FFFFFF\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" />\n"
               "        </LinearLayout>\n"
-              "        <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:layout_marginTop=\"9dp\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\">\n"
+              "        <LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"wrap_content\" android:layout_marginTop=\"11dp\" android:paddingLeft=\"4dp\" android:paddingRight=\"4dp\" android:orientation=\"horizontal\" android:gravity=\"center_vertical\">\n"
               "            <TextView android:id=\"@+id/tv_widget_status_left\" android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:text=\"Menuju waktu Maghrib\" android:textColor=\"#FFFFFF\" android:textSize=\"12sp\" android:textStyle=\"bold\" android:maxLines=\"1\" />\n"
-              "            <TextView android:id=\"@+id/tv_widget_status_right\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"end\" android:text=\"1 jam 1 menit lagi\" android:textColor=\"#D6DBD5\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" android:maxLines=\"1\" />\n"
+              "            <TextView android:id=\"@+id/tv_widget_status_right\" android:layout_width=\"0dp\" android:layout_height=\"wrap_content\" android:layout_weight=\"1\" android:gravity=\"end\" android:text=\"1 jam 1 menit lagi\" android:textColor=\"#EAEFEA\" android:textSize=\"11.5sp\" android:textStyle=\"bold\" android:maxLines=\"1\" />\n"
               "            <TextView android:id=\"@+id/btn_widget_stop\" android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:layout_marginStart=\"8dp\" android:paddingLeft=\"11dp\" android:paddingRight=\"11dp\" android:paddingTop=\"3dp\" android:paddingBottom=\"3dp\" android:background=\"#FFFFFF\" android:text=\"Stop\" android:textColor=\"#121212\" android:textSize=\"11sp\" android:textStyle=\"bold\" android:visibility=\"gone\" />\n"
               "        </LinearLayout>\n"
               "    </LinearLayout>\n"
@@ -609,7 +609,7 @@ jobs:
 
           info_xml = (
               "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-              f"<appwidget-provider xmlns:android=\"{ns}\" android:minWidth=\"250dp\" android:minHeight=\"96dp\" android:targetCellWidth=\"4\" android:targetCellHeight=\"2\" android:updatePeriodMillis=\"1800000\" android:initialLayout=\"@layout/prayer_widget_layout\" android:previewLayout=\"@layout/prayer_widget_layout\" android:resizeMode=\"horizontal|vertical\" android:widgetCategory=\"home_screen\" />\n"
+              f"<appwidget-provider xmlns:android=\"{ns}\" android:minWidth=\"250dp\" android:minHeight=\"110dp\" android:targetCellWidth=\"4\" android:targetCellHeight=\"2\" android:updatePeriodMillis=\"1800000\" android:initialLayout=\"@layout/prayer_widget_layout\" android:previewLayout=\"@layout/prayer_widget_layout\" android:resizeMode=\"horizontal|vertical\" android:widgetCategory=\"home_screen\" />\n"
           )
           open("android/app/src/main/res/xml/prayer_widget_info.xml", "w").write(info_xml)
 
