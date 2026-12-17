@@ -279,7 +279,6 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> _playSingle(int surahId, int verseNumber) async {
-    await _player.stop();
     currentVerse.value = verseNumber;
     currentSurahId.value = surahId;
     isPlaying.value = true;
