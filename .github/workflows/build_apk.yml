@@ -466,6 +466,7 @@ jobs:
           }
           """)
           open(os.path.join(kt_dir, "AdhanPlayerService.kt"), "w").write(svc_code)
+
           widget_kt = pkg_line + "\n" + textwrap.dedent("""
           import android.app.*
           import android.appwidget.*
@@ -649,4 +650,3 @@ jobs:
         with:
           name: quran-digital-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-
