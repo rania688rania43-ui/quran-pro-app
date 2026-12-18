@@ -399,9 +399,16 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
 
   void setAyahRepeatCount(int target) => repeatTarget.value = target;
 
-  void setStopLimit(int? surahId, int? verseNumber) {
-    stopTargetSurah.value = surahId;
-    stopTargetVerse.value = verseNumber;
+  void cycleAyahRepeat() {
+    final cycle = List<int>.of(<int>{1, 2, 3, 0});
+    final nextIdx = (cycle.indexOf(repeatTarget.value) + 1) % cycle.length;
+    repeatTarget.value = cycle[nextIdx];
+  }
+
+  void cyclePlaylistRepeat() {
+    final cycle = List<int>.of(<int>{1, 2, 3, 0});
+    final nextIdx = (cycle.indexOf(playlistRepeatTarget.value) + 1) % cycle.length;
+    playlistRepeatTarget.value = cycle[nextIdx];
   }
 
   @override
