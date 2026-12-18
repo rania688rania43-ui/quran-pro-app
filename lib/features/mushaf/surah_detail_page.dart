@@ -26,7 +26,7 @@ class SurahDetailPage extends StatefulWidget {
   State<SurahDetailPage> createState() => _SurahDetailPageState();
 }
 
-class _SurahDetailPageState extends State<SurahDetailPage> {
+class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingObserver {
   late Surah _currentSurah;
   List<Surah> _allSurahs = [];
   List<Verse> _verses = [];
@@ -55,6 +55,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _currentSurah = widget.surah;
     _focusedVerseNotifier.value = widget.initialVerse;
     if (!QuranAudioService.instance.isPlayerVisible.value) {
@@ -66,6 +67,17 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
     QuranAudioService.instance.currentSurahId.addListener(_onAudioSurahChanged);
     QuranAudioService.instance.currentVerse.addListener(_onAudioVerseChanged);
     AppLang.currentCode.addListener(_onAppLanguageChanged);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      final audio = QuranAudioService.instance;
+      if (audio.isPlayerVisible.value && audio.currentSurahId.value == _currentSurah.id) {
+        _focusedVerseNotifier.value = audio.currentVerse.value;
+        _jumpToFocusedVerse(withBlink: false);
+      }
+    }
   }
 
   bool _isDownloadingLang = false;
@@ -669,6 +681,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
   }
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _topBannerEntry?.remove();
     _topBannerEntry = null;
     for (final r in _tapRecognizers) {
@@ -963,10 +976,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> {
             icon: Icon(_isPageMode ? Icons.view_agenda_outlined : Icons.auto_stories_outlined),
             onPressed: () async {
               final nextMode = !_isPageMode;
+              final audio = QuranAudioService.instance;
+              if (audio.isPlayerVisible.value && audio.currentSurahId.value == _currentSurah.id) {
+                _focusedVerseNotifier.value = audio.currentVerse.value;
+              }
               setState(() => _isPageMode = nextMode);
+              _jumpToFocusedVerse(withBlink: false);
               final prefs = await SharedPreferences.getInstance();
               await prefs.setBool('is_page_mode', nextMode);
-              _jumpToFocusedVerse(withBlink: false);
             },
           ),
           if (widget.onToggleTheme != null) IconButton(visualDensity: VisualDensity.compact, icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined), onPressed: widget.onToggleTheme),
