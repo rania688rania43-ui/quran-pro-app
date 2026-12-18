@@ -451,53 +451,82 @@ class _PlaylistPageState extends State<PlaylistPage> {
   }
 
   void _showPlaylistAudioGearPopup() {
-    const speedOpts = [0.75, 1.0, 1.25, 1.5];
+    final audio = QuranAudioService.instance;
+    final brand = Theme.of(context).primaryColor;
+    int plRep = audio.playlistRepeatTarget.value;
+    double speed = audio.playbackSpeed.value;
+
+    const repItems = [
+      {'label': '1 x', 'val': 1},
+      {'label': '2 x', 'val': 2},
+      {'label': '3 x', 'val': 3},
+      {'label': '4 x', 'val': 4},
+      {'label': '5 x', 'val': 5},
+      {'label': '∞', 'val': 0},
+    ];
+    const speedItems = [
+      {'label': 'Lambat', 'val': 0.75},
+      {'label': 'Agak Lambat', 'val': 0.9},
+      {'label': 'Normal', 'val': 1.0},
+      {'label': 'Agak Cepat', 'val': 1.25},
+      {'label': 'Cepat', 'val': 1.5},
+    ];
+
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Row(children: [
-            const Icon(Icons.settings_rounded, color: _darkGreen, size: 20),
-            const SizedBox(width: 8),
-            Expanded(child: Text('${AppLang.t('reciter')} & ${AppLang.t('speed')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
-          ]),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          title: const Text('Atur Pengulangan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(AppLang.t('reciter'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            const SizedBox(height: 6),
-            DropdownButtonFormField<String>(
-              value: QuranAudioService.instance.selectedReciter.value.id,
+            Text(AppLang.t('reciter'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+            DropdownButton<String>(
               isExpanded: true,
-              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+              underline: const SizedBox.shrink(),
+              value: audio.selectedReciter.value.id,
+              style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
               items: QuranAudioService.reciters.map((r) => DropdownMenuItem(value: r.id, child: Text(r.name, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (id) async {
                 final rec = QuranAudioService.reciters.firstWhere((r) => r.id == id);
-                await QuranAudioService.instance.setReciter(rec);
+                await audio.setReciter(rec);
                 setDlgState(() {});
                 if (mounted) setState(() {});
               },
             ),
-            const SizedBox(height: 14),
-            Text(AppLang.t('speed'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
             const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: speedOpts.map((s) {
-                final active = QuranAudioService.instance.playbackSpeed.value == s;
-                return ChoiceChip(
-                  label: Text('${s}x'),
-                  selected: active,
-                  selectedColor: _darkGreen.withOpacity(0.18),
-                  onSelected: (_) async {
-                    await QuranAudioService.instance.setSpeed(s);
-                    setDlgState(() {});
-                    if (mounted) setState(() {});
-                  },
-                );
-              }).toList(),
-            ),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const Text('Ulangi Playlist', style: TextStyle(fontSize: 13.5)),
+              DropdownButton<int>(
+                underline: const SizedBox.shrink(),
+                value: plRep,
+                style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                items: repItems.map((e) => DropdownMenuItem(value: e['val'] as int, child: Text(e['label'] as String))).toList(),
+                onChanged: (v) => setDlgState(() => plRep = v ?? 0),
+              ),
+            ]),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const Text('Kecepatan Suara', style: TextStyle(fontSize: 13.5)),
+              DropdownButton<double>(
+                underline: const SizedBox.shrink(),
+                value: speedItems.any((e) => e['val'] == speed) ? speed : 1.0,
+                style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                items: speedItems.map((e) => DropdownMenuItem(value: e['val'] as double, child: Text(e['label'] as String))).toList(),
+                onChanged: (v) => setDlgState(() => speed = v ?? 1.0),
+              ),
+            ]),
           ]),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close')))],
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'), style: TextStyle(color: brand, fontWeight: FontWeight.bold))),
+            TextButton(
+              onPressed: () async {
+                audio.playlistRepeatTarget.value = plRep;
+                await audio.setSpeed(speed);
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (mounted) setState(() {});
+              },
+              child: Text('OK', style: TextStyle(color: brand, fontWeight: FontWeight.bold)),
+            ),
+          ],
         ),
       ),
     );
@@ -537,7 +566,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
               ),
               IconButton(icon: const Icon(Icons.skip_next_rounded), onPressed: QuranAudioService.instance.skipToNext),
               IconButton(icon: const Icon(Icons.stop_rounded), onPressed: QuranAudioService.instance.stop),
-              ValueListenableBuilder<int>(valueListenable: QuranAudioService.instance.playlistRepeatTarget, builder: (_, rep, __) { final active = rep != 1; final label = rep == 0 ? '∞' : '${rep}x'; return InkWell(borderRadius: BorderRadius.circular(12), onTap: QuranAudioService.instance.cyclePlaylistRepeat, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: active ? primary.withOpacity(0.15) : Colors.transparent, borderRadius: BorderRadius.circular(12)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.repeat_rounded, size: 17, color: active ? primary : Colors.grey), const SizedBox(width: 2), Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: active ? primary : Colors.grey, fontSize: 11.5))]))); }),
             ]),
           ]),
         );
