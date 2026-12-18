@@ -41,10 +41,13 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   final ValueNotifier<bool> isPlaying = ValueNotifier<bool>(false);
   final ValueNotifier<bool> isPlayerVisible = ValueNotifier<bool>(false);
   final ValueNotifier<int> repeatTarget = ValueNotifier<int>(1);
-  final ValueNotifier<int> playlistRepeatTarget = ValueNotifier<int>(1);
+  final ValueNotifier<int> playlistRepeatTarget = ValueNotifier<int>(0);
+  final ValueNotifier<int> overallRepeatTarget = ValueNotifier<int>(0);
+  final ValueNotifier<int> rangeStartSurah = ValueNotifier<int>(1);
+  final ValueNotifier<int> rangeStartVerse = ValueNotifier<int>(1);
+  final ValueNotifier<int> rangeEndSurah = ValueNotifier<int>(114);
+  final ValueNotifier<int> rangeEndVerse = ValueNotifier<int>(6);
   final ValueNotifier<double> playbackSpeed = ValueNotifier<double>(1.0);
-  final ValueNotifier<int?> stopTargetSurah = ValueNotifier<int?>(null);
-  final ValueNotifier<int?> stopTargetVerse = ValueNotifier<int?>(null);
   final ValueNotifier<ReciterOption> selectedReciter = ValueNotifier<ReciterOption>(reciters[0]);
   final ValueNotifier<String?> downloadStatus = ValueNotifier<String?>(null);
   final ValueNotifier<Set<int>> downloadedSurahIds = ValueNotifier<Set<int>>({});
@@ -53,6 +56,7 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   final ValueNotifier<int> activeQueueIndex = ValueNotifier<int>(-1);
 
   int _currentRepeatCount = 0;
+  int _overallLoopDone = 1;
   bool _playingBasmalahIntro = false;
   List<PlaylistSegment> _activeQueue = [];
   int _queueIndex = 0;
@@ -336,18 +340,31 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
       await _playSingle(sId, vNum);
       return;
     }
-    if ((stopTargetSurah.value == -1 && vNum >= maxInSurah) ||
-        (stopTargetSurah.value != null && stopTargetSurah.value! > 0 && sId == stopTargetSurah.value && vNum >= (stopTargetVerse.value ?? maxInSurah))) {
-      await stop();
+    _currentRepeatCount = 1;
+
+    final endS = rangeEndSurah.value;
+    final endV = rangeEndVerse.value.clamp(1, surahVerseCounts[endS - 1]);
+    final reachedEnd = (sId > endS) || (sId == endS && vNum >= endV);
+    if (reachedEnd) {
+      final overallRep = overallRepeatTarget.value;
+      if (overallRep == 0 || _overallLoopDone < overallRep) {
+        if (overallRep != 0) _overallLoopDone++;
+        final startS = rangeStartSurah.value;
+        final startV = rangeStartVerse.value.clamp(1, surahVerseCounts[startS - 1]);
+        await _playSingle(startS, startV);
+      } else {
+        _overallLoopDone = 1;
+        await stop();
+      }
       return;
     }
-    _currentRepeatCount = 1;
+
     if (vNum < maxInSurah) {
       await _playSingle(sId, vNum + 1);
     } else if (sId < 114) {
       await _playSingle(sId + 1, 1);
     } else {
-      await stop();
+      await _playSingle(rangeStartSurah.value, rangeStartVerse.value);
     }
   }
 
@@ -397,18 +414,28 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     if (isPlaying.value) await _player.setPlaybackRate(newSpeed);
   }
 
-  void setAyahRepeatCount(int target) => repeatTarget.value = target;
-
-  void cycleAyahRepeat() {
-    final cycle = List<int>.of(<int>{1, 2, 3, 0});
-    final nextIdx = (cycle.indexOf(repeatTarget.value) + 1) % cycle.length;
-    repeatTarget.value = cycle[nextIdx];
-  }
-
-  void cyclePlaylistRepeat() {
-    final cycle = List<int>.of(<int>{1, 2, 3, 0});
-    final nextIdx = (cycle.indexOf(playlistRepeatTarget.value) + 1) % cycle.length;
-    playlistRepeatTarget.value = cycle[nextIdx];
+  Future<void> applyRepeatSettings({
+    required int startSurah,
+    required int startVerse,
+    required int endSurah,
+    required int endVerse,
+    required int perAyahRepeat,
+    required int overallRepeat,
+    required double speed,
+    bool startPlaying = true,
+  }) async {
+    rangeStartSurah.value = startSurah;
+    rangeStartVerse.value = startVerse;
+    rangeEndSurah.value = endSurah;
+    rangeEndVerse.value = endVerse;
+    repeatTarget.value = perAyahRepeat;
+    overallRepeatTarget.value = overallRepeat;
+    _overallLoopDone = 1;
+    _currentRepeatCount = 1;
+    await setSpeed(speed);
+    if (startPlaying) {
+      await playSurahFromVerse(startSurah, startVerse);
+    }
   }
 
   @override
