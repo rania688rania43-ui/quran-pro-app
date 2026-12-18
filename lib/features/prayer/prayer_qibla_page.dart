@@ -242,12 +242,12 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
 
     await prefs.setInt('widget_ms_y_isya', yesterdayPt.isha.millisecondsSinceEpoch);
     await prefs.setInt('widget_ms_subuh', pt.fajr.millisecondsSinceEpoch);
+    await prefs.setInt('widget_ms_terbit', pt.sunrise.millisecondsSinceEpoch);
     await prefs.setInt('widget_ms_dzuhur', pt.dhuhr.millisecondsSinceEpoch);
     await prefs.setInt('widget_ms_ashar', pt.asr.millisecondsSinceEpoch);
     await prefs.setInt('widget_ms_maghrib', pt.maghrib.millisecondsSinceEpoch);
     await prefs.setInt('widget_ms_isya', pt.isha.millisecondsSinceEpoch);
     await prefs.setInt('widget_ms_t_subuh', tomorrowPt.fajr.millisecondsSinceEpoch);
-
     try {
       await _nativeAdhanCh.invokeMethod('updateHomeWidget');
     } catch (_) {}
