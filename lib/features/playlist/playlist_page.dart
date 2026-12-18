@@ -452,12 +452,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
 
   void _showPlaylistAudioGearPopup() {
     const speedOpts = [0.75, 1.0, 1.25, 1.5];
-    const repeatOpts = [
-      {'label': '1x', 'val': 1},
-      {'label': '2x', 'val': 2},
-      {'label': '3x', 'val': 3},
-      {'label': '∞', 'val': 0},
-    ];
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -466,7 +460,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
           title: Row(children: [
             const Icon(Icons.settings_rounded, color: _darkGreen, size: 20),
             const SizedBox(width: 8),
-            Expanded(child: Text('${AppLang.t('speed')} & ${AppLang.t('repeat')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+            Expanded(child: Text('${AppLang.t('reciter')} & ${AppLang.t('speed')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
           ]),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(AppLang.t('reciter'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
@@ -496,26 +490,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   selectedColor: _darkGreen.withOpacity(0.18),
                   onSelected: (_) async {
                     await QuranAudioService.instance.setSpeed(s);
-                    setDlgState(() {});
-                    if (mounted) setState(() {});
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 14),
-            Text(AppLang.t('repeat'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: repeatOpts.map((r) {
-                final val = r['val'] as int;
-                final active = QuranAudioService.instance.playlistRepeatTarget.value == val;
-                return ChoiceChip(
-                  label: Text(r['label'] as String),
-                  selected: active,
-                  selectedColor: _darkGreen.withOpacity(0.18),
-                  onSelected: (_) {
-                    QuranAudioService.instance.playlistRepeatTarget.value = val;
                     setDlgState(() {});
                     if (mounted) setState(() {});
                   },
@@ -563,6 +537,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
               ),
               IconButton(icon: const Icon(Icons.skip_next_rounded), onPressed: QuranAudioService.instance.skipToNext),
               IconButton(icon: const Icon(Icons.stop_rounded), onPressed: QuranAudioService.instance.stop),
+              ValueListenableBuilder<int>(valueListenable: QuranAudioService.instance.playlistRepeatTarget, builder: (_, rep, __) { final active = rep != 1; final label = rep == 0 ? '∞' : '${rep}x'; return InkWell(borderRadius: BorderRadius.circular(12), onTap: QuranAudioService.instance.cyclePlaylistRepeat, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: active ? primary.withOpacity(0.15) : Colors.transparent, borderRadius: BorderRadius.circular(12)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.repeat_rounded, size: 17, color: active ? primary : Colors.grey), const SizedBox(width: 2), Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: active ? primary : Colors.grey, fontSize: 11.5))]))); }),
             ]),
           ]),
         );
