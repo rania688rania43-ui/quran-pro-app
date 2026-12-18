@@ -479,35 +479,144 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   }
 
   void _showAudioGearPopup() {
-    const speedOpts = [0.75, 1.0, 1.25, 1.5];
+    final audio = QuranAudioService.instance;
+    final brand = Theme.of(context).primaryColor;
+    int fromSurah = audio.rangeStartSurah.value;
+    int fromVerse = audio.rangeStartVerse.value.clamp(1, QuranAudioService.surahVerseCounts[fromSurah - 1]);
+    int toSurah = audio.rangeEndSurah.value;
+    int toVerse = audio.rangeEndVerse.value.clamp(1, QuranAudioService.surahVerseCounts[toSurah - 1]);
+    int perAyah = audio.repeatTarget.value;
+    int overallRep = audio.overallRepeatTarget.value;
+    double speed = audio.playbackSpeed.value;
+
+    const repItems = [
+      {'label': '1 x', 'val': 1},
+      {'label': '2 x', 'val': 2},
+      {'label': '3 x', 'val': 3},
+      {'label': '4 x', 'val': 4},
+      {'label': '5 x', 'val': 5},
+      {'label': '∞', 'val': 0},
+    ];
+    const speedItems = [
+      {'label': 'Lambat', 'val': 0.75},
+      {'label': 'Agak Lambat', 'val': 0.9},
+      {'label': 'Normal', 'val': 1.0},
+      {'label': 'Agak Cepat', 'val': 1.25},
+      {'label': 'Cepat', 'val': 1.5},
+    ];
+
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Row(children: [
-            const Icon(Icons.speed_rounded, color: _darkGreen, size: 20),
-            const SizedBox(width: 8),
-            Text(AppLang.t('speed'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ]),
-          content: Wrap(
-            spacing: 8,
-            children: speedOpts.map((s) {
-              final active = QuranAudioService.instance.playbackSpeed.value == s;
-              return ChoiceChip(
-                label: Text('${s}x'),
-                selected: active,
-                selectedColor: _darkGreen.withOpacity(0.18),
-                onSelected: (_) async {
-                  await QuranAudioService.instance.setSpeed(s);
-                  setDlgState(() {});
-                  if (mounted) setState(() {});
+        builder: (ctx, setDlgState) {
+          final maxFrom = QuranAudioService.surahVerseCounts[fromSurah - 1];
+          final maxTo = QuranAudioService.surahVerseCounts[toSurah - 1];
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+            title: const Text('Atur Pengulangan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            content: SizedBox(
+              width: 320,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Dari', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                  Row(children: [
+                    Expanded(
+                      flex: 3,
+                      child: DropdownButton<int>(
+                        isExpanded: true,
+                        underline: const SizedBox.shrink(),
+                        value: fromSurah,
+                        style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                        items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}', overflow: TextOverflow.ellipsis))).toList(),
+                        onChanged: (v) => setDlgState(() { fromSurah = v ?? 1; fromVerse = 1; }),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    DropdownButton<int>(
+                      underline: const SizedBox.shrink(),
+                      value: fromVerse.clamp(1, maxFrom),
+                      style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                      items: List.generate(maxFrom, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
+                      onChanged: (v) => setDlgState(() => fromVerse = v ?? 1),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  const Text('Sampai', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                  Row(children: [
+                    Expanded(
+                      flex: 3,
+                      child: DropdownButton<int>(
+                        isExpanded: true,
+                        underline: const SizedBox.shrink(),
+                        value: toSurah,
+                        style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                        items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}', overflow: TextOverflow.ellipsis))).toList(),
+                        onChanged: (v) => setDlgState(() { toSurah = v ?? 114; toVerse = QuranAudioService.surahVerseCounts[toSurah - 1]; }),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    DropdownButton<int>(
+                      underline: const SizedBox.shrink(),
+                      value: toVerse.clamp(1, maxTo),
+                      style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                      items: List.generate(maxTo, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
+                      onChanged: (v) => setDlgState(() => toVerse = v ?? maxTo),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    const Text('Ulangi Per-ayat', style: TextStyle(fontSize: 13.5)),
+                    DropdownButton<int>(
+                      underline: const SizedBox.shrink(),
+                      value: perAyah,
+                      style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                      items: repItems.map((e) => DropdownMenuItem(value: e['val'] as int, child: Text(e['label'] as String))).toList(),
+                      onChanged: (v) => setDlgState(() => perAyah = v ?? 1),
+                    ),
+                  ]),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    const Text('Ulangi Keseluruhan', style: TextStyle(fontSize: 13.5)),
+                    DropdownButton<int>(
+                      underline: const SizedBox.shrink(),
+                      value: overallRep,
+                      style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                      items: repItems.map((e) => DropdownMenuItem(value: e['val'] as int, child: Text(e['label'] as String))).toList(),
+                      onChanged: (v) => setDlgState(() => overallRep = v ?? 0),
+                    ),
+                  ]),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    const Text('Kecepatan Suara', style: TextStyle(fontSize: 13.5)),
+                    DropdownButton<double>(
+                      underline: const SizedBox.shrink(),
+                      value: speedItems.any((e) => e['val'] == speed) ? speed : 1.0,
+                      style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                      items: speedItems.map((e) => DropdownMenuItem(value: e['val'] as double, child: Text(e['label'] as String))).toList(),
+                      onChanged: (v) => setDlgState(() => speed = v ?? 1.0),
+                    ),
+                  ]),
+                ]),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'), style: TextStyle(color: brand, fontWeight: FontWeight.bold))),
+              TextButton(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  await audio.applyRepeatSettings(
+                    startSurah: fromSurah,
+                    startVerse: fromVerse,
+                    endSurah: toSurah,
+                    endVerse: toVerse,
+                    perAyahRepeat: perAyah,
+                    overallRepeat: overallRep,
+                    speed: speed,
+                  );
                 },
-              );
-            }).toList(),
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close')))],
-        ),
+                child: Text('OK', style: TextStyle(color: brand, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1034,7 +1143,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 ValueListenableBuilder<bool>(valueListenable: QuranAudioService.instance.isPlaying, builder: (_, playing, __) => IconButton(iconSize: 36, icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded, color: primary), onPressed: QuranAudioService.instance.togglePlayPause)),
                 IconButton(icon: const Icon(Icons.skip_next_rounded), onPressed: QuranAudioService.instance.skipToNext),
                 IconButton(icon: const Icon(Icons.stop_rounded), onPressed: QuranAudioService.instance.stop),
-                ValueListenableBuilder<int>(valueListenable: QuranAudioService.instance.repeatTarget, builder: (_, rep, __) { final active = rep != 1; final label = rep == 0 ? '∞' : '${rep}x'; return InkWell(borderRadius: BorderRadius.circular(12), onTap: QuranAudioService.instance.cycleAyahRepeat, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: active ? primary.withOpacity(0.15) : Colors.transparent, borderRadius: BorderRadius.circular(12)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(rep == 1 ? Icons.repeat_rounded : Icons.repeat_one_rounded, size: 17, color: active ? primary : Colors.grey), const SizedBox(width: 2), Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: active ? primary : Colors.grey, fontSize: 11.5))]))); }),
               ]),
             ])),
           );
