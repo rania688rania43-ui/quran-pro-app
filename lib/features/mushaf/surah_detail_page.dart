@@ -481,12 +481,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   void _showAudioGearPopup() {
     final audio = QuranAudioService.instance;
     final brand = Theme.of(context).primaryColor;
+    final bool isFromPlaylist = widget.fromPlaylist || audio.activePlaylistTitle.value != null;
     int fromSurah = audio.rangeStartSurah.value;
     int fromVerse = audio.rangeStartVerse.value.clamp(1, QuranAudioService.surahVerseCounts[fromSurah - 1]);
     int toSurah = audio.rangeEndSurah.value;
     int toVerse = audio.rangeEndVerse.value.clamp(1, QuranAudioService.surahVerseCounts[toSurah - 1]);
     int perAyah = audio.repeatTarget.value;
-    int overallRep = audio.overallRepeatTarget.value;
+    int overallRep = isFromPlaylist ? audio.playlistRepeatTarget.value : audio.overallRepeatTarget.value;
     double speed = audio.playbackSpeed.value;
     final double initialSpeed = speed;
 
@@ -519,62 +520,64 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               width: 320,
               child: SingleChildScrollView(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Dari', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
-                  Row(children: [
-                    Expanded(
-                      flex: 3,
-                      child: DropdownButton<int>(
-                        isExpanded: true,
-                        underline: const SizedBox.shrink(),
-                        value: fromSurah,
-                        style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                        items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}', overflow: TextOverflow.ellipsis))).toList(),
-                        onChanged: (v) => setDlgState(() { fromSurah = v ?? 1; fromVerse = 1; }),
+                  if (!isFromPlaylist) ...[
+                    const Text('Dari', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                    Row(children: [
+                      Expanded(
+                        flex: 3,
+                        child: DropdownButton<int>(
+                          isExpanded: true,
+                          underline: const SizedBox.shrink(),
+                          value: fromSurah,
+                          style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                          items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}', overflow: TextOverflow.ellipsis))).toList(),
+                          onChanged: (v) => setDlgState(() { fromSurah = v ?? 1; fromVerse = 1; }),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    DropdownButton<int>(
-                      underline: const SizedBox.shrink(),
-                      value: fromVerse.clamp(1, maxFrom),
-                      style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                      items: List.generate(maxFrom, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
-                      onChanged: (v) => setDlgState(() => fromVerse = v ?? 1),
-                    ),
-                  ]),
-                  const SizedBox(height: 6),
-                  const Text('Sampai', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
-                  Row(children: [
-                    Expanded(
-                      flex: 3,
-                      child: DropdownButton<int>(
-                        isExpanded: true,
+                      const SizedBox(width: 8),
+                      DropdownButton<int>(
                         underline: const SizedBox.shrink(),
-                        value: toSurah,
+                        value: fromVerse.clamp(1, maxFrom),
                         style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                        items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}', overflow: TextOverflow.ellipsis))).toList(),
-                        onChanged: (v) => setDlgState(() { toSurah = v ?? 114; toVerse = QuranAudioService.surahVerseCounts[toSurah - 1]; }),
+                        items: List.generate(maxFrom, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
+                        onChanged: (v) => setDlgState(() => fromVerse = v ?? 1),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    DropdownButton<int>(
-                      underline: const SizedBox.shrink(),
-                      value: toVerse.clamp(1, maxTo),
-                      style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                      items: List.generate(maxTo, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
-                      onChanged: (v) => setDlgState(() => toVerse = v ?? maxTo),
-                    ),
-                  ]),
-                  const SizedBox(height: 8),
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    const Text('Ulangi Per-ayat', style: TextStyle(fontSize: 13.5)),
-                    DropdownButton<int>(
-                      underline: const SizedBox.shrink(),
-                      value: perAyah,
-                      style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                      items: repItems.map((e) => DropdownMenuItem(value: e['val'] as int, child: Text(e['label'] as String))).toList(),
-                      onChanged: (v) => setDlgState(() => perAyah = v ?? 1),
-                    ),
-                  ]),
+                    ]),
+                    const SizedBox(height: 6),
+                    const Text('Sampai', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                    Row(children: [
+                      Expanded(
+                        flex: 3,
+                        child: DropdownButton<int>(
+                          isExpanded: true,
+                          underline: const SizedBox.shrink(),
+                          value: toSurah,
+                          style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                          items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}', overflow: TextOverflow.ellipsis))).toList(),
+                          onChanged: (v) => setDlgState(() { toSurah = v ?? 114; toVerse = QuranAudioService.surahVerseCounts[toSurah - 1]; }),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      DropdownButton<int>(
+                        underline: const SizedBox.shrink(),
+                        value: toVerse.clamp(1, maxTo),
+                        style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                        items: List.generate(maxTo, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
+                        onChanged: (v) => setDlgState(() => toVerse = v ?? maxTo),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      const Text('Ulangi Per-ayat', style: TextStyle(fontSize: 13.5)),
+                      DropdownButton<int>(
+                        underline: const SizedBox.shrink(),
+                        value: perAyah,
+                        style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
+                        items: repItems.map((e) => DropdownMenuItem(value: e['val'] as int, child: Text(e['label'] as String))).toList(),
+                        onChanged: (v) => setDlgState(() => perAyah = v ?? 1),
+                      ),
+                    ]),
+                  ],
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     const Text('Ulangi Keseluruhan', style: TextStyle(fontSize: 13.5)),
                     DropdownButton<int>(
@@ -613,15 +616,20 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               TextButton(
                 onPressed: () async {
                   Navigator.pop(ctx);
-                  await audio.applyRepeatSettings(
-                    startSurah: fromSurah,
-                    startVerse: fromVerse,
-                    endSurah: toSurah,
-                    endVerse: toVerse,
-                    perAyahRepeat: perAyah,
-                    overallRepeat: overallRep,
-                    speed: speed,
-                  );
+                  if (isFromPlaylist) {
+                    audio.playlistRepeatTarget.value = overallRep;
+                    await audio.setSpeed(speed);
+                  } else {
+                    await audio.applyRepeatSettings(
+                      startSurah: fromSurah,
+                      startVerse: fromVerse,
+                      endSurah: toSurah,
+                      endVerse: toVerse,
+                      perAyahRepeat: perAyah,
+                      overallRepeat: overallRep,
+                      speed: speed,
+                    );
+                  }
                 },
                 child: Text('OK', style: TextStyle(color: brand, fontWeight: FontWeight.bold)),
               ),
