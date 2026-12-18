@@ -39,21 +39,53 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
   static const Color _darkGreen = Color(0xFF1E5641);
   static const MethodChannel _nativeAdhanCh = MethodChannel('com.quranpro.app/adhan');
 
+  bool _pendingPinConfirm = false;
+
+  void _showWidgetInstalledDialog() {
+    if (!mounted) return;
+    final brand = Theme.of(context).primaryColor;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(children: [
+          Icon(Icons.check_circle_rounded, color: brand, size: 22),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('Widget Terpasang', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5))),
+        ]),
+        content: const Text('Widget Jadwal Shalat berhasil dipasang ke layar utama HP Anda.', style: TextStyle(height: 1.45)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('OK', style: TextStyle(color: brand, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _syncPlayingState() async {
     try {
       final active = await _nativeAdhanCh.invokeMethod<bool>('isPlayingNow') ?? false;
       final pinned = await _nativeAdhanCh.invokeMethod<bool>('hasPinnedWidget') ?? false;
-      if (mounted && (active != _isPlayingTest || pinned != _hasPinnedWidget)) {
+      if (!mounted) return;
+      final justInstalled = !_hasPinnedWidget && pinned && _pendingPinConfirm;
+      if (active != _isPlayingTest || pinned != _hasPinnedWidget) {
         setState(() {
           _isPlayingTest = active;
           _hasPinnedWidget = pinned;
         });
+      }
+      if (justInstalled) {
+        _pendingPinConfirm = false;
+        _showWidgetInstalledDialog();
       }
     } catch (_) {}
   }
 
   Future<void> _requestPinHomeWidget() async {
     try {
+      _pendingPinConfirm = true;
       await _nativeAdhanCh.invokeMethod('requestPinWidget');
       await Future.delayed(const Duration(seconds: 1));
       await _syncPlayingState();
@@ -773,13 +805,13 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                 ),
               ),
             ]),
-            const SizedBox(height: 44),
+            const SizedBox(height: 58),
           ],
         ),
         if (!_hasPinnedWidget)
           Positioned(
             left: 16,
-            bottom: 12,
+            bottom: 26,
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: _requestPinHomeWidget,
