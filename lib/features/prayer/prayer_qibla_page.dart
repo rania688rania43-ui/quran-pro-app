@@ -23,6 +23,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
   String _cityName = '';
   bool _isSyncing = false;
   bool _isPlayingTest = false;
+  bool _hasPinnedWidget = false;
   double _adhanVolume = 0.7;
   late Timer _ticker;
   DateTime _now = DateTime.now();
@@ -41,9 +42,21 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
   Future<void> _syncPlayingState() async {
     try {
       final active = await _nativeAdhanCh.invokeMethod<bool>('isPlayingNow') ?? false;
-      if (mounted && active != _isPlayingTest) {
-        setState(() => _isPlayingTest = active);
+      final pinned = await _nativeAdhanCh.invokeMethod<bool>('hasPinnedWidget') ?? false;
+      if (mounted && (active != _isPlayingTest || pinned != _hasPinnedWidget)) {
+        setState(() {
+          _isPlayingTest = active;
+          _hasPinnedWidget = pinned;
+        });
       }
+    } catch (_) {}
+  }
+
+  Future<void> _requestPinHomeWidget() async {
+    try {
+      await _nativeAdhanCh.invokeMethod('requestPinWidget');
+      await Future.delayed(const Duration(seconds: 1));
+      await _syncPlayingState();
     } catch (_) {}
   }
 
@@ -760,8 +773,34 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                 ),
               ),
             ]),
+            const SizedBox(height: 44),
           ],
         ),
+        if (!_hasPinnedWidget)
+          Positioned(
+            left: 16,
+            bottom: 12,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: _requestPinHomeWidget,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white38),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.widgets_rounded, color: Colors.white, size: 15),
+                    SizedBox(width: 6),
+                    Text('+ Widget', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+            ),
+          ),
       ],
     ),
   );
