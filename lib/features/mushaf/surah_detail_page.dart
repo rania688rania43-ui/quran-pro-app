@@ -480,90 +480,33 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
   void _showAudioGearPopup() {
     const speedOpts = [0.75, 1.0, 1.25, 1.5];
-    const repeatOpts = [
-      {'label': '1x', 'val': 1},
-      {'label': '2x', 'val': 2},
-      {'label': '3x', 'val': 3},
-      {'label': '5x', 'val': 5},
-      {'label': '∞', 'val': 0},
-    ];
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Row(children: [
-            const Icon(Icons.settings_rounded, color: _darkGreen, size: 20),
+            const Icon(Icons.speed_rounded, color: _darkGreen, size: 20),
             const SizedBox(width: 8),
-            Text('${AppLang.t('speed')} & ${AppLang.t('repeat')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(AppLang.t('speed'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ]),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(AppLang.t('speed'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: speedOpts.map((s) {
-                final active = QuranAudioService.instance.playbackSpeed.value == s;
-                return ChoiceChip(
-                  label: Text('${s}x'),
-                  selected: active,
-                  selectedColor: _darkGreen.withOpacity(0.18),
-                  onSelected: (_) async {
-                    await QuranAudioService.instance.setSpeed(s);
-                    setDlgState(() {});
-                    if (mounted) setState(() {});
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 14),
-            Text(AppLang.t('repeat'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: repeatOpts.map((r) {
-                final val = r['val'] as int;
-                final active = QuranAudioService.instance.repeatTarget.value == val;
-                return ChoiceChip(
-                  label: Text(r['label'] as String),
-                  selected: active,
-                  selectedColor: _darkGreen.withOpacity(0.18),
-                  onSelected: (_) {
-                    QuranAudioService.instance.setAyahRepeatCount(val);
-                    setDlgState(() {});
-                    if (mounted) setState(() {});
-                  },
-                );
-              }).toList(),
-            ),
-          ]),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close')))],
-        ),
-      ),
-    );
-  }
-
-  void _showStopLimitSheet() {
-    int selectedVerse = _currentSurah.totalVerses;
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(AppLang.t('limit'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              ListTile(leading: const Icon(Icons.all_inclusive), title: const Text('114 (An-Nas)'), onTap: () { QuranAudioService.instance.setStopLimit(null, null); Navigator.pop(context); setState(() {}); }),
-              ListTile(leading: const Icon(Icons.flag_outlined), title: Text(_currentSurah.nameLatin), onTap: () { QuranAudioService.instance.setStopLimit(-1, null); Navigator.pop(context); setState(() {}); }),
-              Row(children: [
-                Text('${AppLang.t('verses')}: '),
-                DropdownButton<int>(value: selectedVerse, items: List.generate(_currentSurah.totalVerses, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(), onChanged: (val) { if (val != null) setModalState(() => selectedVerse = val); }),
-                const Spacer(),
-                ElevatedButton(onPressed: () { QuranAudioService.instance.setStopLimit(_currentSurah.id, selectedVerse); Navigator.pop(context); setState(() {}); }, child: const Text('OK')),
-              ]),
-            ]),
+          content: Wrap(
+            spacing: 8,
+            children: speedOpts.map((s) {
+              final active = QuranAudioService.instance.playbackSpeed.value == s;
+              return ChoiceChip(
+                label: Text('${s}x'),
+                selected: active,
+                selectedColor: _darkGreen.withOpacity(0.18),
+                onSelected: (_) async {
+                  await QuranAudioService.instance.setSpeed(s);
+                  setDlgState(() {});
+                  if (mounted) setState(() {});
+                },
+              );
+            }).toList(),
           ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close')))],
         ),
       ),
     );
@@ -1091,7 +1034,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 ValueListenableBuilder<bool>(valueListenable: QuranAudioService.instance.isPlaying, builder: (_, playing, __) => IconButton(iconSize: 36, icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded, color: primary), onPressed: QuranAudioService.instance.togglePlayPause)),
                 IconButton(icon: const Icon(Icons.skip_next_rounded), onPressed: QuranAudioService.instance.skipToNext),
                 IconButton(icon: const Icon(Icons.stop_rounded), onPressed: QuranAudioService.instance.stop),
-                ValueListenableBuilder<int?>(valueListenable: QuranAudioService.instance.stopTargetSurah, builder: (_, limitSurah, __) => InkWell(onTap: _showStopLimitSheet, child: Column(children: [Text(AppLang.t('limit'), style: const TextStyle(fontSize: 9, color: Colors.grey)), Text(limitSurah == null ? '114' : (limitSurah == -1 ? '1' : '${QuranAudioService.instance.stopTargetVerse.value}'), style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 11))]))),
+                ValueListenableBuilder<int>(valueListenable: QuranAudioService.instance.repeatTarget, builder: (_, rep, __) { final active = rep != 1; final label = rep == 0 ? '∞' : '${rep}x'; return InkWell(borderRadius: BorderRadius.circular(12), onTap: QuranAudioService.instance.cycleAyahRepeat, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: active ? primary.withOpacity(0.15) : Colors.transparent, borderRadius: BorderRadius.circular(12)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(rep == 1 ? Icons.repeat_rounded : Icons.repeat_one_rounded, size: 17, color: active ? primary : Colors.grey), const SizedBox(width: 2), Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: active ? primary : Colors.grey, fontSize: 11.5))]))); }),
               ]),
             ])),
           );
