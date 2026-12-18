@@ -423,15 +423,25 @@ jobs:
                       val city = sp.getString("flutter.widget_city", "Jakarta") ?: "Jakarta"
                       val sageColor = ((sp.getLong("flutter.app_primary_color", 0xFF6D7D68L).toInt()) and 0x00FFFFFF) or (0xF2 shl 24)
                       val now = System.currentTimeMillis()
-                      val tList = listOf(sp.getLong("flutter.widget_ms_subuh", 0L), sp.getLong("flutter.widget_ms_dzuhur", 0L), sp.getLong("flutter.widget_ms_ashar", 0L), sp.getLong("flutter.widget_ms_maghrib", 0L), sp.getLong("flutter.widget_ms_isya", 0L))
-                      var activeIdx = 0
-                      if (tList.first() > 0L) { for (i in tList.indices) { if (now < tList[i]) { activeIdx = i; break } } }
+                      val cal = java.util.Calendar.getInstance().apply { timeInMillis = now }
+                      val minsNow = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+                      val tSubuh = sp.getLong("flutter.widget_ms_subuh", 0L)
+                      val tTerbit = sp.getLong("flutter.widget_ms_terbit", 0L)
+                      val tDzuhur = sp.getLong("flutter.widget_ms_dzuhur", 0L)
+                      val tAshar = sp.getLong("flutter.widget_ms_ashar", 0L)
+                      val tMaghrib = sp.getLong("flutter.widget_ms_maghrib", 0L)
+                      val tIsya = sp.getLong("flutter.widget_ms_isya", 0L)
+                      val endList = listOf(if (tTerbit > 0L) tTerbit else tDzuhur, tAshar, tMaghrib, tIsya, Long.MAX_VALUE)
 
                       val views = RemoteViews(context.packageName, R.layout.prayer_widget_layout)
                       views.setTextViewText(R.id.tv_widget_city, city)
 
                       val items = listOf(Pair(R.id.tv_w_subuh, "Subuh\\n${sp.getString("flutter.widget_subuh", "--:--")}"), Pair(R.id.tv_w_dzuhur, "Dzuhur\\n${sp.getString("flutter.widget_dzuhur", "--:--")}"), Pair(R.id.tv_w_ashar, "Ashar\\n${sp.getString("flutter.widget_ashar", "--:--")}"), Pair(R.id.tv_w_maghrib, "Maghrib\\n${sp.getString("flutter.widget_maghrib", "--:--")}"), Pair(R.id.tv_w_isya, "Isya\\n${sp.getString("flutter.widget_isya", "--:--")}"))
-                      for (i in items.indices) { views.setTextViewText(items[i].first, items[i].second); views.setTextColor(items[i].first, if (i == activeIdx) 0xFFFFFFFF.toInt() else 0x8CFFFFFF.toInt()) }
+                      for (i in items.indices) {
+                          val stillValid = (tSubuh == 0L) || (minsNow >= 150 && now < endList[i])
+                          views.setTextViewText(items[i].first, items[i].second)
+                          views.setTextColor(items[i].first, if (stillValid) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt())
+                      }
                       views.setViewVisibility(R.id.btn_widget_stop, if (AdhanPlayerService.isCurrentlyPlaying) View.VISIBLE else View.GONE)
 
                       val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
