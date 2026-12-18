@@ -482,13 +482,13 @@ jobs:
           q = chr(39)
           cmd = (
               f"convert -size 640x260 xc:none -fill {q}#6D7D68{q} -draw {q}roundrectangle 0,0 639,259 28,28{q} "
-              f"-stroke {q}#55FFFFFF{q} -strokewidth 1.5 -draw {q}line 28,74 612,74{q} -draw {q}line 28,176 612,176{q} "
+              f"-stroke {q}rgba(255,255,255,0.22){q} -strokewidth 1.5 -draw {q}line 28,74 612,74{q} -draw {q}line 28,176 612,176{q} "
               f"-stroke none -fill {q}#FFFFFF{q} -pointsize 22 -annotate +32+46 {q}Jakarta, Indonesia{q} "
-              f"-fill {q}#B0FFFFFF{q} -pointsize 19 -annotate +48+116 {q}Subuh{q} -annotate +48+146 {q}04:12{q} "
+              f"-fill {q}rgba(255,255,255,0.62){q} -pointsize 19 -annotate +48+116 {q}Subuh{q} -annotate +48+146 {q}04:12{q} "
               f"-annotate +172+116 {q}Dzuhur{q} -annotate +172+146 {q}11:52{q} -annotate +300+116 {q}Ashar{q} -annotate +300+146 {q}15:19{q} "
               f"-fill {q}#FFFFFF{q} -annotate +418+116 {q}Maghrib{q} -annotate +422+146 {q}18:05{q} "
-              f"-fill {q}#B0FFFFFF{q} -annotate +552+116 {q}Isya{q} -annotate +546+146 {q}19:22{q} "
-              f"-fill {q}#35FFFFFF{q} -draw {q}roundrectangle 28,194 162,240 18,18{q} -draw {q}roundrectangle 176,194 310,240 18,18{q} "
+              f"-fill {q}rgba(255,255,255,0.62){q} -annotate +552+116 {q}Isya{q} -annotate +546+146 {q}19:22{q} "
+              f"-fill {q}rgba(255,255,255,0.18){q} -draw {q}roundrectangle 28,194 162,240 18,18{q} -draw {q}roundrectangle 176,194 310,240 18,18{q} "
               f"-draw {q}roundrectangle 324,194 458,240 18,18{q} -draw {q}roundrectangle 472,194 612,240 18,18{q} "
               f"-fill {q}#FFFFFF{q} -pointsize 19 -annotate +66+224 {q}Shalat{q} -annotate +214+224 {q}Quran{q} "
               f"-annotate +358+224 {q}Playlist{q} -annotate +514+224 {q}Kiblat{q} "
