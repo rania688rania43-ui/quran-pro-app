@@ -80,7 +80,7 @@ class TajwidHelper {
       {'key': 'ikhfa_shafawi', 're': RegExp('$mimMati\\s+ب$nextVowel')},
       {'key': 'ikhfa', 're': RegExp('$nunOrTanwin\\s*[تثجدذزسشصضطظفقك]$nextVowel')},
       {'key': 'ghunnah', 're': RegExp(r'[نم]\u0651[\u064B-\u0650\u0670]?')},
-      {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|\u0651(?=$|\s|[\u06D6-\u06DC]))')},
+      {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|[\u0651]?[\u064C-\u0650]?(?=$))')},
     ];
 
     final charColors = List<Color?>.filled(text.length, null);
