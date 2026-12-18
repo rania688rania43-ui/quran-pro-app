@@ -479,23 +479,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
           title: const Text('Atur Pengulangan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(AppLang.t('reciter'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
-            DropdownButton<String>(
-              isExpanded: true,
-              underline: const SizedBox.shrink(),
-              value: audio.selectedReciter.value.id,
-              style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-              items: QuranAudioService.reciters.map((r) => DropdownMenuItem(value: r.id, child: Text(r.name, overflow: TextOverflow.ellipsis))).toList(),
-              onChanged: (id) async {
-                final rec = QuranAudioService.reciters.firstWhere((r) => r.id == id);
-                await audio.setReciter(rec);
-                setDlgState(() {});
-                if (mounted) setState(() {});
-              },
-            ),
-            const SizedBox(height: 6),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              const Text('Ulangi Playlist', style: TextStyle(fontSize: 13.5)),
+              const Text('Ulangi Keseluruhan', style: TextStyle(fontSize: 13.5)),
               DropdownButton<int>(
                 underline: const SizedBox.shrink(),
                 value: plRep,
