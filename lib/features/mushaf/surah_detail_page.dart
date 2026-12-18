@@ -488,6 +488,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     int perAyah = audio.repeatTarget.value;
     int overallRep = audio.overallRepeatTarget.value;
     double speed = audio.playbackSpeed.value;
+    final double initialSpeed = speed;
 
     const repItems = [
       {'label': '1 x', 'val': 1},
@@ -591,14 +592,24 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                       value: speedItems.any((e) => e['val'] == speed) ? speed : 1.0,
                       style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
                       items: speedItems.map((e) => DropdownMenuItem(value: e['val'] as double, child: Text(e['label'] as String))).toList(),
-                      onChanged: (v) => setDlgState(() => speed = v ?? 1.0),
+                      onChanged: (v) async {
+                        final nextSpeed = v ?? 1.0;
+                        setDlgState(() => speed = nextSpeed);
+                        await audio.setSpeed(nextSpeed);
+                      },
                     ),
                   ]),
                 ]),
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'), style: TextStyle(color: brand, fontWeight: FontWeight.bold))),
+              TextButton(
+                onPressed: () async {
+                  await audio.setSpeed(initialSpeed);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: Text(AppLang.t('cancel'), style: TextStyle(color: brand, fontWeight: FontWeight.bold)),
+              ),
               TextButton(
                 onPressed: () async {
                   Navigator.pop(ctx);
