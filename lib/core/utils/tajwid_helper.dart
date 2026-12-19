@@ -3,11 +3,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class TajwidHelper {
   static const Map<String, Color> ruleColors = {
-    'ghunnah': Color(0xFFD81B60),
+    'ghunnah': Color(0xFFE68A00),
     'idgham_ghunnah': Color(0xFF8E24AA),
-    'idgham_wo_ghunnah': Color(0xFF546E7A),
-    'idgham_shafawi': Color(0xFFD81B60),
-    'iqlab': Color(0xFF1E88E5),
+    'idgham_wo_ghunnah': Color(0xFF616161),
+    'idgham_shafawi': Color(0xFF7CB342),
+    'iqlab': Color(0xFF0288D1),
     'ikhfa': Color(0xFFE53935),
     'ikhfa_shafawi': Color(0xFFEC407A),
     'qalqalah': Color(0xFF2E7D32),
@@ -65,23 +65,24 @@ class TajwidHelper {
       return [TextSpan(text: text, style: baseStyle)];
     }
 
-    const nunMati = r'ن(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))';
+    const nunMati = r'ن(?:[\u0652\u06E1\u06E2\u06ED]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))[\u06E2\u06ED]?';
     const mimMati = r'م(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))';
-    const tanwin = r'[\u0621-\u064A\u0649\u06A9\u06CC][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649\u06CC]?';
+    const tanwin = r'[\u0621-\u064A\u0649\u06A9\u06CC][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649\u06CC\u06E2\u06ED]*';
     const nunOrTanwin = '(?:$nunMati|$tanwin)';
-    const washalGap = r'[\s\u06D9]*';
+    const washalGap = r'[\s\u06D9\u06E2\u06ED]*';
     const washalWordGap = r'[\s\u06D9]+';
-    const nextVowel = r'(?:[\u0651]?[\u064B-\u0650\u0656\u0657\u0670](?![\u0652\u06E1]))?';
+    const diacritics = r'[\u064B-\u0651\u0656\u0657\u0670]*';
+    const nextVowel = r'(?:[\u064B-\u0651\u0656\u0657\u0670]*(?<![\u0652\u06E1]))';
 
     final rules = <Map<String, dynamic>>[
       {'key': 'iqlab', 're': RegExp('$nunOrTanwin${washalGap}ب$nextVowel')},
       {'key': 'idgham_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[ينمو\u06CC]$nextVowel')},
       {'key': 'idgham_wo_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[لر]$nextVowel')},
-      {'key': 'idgham_shafawi', 're': RegExp('$mimMati${washalWordGap}م[\\u0651]?[\\u064B-\\u0650\\u0656\\u0657\\u0670]')},
+      {'key': 'idgham_shafawi', 're': RegExp('$mimMati${washalWordGap}م$diacritics')},
       {'key': 'ikhfa_shafawi', 're': RegExp('$mimMati${washalWordGap}ب$nextVowel')},
       {'key': 'ikhfa', 're': RegExp('$nunOrTanwin$washalGap[تثجدذزسشصضطظفقك\u06A9]$nextVowel')},
-      {'key': 'ghunnah', 're': RegExp(r'[نم]\u0651[\u064B-\u0650\u0656\u0657\u0670]?')},
-      {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|[\u0651]?[\u064C-\u0650\u0656\u0657]?(?=$|[\u06D6-\u06D8\u06DA-\u06DC]))')},
+      {'key': 'ghunnah', 're': RegExp(r'[نم](?:\u0651[\u064B-\u0650\u0656\u0657\u0670]?|[\u064B-\u0650\u0656\u0657\u0670]\u0651)')},
+      {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|[\u064C-\u0651\u0656\u0657]{0,2}(?=$|[\u06D6-\u06D8\u06DA-\u06DC]))')},
     ];
 
     final charColors = List<Color?>.filled(text.length, null);
