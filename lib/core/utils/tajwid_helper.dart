@@ -70,7 +70,7 @@ class TajwidHelper {
 
     const nunMati = r'ن(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))';
     const mimMati = r'م(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))';
-    const tanwin = r'[\u0621-\u064A\u0649\u06A9\u06CC][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649\u06CC]?';
+    const tanwin = r'[\u0621-\u064A\u0649\u06A9\u06CC]\u0651?[\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649\u06CC]?';
     const nunOrTanwin = '(?:$nunMati|$tanwin)';
     const washalGap = r'[\s\u2009\u06D6-\u06DC]*';
     const washalWordGap = r'[\s\u2009\u06D6-\u06DC]+';
