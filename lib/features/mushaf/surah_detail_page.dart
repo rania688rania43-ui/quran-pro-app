@@ -36,7 +36,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   bool _showTranslation = true;
   bool _showLatin = false;
   bool _isPageMode = false;
-  String _rasmType = 'indopak';
+  String _rasmType = 'uthmani';
   double _arabicFontSize = 28.0;
 
   int _lastReadSurahId = 1;
@@ -214,7 +214,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       _showTranslation = prefs.getBool('show_translation') ?? true;
       _showLatin = prefs.getBool('show_latin') ?? false;
       _isPageMode = prefs.getBool('is_page_mode') ?? false;
-      _rasmType = prefs.getString('rasm_type') ?? 'indopak';
+      _rasmType = prefs.getString('rasm_type') ?? 'uthmani';
       _isLoading = false;
     });
     if (shouldJump) {
@@ -701,7 +701,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 DropdownButtonFormField<String>(
                   value: _rasmType,
                   decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-                  items: const [DropdownMenuItem(value: 'uthmani', child: Text('Utsmani (Madinah)')), DropdownMenuItem(value: 'indopak', child: Text('IndoPak'))],
+                  items: const [DropdownMenuItem(value: 'uthmani', child: Text('Mushaf Kemenag (LPMQ)')), DropdownMenuItem(value: 'indopak', child: Text('IndoPak'))],
                   onChanged: (v) async { if (v != null) { setModalState(() => _rasmType = v); setState(() => _rasmType = v); final prefs = await SharedPreferences.getInstance(); await prefs.setString('rasm_type', v); } },
                 ),
                 const SizedBox(height: 12),
