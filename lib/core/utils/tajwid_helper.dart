@@ -68,14 +68,15 @@ class TajwidHelper {
     const nunMati = r'ن(?:[\u0652\u06E1\u06E2\u06ED]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))[\u06E2\u06ED]?';
     const mimMati = r'م(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))';
     const tanwin = r'[\u0621-\u064A\u0649\u06A9\u06CC][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649\u06CC\u06E2\u06ED]*';
+    const iqlabTrigger = r'(?:ن[\u0652\u06E1\u06E2\u06ED\u06D6-\u06DC\s]*|[\u0621-\u064A\u0649\u06A9\u06CC](?:[\u064B\u064C\u064D\u08F0-\u08F2]|[\u064F\u0650]?[\u06E2\u06ED])[\u0627\u0649\u06CC\u06E2\u06ED\u06D6-\u06DC\s]*)';
     const nunOrTanwin = '(?:$nunMati|$tanwin)';
     const washalGap = r'[\s\u06D9\u06E2\u06ED]*';
-    const washalWordGap = r'[\s\u06D9]+';
+    const washalWordGap = r'[\s\u06D9\u06E2\u06ED]+';
     const liveVowel = r'(?![\u0652\u06E1])[\u064B-\u0651\u0656\u0657\u0670]+';
     const nextVowel = r'(?![\u0652\u06E1])[\u064B-\u0651\u0656\u0657\u0670]*';
 
     final rules = <Map<String, dynamic>>[
-      {'key': 'iqlab', 're': RegExp('$nunOrTanwin${washalGap}ب$nextVowel')},
+      {'key': 'iqlab', 're': RegExp('${iqlabTrigger}ب$nextVowel')},
       {'key': 'idgham_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[ينمو\u06CC]$nextVowel')},
       {'key': 'idgham_wo_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[لر]$nextVowel')},
       {'key': 'idgham_shafawi', 're': RegExp('$mimMati${washalWordGap}م$liveVowel')},
@@ -93,28 +94,36 @@ class TajwidHelper {
       final re = r['re'] as RegExp;
       for (final m in re.allMatches(text)) {
         for (int i = m.start; i < m.end; i++) {
+          final cu = text.codeUnitAt(i);
+          if (cu >= 0x06D6 && cu <= 0x06DC) continue;
           charColors[i] ??= col;
         }
       }
     }
 
+    final baseSize = baseStyle.fontSize ?? 28.0;
+    final waqafStyle = baseStyle.copyWith(fontSize: baseSize * 0.72);
     final spans = <TextSpan>[];
     int segStart = 0;
     Color? currentCol = charColors[0];
+    bool currentIsWaqaf = text.codeUnitAt(0) >= 0x06D6 && text.codeUnitAt(0) <= 0x06DC;
+
     for (int i = 1; i <= text.length; i++) {
       final nextCol = (i < text.length) ? charColors[i] : null;
-      if (i == text.length || nextCol != currentCol) {
+      final nextIsWaqaf = (i < text.length) && (text.codeUnitAt(i) >= 0x06D6 && text.codeUnitAt(i) <= 0x06DC);
+      if (i == text.length || nextCol != currentCol || nextIsWaqaf != currentIsWaqaf) {
         final slice = text.substring(segStart, i);
+        final st = currentIsWaqaf ? waqafStyle : baseStyle;
         spans.add(TextSpan(
           text: slice,
-          style: currentCol == null ? baseStyle : baseStyle.copyWith(color: currentCol),
+          style: currentCol == null ? st : st.copyWith(color: currentCol),
         ));
         segStart = i;
         currentCol = nextCol;
+        currentIsWaqaf = nextIsWaqaf;
       }
     }
     return spans;
   }
-
   static String toLatin(String text) => text.replaceAll(RegExp(r'<[^>]*>'), '');
 }
