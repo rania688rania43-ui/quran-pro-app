@@ -65,23 +65,23 @@ class TajwidHelper {
       return [TextSpan(text: text, style: baseStyle)];
     }
 
-    const nunMati = r'ن(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0670\u08F0-\u08F2]))';
-    const mimMati = r'م(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0670\u08F0-\u08F2]))';
-    const tanwin = r'[\u0621-\u064A\u0649][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649]?';
+    const nunMati = r'ن(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))';
+    const mimMati = r'م(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))';
+    const tanwin = r'[\u0621-\u064A\u0649\u06A9\u06CC][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649\u06CC]?';
     const nunOrTanwin = '(?:$nunMati|$tanwin)';
     const washalGap = r'[\s\u06D9]*';
     const washalWordGap = r'[\s\u06D9]+';
-    const nextVowel = r'(?:[\u0651]?[\u064B-\u0650\u0670](?![\u0652\u06E1]))?';
+    const nextVowel = r'(?:[\u0651]?[\u064B-\u0650\u0656\u0657\u0670](?![\u0652\u06E1]))?';
 
     final rules = <Map<String, dynamic>>[
       {'key': 'iqlab', 're': RegExp('$nunOrTanwin${washalGap}ب$nextVowel')},
-      {'key': 'idgham_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[ينمو]$nextVowel')},
+      {'key': 'idgham_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[ينمو\u06CC]$nextVowel')},
       {'key': 'idgham_wo_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[لر]$nextVowel')},
-      {'key': 'idgham_shafawi', 're': RegExp('$mimMati${washalWordGap}م[\\u0651]?[\\u064B-\\u0650\\u0670]')},
+      {'key': 'idgham_shafawi', 're': RegExp('$mimMati${washalWordGap}م[\\u0651]?[\\u064B-\\u0650\\u0656\\u0657\\u0670]')},
       {'key': 'ikhfa_shafawi', 're': RegExp('$mimMati${washalWordGap}ب$nextVowel')},
-      {'key': 'ikhfa', 're': RegExp('$nunOrTanwin$washalGap[تثجدذزسشصضطظفقك]$nextVowel')},
-      {'key': 'ghunnah', 're': RegExp(r'[نم]\u0651[\u064B-\u0650\u0670]?')},
-      {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|[\u0651]?[\u064C-\u0650]?(?=$|[\u06D6-\u06D8\u06DA-\u06DC]))')},
+      {'key': 'ikhfa', 're': RegExp('$nunOrTanwin$washalGap[تثجدذزسشصضطظفقك\u06A9]$nextVowel')},
+      {'key': 'ghunnah', 're': RegExp(r'[نم]\u0651[\u064B-\u0650\u0656\u0657\u0670]?')},
+      {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|[\u0651]?[\u064C-\u0650\u0656\u0657]?(?=$|[\u06D6-\u06D8\u06DA-\u06DC]))')},
     ];
 
     final charColors = List<Color?>.filled(text.length, null);
