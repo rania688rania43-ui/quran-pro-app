@@ -974,7 +974,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
       ));
 
-      final rawSpans = TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled, uthmaniReferenceText: v.textUthmani);
+      final rawSpans = TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled);
       for (final sp in rawSpans) {
         if (sp is TextSpan) {
           spans.add(TextSpan(
@@ -1114,7 +1114,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                             if (isBookmarked) IconButton(icon: const Icon(Icons.bookmark, color: Colors.orange), onPressed: () => _toggleBookmark(verse.verseNumber)),
                           ]),
                           const SizedBox(height: 8),
-                          RichText(textAlign: TextAlign.right, textDirection: TextDirection.rtl, text: TextSpan(children: [...TajwidHelper.buildTajwidSpans(_verseArabicSource(verse), baseStyle, _tajwidEnabled, uthmaniReferenceText: verse.textUthmani), _buildAyahEndOrnament(verse.verseNumber, defaultArabicColor, _arabicFontSize)])),
+                          RichText(textAlign: TextAlign.right, textDirection: TextDirection.rtl, text: TextSpan(children: [...TajwidHelper.buildTajwidSpans(_verseArabicSource(verse), baseStyle, _tajwidEnabled), _buildAyahEndOrnament(verse.verseNumber, defaultArabicColor, _arabicFontSize)])),
                           if (_showLatin && verse.transliteration.isNotEmpty) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 14, color: primary, height: 1.45))],
                           if (_showTranslation) ...[const SizedBox(height: 10), Text(_cleanTranslation(verse.translationId), style: const TextStyle(fontSize: 15.5, height: 1.55))],
                         ]),
