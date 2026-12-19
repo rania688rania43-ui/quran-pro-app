@@ -48,29 +48,26 @@ class TajwidHelper {
     return ' \u06DD$digits';
   }
 
-  static String _cleanArabicText(String text) {
-    return text
+  static String _cleanArabicText(String text, {bool stripSmallMim = false}) {
+    var cleaned = text
         .replaceAll(RegExp(r'<[^>]*>'), '')
         .replaceAll('\u0649\u0654', '\u0626')
         .replaceAll('\u0648\u0654', '\u0624')
-        .replaceAll('\u0627\u0654', '\u0623')
-        .replaceAllMapped(RegExp(r'([\u06E2\u06ED])([\u06D6-\u06DC])'), (m) => '${m[1]}\u2009${m[2]}')
-        .replaceAllMapped(RegExp(r'([\u06D6-\u06DC])([\u06E2\u06ED])'), (m) => '${m[1]}\u2009${m[2]}')
+        .replaceAll('\u0627\u0654', '\u0623');
+    if (stripSmallMim) {
+      cleaned = cleaned.replaceAll(RegExp(r'[\u0640\u06E2\u06ED]'), '');
+    }
+    return cleaned
         .replaceAll(RegExp(r'[\s\u06DD\u0660-\u0669\u06F0-\u06F9]+$'), '')
         .replaceAll(RegExp(r'\s{2,}'), ' ')
         .trim();
   }
 
-  static List<TextSpan> buildTajwidSpans(String plainKemenagText, TextStyle baseStyle, bool enabled) {
-    final text = _cleanArabicText(plainKemenagText);
-    if (!enabled || text.isEmpty) {
-      return [TextSpan(text: text, style: baseStyle)];
-    }
-
+  static List<Color?> _computeCharColors(String text) {
     const nunMati = r'ن(?:[\u0652\u06E1\u06E2\u06ED]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))[\u06E2\u06ED]?';
     const mimMati = r'م(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))';
     const tanwin = r'[\u0621-\u064A\u0649\u06A9\u06CC][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649\u06CC\u06E2\u06ED]*';
-    const iqlabTrigger = r'(?:ن(?:[\u0652\u06E1\u06E2\u06ED]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))|[\u0621-\u064A\u0649\u06A9\u06CC][\u064B\u064C\u064D\u08F0-\u08F2])[\u0627\u0649\u06CC\u0640\u06E2\u06ED\u06D6-\u06DC\u2009\s]*';
+    const iqlabTrigger = r'(?:ن(?:[\u0652\u06E1\u06E2\u06ED]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))|[\u0621-\u064A\u0649\u06A9\u06CC][\u064B\u064C\u064D\u08F0-\u08F2])[\u0627\u0649\u06CC\u06E2\u06ED\u06D6-\u06DC\s]*';
     const nunOrTanwin = '(?:$nunMati|$tanwin)';
     const washalGap = r'[\s\u06D9\u06E2\u06ED]*';
     const washalWordGap = r'[\s\u06D9\u06E2\u06ED]+';
@@ -99,6 +96,57 @@ class TajwidHelper {
           final cu = text.codeUnitAt(i);
           if (cu >= 0x06D6 && cu <= 0x06DC) continue;
           charColors[i] ??= col;
+        }
+      }
+    }
+    return charColors;
+  }
+
+  static List<List<int>> _wordRanges(String s) {
+    final ranges = <List<int>>[];
+    int start = -1;
+    for (int i = 0; i < s.length; i++) {
+      final ch = s[i];
+      if (ch == ' ') {
+        if (start != -1) {
+          ranges.add([start, i]);
+          start = -1;
+        }
+      } else {
+        start = (start == -1) ? i : start;
+      }
+    }
+    if (start != -1) ranges.add([start, s.length]);
+    return ranges;
+  }
+
+  static List<TextSpan> buildTajwidSpans(String plainKemenagText, TextStyle baseStyle, bool enabled, {String? uthmaniReferenceText}) {
+    final useRef = uthmaniReferenceText != null && uthmaniReferenceText.isNotEmpty && uthmaniReferenceText != plainKemenagText;
+    final text = _cleanArabicText(plainKemenagText, stripSmallMim: useRef);
+    if (!enabled || text.isEmpty) {
+      return [TextSpan(text: text, style: baseStyle)];
+    }
+
+    final charColors = _computeCharColors(text);
+    if (useRef) {
+      final refText = _cleanArabicText(uthmaniReferenceText);
+      final refColors = _computeCharColors(refText);
+      final dispWords = _wordRanges(text);
+      final refWords = _wordRanges(refText);
+      final count = dispWords.length < refWords.length ? dispWords.length : refWords.length;
+      for (int w = 0; w < count; w++) {
+        final dw = dispWords[w];
+        final rw = refWords[w];
+        final dLen = dw[1] - dw[0];
+        final rLen = rw[1] - rw[0];
+        if (dLen <= 0 || rLen <= 0) continue;
+        for (int k = 0; k < dLen; k++) {
+          final cu = text.codeUnitAt(dw[0] + k);
+          if (cu >= 0x06D6 && cu <= 0x06DC) continue;
+          if (charColors[dw[0] + k] == null) {
+            final rk = ((k * rLen) / dLen).floor().clamp(0, rLen - 1);
+            charColors[dw[0] + k] = refColors[rw[0] + rk];
+          }
         }
       }
     }
