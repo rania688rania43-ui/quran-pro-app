@@ -163,7 +163,7 @@ class AppLang {
       'search_empty': 'Pilih kategori pencarian di atas, lalu ketik kata kunci yang ingin Anda cari.',
       'info_title': 'Info & Panduan Aplikasi',
       'info_2_t': 'Panduan Praktis Penggunaan', 'info_2_b': '• Ketuk ayat untuk Bookmark, Terakhir Baca, atau Putar Murottal.\n• Tekan ikon unduh di samping nama surat untuk mendengar offline.',
-      'info_3_t': 'Sumber Data Terverifikasi', 'info_3_b': '• Teks Al-Qur\'an & Tajwid: Quran.com & Tanzil Project.\n• Terjemahan: Kemenag RI & Edisi Internasional Resmi.\n• Audio: EveryAyah Project.',
+      'info_3_t': 'Sumber Data Terverifikasi', 'info_3_b': '• Teks Al-Qur\'an & Kaidah Tajwid: Mushaf Standar Indonesia (LPMQ Kemenag RI) & Quran.com.\n• Terjemahan: Kementerian Agama RI & Edisi Internasional Resmi.\n• Audio Murattal: EveryAyah Project.\n• Jadwal Shalat & Kiblat: Metode Hisab Kemenag RI.',
       'sup_title': 'Apresiasi & Pengembangan Aplikasi', 'sup_desc': 'Aplikasi ini dibangun agar tetap ringan dan nyaman digunakan. Apresiasi sukarela Anda membantu pemeliharaan sistem dan meningkatkan tingkatan Kartu Pendukung Anda.',
       'sup_adfree_title': 'Dukungan & Kartu Pendukung', 'sup_adfree_desc': 'Pilih nominal apresiasi sesuai keinginan Anda untuk membuka dan meningkatkan tingkatan Kartu Pendukung Anda.',
       'sup_t1': 'Dukungan Awal', 'sup_t2': 'Dukungan Penuh', 'sup_t3': 'Mitra Pengembang', 'sup_again': 'Kirim Apresiasi Lagi',
