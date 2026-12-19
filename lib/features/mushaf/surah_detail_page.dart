@@ -701,7 +701,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 DropdownButtonFormField<String>(
                   value: _rasmType,
                   decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-                  items: const [DropdownMenuItem(value: 'indopak', child: Text('IndoPak')), DropdownMenuItem(value: 'uthmani', child: Text('Mushaf Kemenag (LPMQ)'))],
+                  items: const [DropdownMenuItem(value: 'indopak', child: Text('IndoPak')), DropdownMenuItem(value: 'uthmani', child: Text('Utsmani (Madinah)'))],
                   onChanged: (v) async { if (v != null) { setModalState(() => _rasmType = v); setState(() => _rasmType = v); final prefs = await SharedPreferences.getInstance(); await prefs.setString('rasm_type', v); } },
                 ),
                 const SizedBox(height: 12),
