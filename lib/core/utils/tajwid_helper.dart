@@ -54,6 +54,8 @@ class TajwidHelper {
         .replaceAll('\u0649\u0654', '\u0626')
         .replaceAll('\u0648\u0654', '\u0624')
         .replaceAll('\u0627\u0654', '\u0623')
+        .replaceAllMapped(RegExp(r'([\u06E2\u06ED])([\u06D6-\u06DC])'), (m) => '${m[1]}\u2009${m[2]}')
+        .replaceAllMapped(RegExp(r'([\u06D6-\u06DC])([\u06E2\u06ED])'), (m) => '${m[1]}\u2009${m[2]}')
         .replaceAll(RegExp(r'[\s\u06DD\u0660-\u0669\u06F0-\u06F9]+$'), '')
         .replaceAll(RegExp(r'\s{2,}'), ' ')
         .trim();
@@ -68,7 +70,7 @@ class TajwidHelper {
     const nunMati = r'ن(?:[\u0652\u06E1\u06E2\u06ED]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))[\u06E2\u06ED]?';
     const mimMati = r'م(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))';
     const tanwin = r'[\u0621-\u064A\u0649\u06A9\u06CC][\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649\u06CC\u06E2\u06ED]*';
-    const iqlabTrigger = r'(?:ن[\u0640\u0652\u06E1\u06E2\u06ED\u06D6-\u06DC\s]*|[\u0621-\u064A\u0649\u06A9\u06CC](?:[\u064B\u064C\u064D\u08F0-\u08F2]|[\u064F\u0650]?[\u0640\u06E2\u06ED])[\u0627\u0649\u06CC\u0640\u06E2\u06ED\u06D6-\u06DC\s]*)';
+    const iqlabTrigger = r'(?:ن[\u0640\u0652\u06E1\u06E2\u06ED\u06D6-\u06DC\u2009\s]*|[\u0621-\u064A\u0649\u06A9\u06CC][\u064B\u064C\u064D\u064F\u0650\u08F0-\u08F2][\u0627\u0649\u06CC\u0640\u0645\u06E2\u06ED\u06D6-\u06DC\u2009\s]{0,6})';
     const nunOrTanwin = '(?:$nunMati|$tanwin)';
     const washalGap = r'[\s\u06D9\u06E2\u06ED]*';
     const washalWordGap = r'[\s\u06D9\u06E2\u06ED]+';
