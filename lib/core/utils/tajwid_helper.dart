@@ -133,19 +133,20 @@ class TajwidHelper {
       final refColors = _computeCharColors(refText);
       final dispWords = _wordRanges(text);
       final refWords = _wordRanges(refText);
-      final count = dispWords.length < refWords.length ? dispWords.length : refWords.length;
-      for (int w = 0; w < count; w++) {
-        final dw = dispWords[w];
-        final rw = refWords[w];
-        final dLen = dw[1] - dw[0];
-        final rLen = rw[1] - rw[0];
-        if (dLen <= 0 || rLen <= 0) continue;
-        for (int k = 0; k < dLen; k++) {
-          final cu = text.codeUnitAt(dw[0] + k);
-          if (cu >= 0x06D6 && cu <= 0x06DC) continue;
-          if (charColors[dw[0] + k] == null) {
-            final rk = ((k * rLen) / dLen).floor().clamp(0, rLen - 1);
-            charColors[dw[0] + k] = refColors[rw[0] + rk];
+      if (dispWords.length == refWords.length) {
+        for (int w = 0; w < dispWords.length; w++) {
+          final dw = dispWords[w];
+          final rw = refWords[w];
+          final dLen = dw[1] - dw[0];
+          final rLen = rw[1] - rw[0];
+          if (dLen <= 0 || rLen <= 0) continue;
+          for (int k = 0; k < dLen; k++) {
+            final cu = text.codeUnitAt(dw[0] + k);
+            if (cu >= 0x06D6 && cu <= 0x06DC) continue;
+            if (charColors[dw[0] + k] == null) {
+              final rk = ((k * rLen) / dLen).floor().clamp(0, rLen - 1);
+              charColors[dw[0] + k] = refColors[rw[0] + rk];
+            }
           }
         }
       }
