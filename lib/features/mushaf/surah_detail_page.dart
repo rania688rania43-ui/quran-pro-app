@@ -808,27 +808,43 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   InlineSpan _buildAyahEndOrnament(int verseNum, Color inkColor, double fontSize) {
     final arNum = _toArabicDigits(verseNum);
     final isThreeDigits = verseNum >= 100;
-    final boxSize = fontSize * 1.14;
-    final numSize = isThreeDigits ? fontSize * 0.36 : fontSize * 0.45;
+    final boxW = fontSize * 1.38;
+    final boxH = fontSize * 1.38;
+    final numSize = isThreeDigits ? fontSize * 0.38 : fontSize * 0.48;
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
-      child: Container(
-        width: boxSize,
-        height: boxSize,
-        margin: const EdgeInsets.symmetric(horizontal: 5),
-        child: CustomPaint(
-          painter: _AyahRosettePainter(color: inkColor),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 1.5),
-              child: Text(
-                arNum,
-                maxLines: 1,
-                softWrap: false,
+      child: Transform.translate(
+        offset: const Offset(0, -1.5),
+        child: Container(
+          width: boxW,
+          height: boxH,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Text(
+                '۝',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'LPMQ', fontSize: numSize, fontWeight: FontWeight.bold, color: inkColor, height: 1.0),
+                style: TextStyle(fontFamily: 'LPMQ', fontSize: fontSize * 1.34, color: inkColor, height: 1.0),
               ),
-            ),
+              Align(
+                alignment: const Alignment(0.0, 0.24),
+                child: Text(
+                  arNum,
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'LPMQ',
+                    fontSize: numSize,
+                    fontWeight: FontWeight.w900,
+                    shadows: [Shadow(color: inkColor, blurRadius: 0.4)],
+                    color: inkColor,
+                    height: 1.0,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1164,56 +1180,3 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     );
   }
 }
-class _AyahRosettePainter extends CustomPainter {
-  final Color color;
-  const _AyahRosettePainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final rOuter = size.width * 0.44;
-    final rInner = size.width * 0.36;
-    final thinPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.15;
-    final dotPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    canvas.drawCircle(center, rInner, thinPaint);
-    canvas.drawCircle(center, rOuter, thinPaint..strokeWidth = 0.85);
-
-    const petals = 8;
-    for (int i = 0; i < petals; i++) {
-      final angle = (i * 3.141592653589793 * 2) / petals;
-      final tip = Offset(
-        center.dx + (rOuter + size.width * 0.055) * _cos(angle),
-        center.dy + (rOuter + size.width * 0.055) * _sin(angle),
-      );
-      canvas.drawCircle(tip, size.width * 0.024, dotPaint);
-    }
-  }
-
-  static double _cos(double x) {
-    double term = 1.0, sum = 1.0;
-    for (int n = 1; n <= 6; n++) {
-      term *= -x * x / ((2 * n - 1) * (2 * n));
-      sum += term;
-    }
-    return sum;
-  }
-
-  static double _sin(double x) {
-    double term = x, sum = x;
-    for (int n = 1; n <= 6; n++) {
-      term *= -x * x / ((2 * n) * (2 * n + 1));
-      sum += term;
-    }
-    return sum;
-  }
-
-  @override
-  bool shouldRepaint(covariant _AyahRosettePainter oldDelegate) => oldDelegate.color != color;
-}
-
