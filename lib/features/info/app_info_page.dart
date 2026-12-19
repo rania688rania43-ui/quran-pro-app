@@ -853,6 +853,7 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lines = body.split('\n').where((l) => l.trim().isNotEmpty).toList();
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -863,7 +864,31 @@ class _InfoCard extends StatelessWidget {
           children: [
             Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: primary)),
             const Divider(height: 18),
-            Text(body, style: const TextStyle(fontSize: 13.5, height: 1.5)),
+            ...lines.map((line) {
+              final clean = line.replaceFirst(RegExp(r'^[•\-\s]+'), '');
+              final match = RegExp(r'^(\d+\.)\s*(.*)$').firstMatch(clean);
+              if (match != null) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        child: Text(match.group(1)!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: primary, height: 1.45)),
+                      ),
+                      Expanded(
+                        child: Text(match.group(2)!, style: const TextStyle(fontSize: 13, height: 1.45)),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(clean, style: const TextStyle(fontSize: 13, height: 1.45)),
+              );
+            }),
           ],
         ),
       ),
