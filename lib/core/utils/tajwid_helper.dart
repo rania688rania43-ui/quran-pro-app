@@ -53,7 +53,7 @@ class TajwidHelper {
         .replaceAll('\u0649\u0654', '\u0626')
         .replaceAll('\u0648\u0654', '\u0624')
         .replaceAll('\u0627\u0654', '\u0623')
-        .replaceAll(RegExp(r'[\u0615-\u061E\u0640\u06DC-\u06ED\u08D3-\u08EF\u08F3-\u08FF\u200B-\u200F]'), '')
+        .replaceAll(RegExp(r'[\u0615-\u061E\u0640\u06DC-\u06E3\u06E5-\u06ED\u08D3-\u08EF\u08F3-\u08FF\u200B-\u200F]'), '')
         .replaceAllMapped(RegExp(r'([\u064B\u064C\u064D\u08F0-\u08F2\u0652\u06E1][\u0627\u0649\u06CC]?)\s+([^\s\u06D6-\u06DB\u0621-\u064A\u06A9\u06CC])\s*(?=[\u06D6-\u06DB]*\s*ب)'), (m) => '${m[1]}')
         .replaceAllMapped(RegExp(r'(?<!\s)([\u06D6-\u06DC])'), (m) => '\u2009${m[1]}')
         .replaceAll(RegExp(r'[\s\u06DD\u0660-\u0669\u06F0-\u06F9]+$'), '')
@@ -67,7 +67,7 @@ class TajwidHelper {
       return [TextSpan(text: text, style: baseStyle)];
     }
 
-    const nunMati = r'ن(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))';
+    const nunMati = r'ن(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0653\u0656\u0657\u0670\u06E4\u08F0-\u08F2]))';
     const mimMati = r'م(?:[\u0652\u06E1]|(?![\u064B-\u0651\u0656\u0657\u0670\u08F0-\u08F2]))';
     const tanwin = r'[\u0621-\u064A\u0649\u06A9\u06CC]\u0651?[\u064B\u064C\u064D\u08F0-\u08F2][\u0627\u0649\u06CC]?';
     const nunOrTanwin = '(?:$nunMati|$tanwin)';
