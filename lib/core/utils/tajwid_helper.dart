@@ -5,7 +5,7 @@ class TajwidHelper {
   static const Map<String, Color> ruleColors = {
     'ghunnah': Color(0xFFE68A00),
     'idgham_ghunnah': Color(0xFF8E24AA),
-    'idgham_wo_ghunnah': Color(0xFF616161),
+    'idgham_wo_ghunnah': Color(0xFF9E9E9E),
     'idgham_shafawi': Color(0xFF7CB342),
     'iqlab': Color(0xFF0288D1),
     'ikhfa': Color(0xFFE53935),
