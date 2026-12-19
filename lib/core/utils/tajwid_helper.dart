@@ -53,7 +53,7 @@ class TajwidHelper {
         .replaceAll('\u0649\u0654', '\u0626')
         .replaceAll('\u0648\u0654', '\u0624')
         .replaceAll('\u0627\u0654', '\u0623')
-        .replaceAll(RegExp(r'[\u0640\u06E2\u06ED]'), '')
+        .replaceAll(RegExp(r'[\u0615-\u061E\u0640\u06E2-\u06ED\u08D3-\u08EF\u08F3-\u08FF]'), '')
         .replaceAllMapped(RegExp(r'(?<!\s)([\u06D6-\u06DC])'), (m) => '\u2009${m[1]}')
         .replaceAll(RegExp(r'[\s\u06DD\u0660-\u0669\u06F0-\u06F9]+$'), '')
         .replaceAll(RegExp(r'\s{2,}'), ' ')
