@@ -390,6 +390,31 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     final sId = currentSurahId.value;
     final vNum = currentVerse.value;
     _currentRepeatCount = 1;
+
+    if (_activeQueue.isNotEmpty) {
+      final seg = _activeQueue[_queueIndex];
+      if (vNum < seg.endVerse) {
+        await _playSingle(sId, vNum + 1);
+      } else if (_queueIndex + 1 < _activeQueue.length) {
+        _queueIndex++;
+        activeQueueIndex.value = _queueIndex;
+        final nextSeg = _activeQueue[_queueIndex];
+        await _playSingle(nextSeg.surahId, nextSeg.startVerse);
+      }
+      return;
+    }
+
+    final endS = rangeEndSurah.value;
+    final endV = rangeEndVerse.value.clamp(1, surahVerseCounts[endS - 1]);
+    if (sId > endS || (sId == endS && vNum >= endV)) {
+      if (overallRepeatTarget.value == 0) {
+        final startS = rangeStartSurah.value;
+        final startV = rangeStartVerse.value.clamp(1, surahVerseCounts[startS - 1]);
+        await _playSingle(startS, startV);
+      }
+      return;
+    }
+
     if (vNum < surahVerseCounts[sId - 1]) {
       await _playSingle(sId, vNum + 1);
     } else if (sId < 114) {
@@ -402,6 +427,27 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     final sId = currentSurahId.value;
     final vNum = currentVerse.value;
     _currentRepeatCount = 1;
+
+    if (_activeQueue.isNotEmpty) {
+      final seg = _activeQueue[_queueIndex];
+      if (vNum > seg.startVerse) {
+        await _playSingle(sId, vNum - 1);
+      } else if (_queueIndex > 0) {
+        _queueIndex--;
+        activeQueueIndex.value = _queueIndex;
+        final prevSeg = _activeQueue[_queueIndex];
+        await _playSingle(prevSeg.surahId, prevSeg.endVerse);
+      }
+      return;
+    }
+
+    final startS = rangeStartSurah.value;
+    final startV = rangeStartVerse.value.clamp(1, surahVerseCounts[startS - 1]);
+    if (sId < startS || (sId == startS && vNum <= startV)) {
+      await _playSingle(startS, startV);
+      return;
+    }
+
     if (vNum > 1) {
       await _playSingle(sId, vNum - 1);
     } else if (sId > 1) {
