@@ -514,27 +514,59 @@ class _AppInfoPageState extends State<AppInfoPage> {
           children: [
             Row(
               children: [
-                if (_highestCardTier >= 1)
-                  InkWell(
-                    onTap: _editHolderNameDialog,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.edit_outlined, size: 14, color: accent),
-                          const SizedBox(width: 4),
-                          Text(
-                            _holderName.isEmpty
-                                ? (isId ? 'Isi Nama' : 'Add Name')
-                                : (isId ? 'Ubah Nama' : 'Edit Name'),
-                            style: TextStyle(color: accent, fontSize: 11.5, fontWeight: FontWeight.w600),
+                InkWell(
+                  onTap: _highestCardTier >= 1
+                      ? _editHolderNameDialog
+                      : () {
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                              title: Text(
+                                isId ? 'Edit Nama Belum Aktif' : 'Edit Name Locked',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              ),
+                              content: Text(
+                                isId
+                                    ? 'Fitur Edit Nama akan otomatis aktif setelah Anda membuka Kartu Apresiasi terlebih dahulu.'
+                                    : 'Edit Name will automatically unlock after you activate your Appreciation Card first.',
+                                style: const TextStyle(fontSize: 13.5, height: 1.45),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text('OK', style: TextStyle(fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.edit_outlined,
+                          size: 14,
+                          color: _highestCardTier >= 1 ? accent : Colors.grey.shade400,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _holderName.isEmpty
+                              ? (isId ? 'Isi Nama' : 'Add Name')
+                              : (isId ? 'Ubah Nama' : 'Edit Name'),
+                          style: TextStyle(
+                            color: _highestCardTier >= 1 ? accent : Colors.grey.shade400,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
+                ),
                 const Spacer(),
                 InkWell(
                   onTap: () => _iap.restorePurchases(),
@@ -689,13 +721,6 @@ class _AppInfoPageState extends State<AppInfoPage> {
               Text(
                 AppLang.t('sup_title'),
                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                isId
-                    ? 'Setiap partisipasi diakumulasikan otomatis menuju Kartu Hijau, Gold, hingga Platinum (Rp 1.000.000).'
-                    : 'Every contribution accumulates automatically toward Green, Gold, and Platinum Card (Rp 1.000.000).',
-                style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
               ),
               const SizedBox(height: 12),
               ...tiers.map((tier) {
