@@ -71,14 +71,14 @@ class TajwidHelper {
     const nunOrTanwin = '(?:$nunMati|$tanwin)';
     const washalGap = r'[\s\u06D9\u06E2\u06ED]*';
     const washalWordGap = r'[\s\u06D9]+';
-    const diacritics = r'[\u064B-\u0651\u0656\u0657\u0670]*';
-    const nextVowel = r'(?:[\u064B-\u0651\u0656\u0657\u0670]*(?<![\u0652\u06E1]))';
+    const liveVowel = r'(?![\u0652\u06E1])[\u064B-\u0651\u0656\u0657\u0670]+';
+    const nextVowel = r'(?![\u0652\u06E1])[\u064B-\u0651\u0656\u0657\u0670]*';
 
     final rules = <Map<String, dynamic>>[
       {'key': 'iqlab', 're': RegExp('$nunOrTanwin${washalGap}ب$nextVowel')},
       {'key': 'idgham_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[ينمو\u06CC]$nextVowel')},
       {'key': 'idgham_wo_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[لر]$nextVowel')},
-      {'key': 'idgham_shafawi', 're': RegExp('$mimMati${washalWordGap}م$diacritics')},
+      {'key': 'idgham_shafawi', 're': RegExp('$mimMati${washalWordGap}م$liveVowel')},
       {'key': 'ikhfa_shafawi', 're': RegExp('$mimMati${washalWordGap}ب$nextVowel')},
       {'key': 'ikhfa', 're': RegExp('$nunOrTanwin$washalGap[تثجدذزسشصضطظفقك\u06A9]$nextVowel')},
       {'key': 'ghunnah', 're': RegExp(r'[نم](?:\u0651[\u064B-\u0650\u0656\u0657\u0670]?|[\u064B-\u0650\u0656\u0657\u0670]\u0651)')},
