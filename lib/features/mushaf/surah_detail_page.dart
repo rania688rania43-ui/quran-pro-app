@@ -805,37 +805,40 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     return n.toString().split('').map((c) => ar[int.parse(c)]).join();
   }
 
-  InlineSpan _buildAyahEndOrnament(int verseNum, Color primary, double fontSize) {
+  InlineSpan _buildAyahEndOrnament(int verseNum, Color inkColor, double fontSize) {
     final arNum = _toArabicDigits(verseNum);
     final isThreeDigits = verseNum >= 100;
-    final boxW = fontSize * 1.18;
-    final boxH = fontSize * 1.18;
-    final numSize = isThreeDigits ? fontSize * 0.40 : fontSize * 0.50;
+    final boxW = fontSize * 1.24;
+    final boxH = fontSize * 1.24;
+    final numSize = isThreeDigits ? fontSize * 0.34 : fontSize * 0.42;
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
-      child: Container(
-        width: boxW,
-        height: boxH,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Text(
-              '۝',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'LPMQ', fontSize: fontSize * 1.16, color: primary, height: 1.0),
-            ),
-            Align(
-              alignment: const Alignment(0.0, 0.14),
-              child: Text(
-                arNum,
-                maxLines: 1,
-                softWrap: false,
+      child: Transform.translate(
+        offset: const Offset(0, -2.5),
+        child: Container(
+          width: boxW,
+          height: boxH,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Text(
+                '۝',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'LPMQ', fontSize: numSize, fontWeight: FontWeight.bold, color: primary, height: 1.0),
+                style: TextStyle(fontFamily: 'LPMQ', fontSize: fontSize * 1.18, color: inkColor, height: 1.0),
               ),
-            ),
-          ],
+              Align(
+                alignment: const Alignment(0.0, 0.05),
+                child: Text(
+                  arNum,
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontFamily: 'LPMQ', fontSize: numSize, fontWeight: FontWeight.bold, color: inkColor, height: 1.0),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -971,7 +974,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
       ));
 
-      final rawSpans = TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled);
+      final rawSpans = TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled, uthmaniReferenceText: v.textUthmani);
       for (final sp in rawSpans) {
         if (sp is TextSpan) {
           spans.add(TextSpan(
@@ -981,7 +984,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           ));
         }
       }
-      spans.add(_buildAyahEndOrnament(v.verseNumber, primary, _arabicFontSize));
+      spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
     }
 
     return _buildLeftScrollbar(
@@ -1111,7 +1114,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                             if (isBookmarked) IconButton(icon: const Icon(Icons.bookmark, color: Colors.orange), onPressed: () => _toggleBookmark(verse.verseNumber)),
                           ]),
                           const SizedBox(height: 8),
-                          RichText(textAlign: TextAlign.right, textDirection: TextDirection.rtl, text: TextSpan(children: [...TajwidHelper.buildTajwidSpans(_verseArabicSource(verse), baseStyle, _tajwidEnabled), _buildAyahEndOrnament(verse.verseNumber, primary, _arabicFontSize)])),
+                          RichText(textAlign: TextAlign.right, textDirection: TextDirection.rtl, text: TextSpan(children: [...TajwidHelper.buildTajwidSpans(_verseArabicSource(verse), baseStyle, _tajwidEnabled, uthmaniReferenceText: verse.textUthmani), _buildAyahEndOrnament(verse.verseNumber, defaultArabicColor, _arabicFontSize)])),
                           if (_showLatin && verse.transliteration.isNotEmpty) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 14, color: primary, height: 1.45))],
                           if (_showTranslation) ...[const SizedBox(height: 10), Text(_cleanTranslation(verse.translationId), style: const TextStyle(fontSize: 15.5, height: 1.55))],
                         ]),
