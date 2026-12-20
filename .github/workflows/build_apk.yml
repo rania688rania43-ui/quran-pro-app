@@ -47,7 +47,6 @@ jobs:
                       shutil.copy2("assets/fonts/LPMQ_Isep_Misbah.ttf", "assets/fonts/UthmaniFont.ttf")
           assert os.path.exists("assets/fonts/UthmaniFont.ttf"), "UthmaniFont.ttf tidak ditemukan!"
           '
-          '
           python3 -c '
           import os, glob, shutil
 
