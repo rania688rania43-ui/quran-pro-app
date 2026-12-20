@@ -14,7 +14,7 @@ class DatabaseHelper {
 
   Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await _initDB('quran_kemenag_v3.sqlite');
+    _database = await _initDB('quran_kemenag_v4.sqlite');
     return _database!;
   }
 
