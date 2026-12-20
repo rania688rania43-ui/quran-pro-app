@@ -44,7 +44,7 @@ jobs:
 
           db = sqlite3.connect("assets/db/quran_kemenag.sqlite")
           cur = db.cursor()
-          for col in ["text_indopak", "text_tajweed", "transliteration"]:
+          for col in ["text_indopak", "text_tajweed", "transliteration", "transliteration_id"]:
               try:
                   cur.execute(f"ALTER TABLE verses ADD COLUMN {col} TEXT")
               except Exception:
@@ -69,7 +69,23 @@ jobs:
                   if idx < len(verses_all):
                       cur.execute("UPDATE verses SET transliteration = ? WHERE id = ?", (tr["text"], verses_all[idx][0]))
           except Exception as e:
-              print("Lewati unduhan tambahan:", e)
+              print("Lewati unduhan Quran.com:", e)
+
+          id_host = "equran" + dot + "id"
+          try:
+              for s_num in range(1, 115):
+                  eq_url = f"https://{id_host}/api/v2/surat/{s_num}"
+                  req_eq = urllib.request.Request(eq_url, headers={"User-Agent": "QuranPintarApp/1.0"})
+                  res_eq = json.loads(urllib.request.urlopen(req_eq, timeout=20).read().decode())
+                  for ayat in res_eq.get("data", {}).get("ayat", []):
+                      v_num = ayat.get("nomorAyat")
+                      teks_latin = (ayat.get("teksLatin") or "").strip()
+                      if v_num and teks_latin:
+                          cur.execute("UPDATE verses SET transliteration_id = ? WHERE surah_id = ? AND verse_number = ?", (teks_latin, s_num, v_num))
+              print("Transliterasi Kemenag RI berhasil ditanamkan untuk 114 surah.")
+          except Exception as e:
+              print("Lewati unduhan Kemenag Latin:", e)
+
           db.commit()
           db.close()
           '
