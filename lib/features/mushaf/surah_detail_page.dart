@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/localization/app_lang.dart';
@@ -960,7 +961,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       r.dispose();
     }
     _tapRecognizers.clear();
-    final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
+    final baseStyle = _rasmType == 'uthmani'
+        ? GoogleFonts.amiri(fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor)
+        : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
     final spans = <InlineSpan>[];
 
     for (final v in _verses) {
@@ -1083,7 +1086,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             builder: (_, playing, __) {
               if (_isLoading) return const Center(child: CircularProgressIndicator());
               if (_isPageMode) return _buildMushafPageView(primary, defaultArabicColor, activeVerse, isDark);
-              final baseStyle = TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
+              final baseStyle = _rasmType == 'uthmani'
+                  ? GoogleFonts.amiri(fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor)
+                  : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
 
               return _buildLeftScrollbar(
                 child: ListView.builder(
