@@ -1126,7 +1126,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                           ]),
                           const SizedBox(height: 8),
                           RichText(textAlign: TextAlign.right, textDirection: TextDirection.rtl, text: TextSpan(children: [...TajwidHelper.buildTajwidSpans(_verseArabicSource(verse), baseStyle, _tajwidEnabled), _buildAyahEndOrnament(verse.verseNumber, defaultArabicColor, _arabicFontSize)])),
-                          if (_showLatin && verse.transliteration.isNotEmpty) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration), style: TextStyle(fontSize: 14, color: primary, height: 1.45))],
+                          if (_showLatin) ...[const SizedBox(height: 10), Text(TajwidHelper.toLatin(verse.transliteration, arabicSource: verse.textUthmani), style: TextStyle(fontSize: 14, color: primary, height: 1.45))],
                           if (_showTranslation) ...[const SizedBox(height: 10), Text(_cleanTranslation(verse.translationId), style: const TextStyle(fontSize: 15.5, height: 1.55))],
                         ]),
                       ),
