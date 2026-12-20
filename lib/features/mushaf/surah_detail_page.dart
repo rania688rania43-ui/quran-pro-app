@@ -992,6 +992,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             style: hlColor != null ? (sp.style ?? baseStyle).copyWith(backgroundColor: hlColor) : sp.style,
             recognizer: tap,
           ));
+        } else {
+          spans.add(sp);
         }
       }
       spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
