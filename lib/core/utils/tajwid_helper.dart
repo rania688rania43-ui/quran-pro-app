@@ -133,9 +133,13 @@ class TajwidHelper {
         if (currentIsWaqaf) {
           spans.add(_buildWaqafSpan(slice, waqafStyle, baseSize));
         } else {
+          final spanColor = currentCol ?? baseStyle.color;
+          final spanShadows = spanColor != null
+              ? [Shadow(color: spanColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))]
+              : baseStyle.shadows;
           spans.add(TextSpan(
             text: slice,
-            style: currentCol == null ? baseStyle : baseStyle.copyWith(color: currentCol),
+            style: baseStyle.copyWith(color: spanColor, shadows: spanShadows),
           ));
         }
         segStart = i;
