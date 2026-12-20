@@ -812,9 +812,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     final boxH = fontSize * 1.38;
     final numSize = isThreeDigits ? fontSize * 0.38 : fontSize * 0.48;
     return WidgetSpan(
-      alignment: PlaceholderAlignment.middle,
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
       child: Transform.translate(
-        offset: const Offset(0, -1.5),
+        offset: Offset(0, fontSize * 0.14),
         child: Container(
           width: boxW,
           height: boxH,
