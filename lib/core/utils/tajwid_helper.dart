@@ -54,9 +54,27 @@ class TajwidHelper {
         .trim();
   }
 
-  static List<TextSpan> buildTajwidSpans(String plainKemenagText, TextStyle baseStyle, bool enabled) {
+  static InlineSpan _buildWaqafSpan(String waqafText, TextStyle waqafStyle, double baseSize) {
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
+      child: Transform.translate(
+        offset: Offset(-baseSize * 0.08, -baseSize * 0.18),
+        child: Padding(
+          padding: EdgeInsets.only(right: baseSize * 0.14, left: baseSize * 0.06),
+          child: Text(
+            waqafText.trim(),
+            textDirection: TextDirection.rtl,
+            style: waqafStyle.copyWith(height: 1.0),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static List<InlineSpan> buildTajwidSpans(String plainKemenagText, TextStyle baseStyle, bool enabled) {
     final text = _cleanArabicText(plainKemenagText);
-    if (!enabled || text.isEmpty) {
+    if (text.isEmpty) {
       return [TextSpan(text: text, style: baseStyle)];
     }
 
@@ -81,23 +99,25 @@ class TajwidHelper {
     ];
 
     final charColors = List<Color?>.filled(text.length, null);
-    for (final r in rules) {
-      final key = r['key'] as String;
-      if (!(activeRules[key] ?? true)) continue;
-      final col = ruleColors[key]!;
-      final re = r['re'] as RegExp;
-      for (final m in re.allMatches(text)) {
-        for (int i = m.start; i < m.end; i++) {
-          final cu = text.codeUnitAt(i);
-          if (cu == 0x2009 || (cu >= 0x06D6 && cu <= 0x06DC)) continue;
-          charColors[i] ??= col;
+    if (enabled) {
+      for (final r in rules) {
+        final key = r['key'] as String;
+        if (!(activeRules[key] ?? true)) continue;
+        final col = ruleColors[key]!;
+        final re = r['re'] as RegExp;
+        for (final m in re.allMatches(text)) {
+          for (int i = m.start; i < m.end; i++) {
+            final cu = text.codeUnitAt(i);
+            if (cu == 0x2009 || (cu >= 0x06D6 && cu <= 0x06DC)) continue;
+            charColors[i] ??= col;
+          }
         }
       }
     }
 
     final baseSize = baseStyle.fontSize ?? 28.0;
-    final waqafStyle = baseStyle.copyWith(fontSize: baseSize * 0.72);
-    final spans = <TextSpan>[];
+    final waqafStyle = baseStyle.copyWith(fontSize: baseSize * 0.70);
+    final spans = <InlineSpan>[];
     int segStart = 0;
     Color? currentCol = charColors[0];
     bool currentIsWaqaf = text.codeUnitAt(0) >= 0x06D6 && text.codeUnitAt(0) <= 0x06DC;
@@ -107,11 +127,14 @@ class TajwidHelper {
       final nextIsWaqaf = (i < text.length) && (text.codeUnitAt(i) >= 0x06D6 && text.codeUnitAt(i) <= 0x06DC);
       if (i == text.length || nextCol != currentCol || nextIsWaqaf != currentIsWaqaf) {
         final slice = text.substring(segStart, i);
-        final st = currentIsWaqaf ? waqafStyle : baseStyle;
-        spans.add(TextSpan(
-          text: slice,
-          style: currentCol == null ? st : st.copyWith(color: currentCol),
-        ));
+        if (currentIsWaqaf) {
+          spans.add(_buildWaqafSpan(slice, waqafStyle, baseSize));
+        } else {
+          spans.add(TextSpan(
+            text: slice,
+            style: currentCol == null ? baseStyle : baseStyle.copyWith(color: currentCol),
+          ));
+        }
         segStart = i;
         currentCol = nextCol;
         currentIsWaqaf = nextIsWaqaf;
