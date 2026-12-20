@@ -23,9 +23,23 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Tanamkan 6.236 Ayat & Siapkan File Audio Adzan
+      - name: Tanamkan 6.236 Ayat, Font Utsmani & Audio Adzan
         run: |
-          mkdir -p assets/audio assets/images
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-amiri fonts-sil-scheherazade || true
+          mkdir -p assets/audio assets/images assets/fonts
+          python3 -c '
+          import os, glob, shutil
+          candidates = (
+              glob.glob("/usr/share/fonts/**/Amiri-Regular.ttf", recursive=True) +
+              glob.glob("/usr/share/fonts/**/ScheherazadeNew-Regular.ttf", recursive=True) +
+              glob.glob("/usr/share/fonts/**/Scheherazade*.ttf", recursive=True)
+          )
+          if candidates:
+              shutil.copy2(candidates[0], "assets/fonts/UthmaniFont.ttf")
+              print("Font Utsmani berhasil ditanamkan:", candidates[0])
+          elif os.path.exists("assets/fonts/LPMQ.ttf"):
+              shutil.copy2("assets/fonts/LPMQ.ttf", "assets/fonts/UthmaniFont.ttf")
+          '
           python3 -c '
           import os, glob, shutil
 
