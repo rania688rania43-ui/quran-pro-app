@@ -42,14 +42,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   int _lastReadSurahId = 1;
   int _lastReadVerseNum = 1;
   final ValueNotifier<int> _focusedVerseNotifier = ValueNotifier<int>(1);
+  final ValueNotifier<bool> _isFastScrollingNotifier = ValueNotifier<bool>(false);
   int? _blinkVerseNumber;
   bool _blinkOn = false;
   bool _isJumping = false;
+  double _lastScrollPixels = 0.0;
+  DateTime _lastScrollTime = DateTime.now();
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
   final List<TapGestureRecognizer> _tapRecognizers = [];
   OverlayEntry? _topBannerEntry;
-
   static const Color _darkGreen = Color(0xFF1E5641);
 
   @override
@@ -90,20 +92,56 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
   void _trackVisibleVerse() {
     if (_isJumping || _verses.isEmpty) return;
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.maxScrollExtent <= 0) return;
+
+    final now = DateTime.now();
+    final dtMs = now.difference(_lastScrollTime).inMilliseconds;
+    final deltaPx = (pos.pixels - _lastScrollPixels).abs();
+    _lastScrollPixels = pos.pixels;
+    _lastScrollTime = now;
+
+    if (dtMs > 0 && (deltaPx / dtMs) > 0.65) {
+      if (!_isFastScrollingNotifier.value) {
+        _isFastScrollingNotifier.value = true;
+      }
+      Future.delayed(const Duration(milliseconds: 850), () {
+        if (mounted && DateTime.now().difference(_lastScrollTime).inMilliseconds >= 800) {
+          _isFastScrollingNotifier.value = false;
+        }
+      });
+    }
+
     if (QuranAudioService.instance.isPlaying.value &&
         QuranAudioService.instance.currentSurahId.value == _currentSurah.id) {
       return;
     }
-    if (_scrollController.hasClients) {
-      final pos = _scrollController.position;
-      if (pos.maxScrollExtent > 0) {
-        final ratio = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
-        final estIdx = (ratio * (_verses.length - 1)).round().clamp(0, _verses.length - 1);
-        final estVerse = _verses[estIdx].verseNumber;
-        if (_focusedVerseNotifier.value != estVerse) {
-          _focusedVerseNotifier.value = estVerse;
+
+    int? visibleVerse;
+    double bestTop = double.infinity;
+    for (final entry in _verseKeys.entries) {
+      final ctx = entry.value.currentContext;
+      if (ctx != null) {
+        final box = ctx.findRenderObject() as RenderBox?;
+        if (box != null && box.hasSize) {
+          final dy = box.localToGlobal(Offset.zero).dy;
+          if (dy >= 40 && dy < bestTop) {
+            bestTop = dy;
+            visibleVerse = entry.key;
+          }
         }
       }
+    }
+
+    if (visibleVerse == null) {
+      final ratio = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
+      final estIdx = (ratio * (_verses.length - 1)).round().clamp(0, _verses.length - 1);
+      visibleVerse = _verses[estIdx].verseNumber;
+    }
+
+    if (_focusedVerseNotifier.value != visibleVerse) {
+      _focusedVerseNotifier.value = visibleVerse;
     }
   }
 
@@ -763,6 +801,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     QuranAudioService.instance.currentVerse.removeListener(_onAudioVerseChanged);
     AppLang.currentCode.removeListener(_onAppLanguageChanged);
     _focusedVerseNotifier.dispose();
+    _isFastScrollingNotifier.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -1034,17 +1073,32 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         backgroundColor: Color.lerp(primary, Colors.black, 0.18)!,
         foregroundColor: Colors.white,
         titleSpacing: 0,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_currentSurah.nameLatin, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5, color: Colors.white)),
-          ValueListenableBuilder<int>(
-            valueListenable: _focusedVerseNotifier,
-            builder: (_, focusedNum, __) {
-              if (_verses.isEmpty) return const SizedBox.shrink();
-              final focusedVerseObj = _verses.firstWhere((v) => v.verseNumber == focusedNum, orElse: () => _verses.first);
-              return Text('${AppLang.t('page')} ${focusedVerseObj.page} • ${AppLang.t('juz')} ${focusedVerseObj.juz}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white70));
-            },
-          ),
-        ]),
+        title: InkWell(
+          onTap: _showJumpToDialog,
+          borderRadius: BorderRadius.circular(8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_currentSurah.nameLatin, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5, color: Colors.white)),
+            ValueListenableBuilder<bool>(
+              valueListenable: _isFastScrollingNotifier,
+              builder: (_, isFast, __) => ValueListenableBuilder<int>(
+                valueListenable: _focusedVerseNotifier,
+                builder: (_, focusedNum, __) {
+                  if (_verses.isEmpty) return const SizedBox.shrink();
+                  final focusedVerseObj = _verses.firstWhere((v) => v.verseNumber == focusedNum, orElse: () => _verses.first);
+                  final subText = isFast
+                      ? '${AppLang.t('verses')} ${focusedVerseObj.verseNumber} / ${_currentSurah.totalVerses} • ${AppLang.t('juz')} ${focusedVerseObj.juz}'
+                      : '${AppLang.t('page')} ${focusedVerseObj.page} • ${AppLang.t('juz')} ${focusedVerseObj.juz}';
+                  return Text(
+                    subText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, fontWeight: isFast ? FontWeight.bold : FontWeight.normal, color: isFast ? Colors.amberAccent : Colors.white70),
+                  );
+                },
+              ),
+            ),
+          ]),
+        ),
         actions: [
           InkWell(
             onTap: _showLanguageDialog,
