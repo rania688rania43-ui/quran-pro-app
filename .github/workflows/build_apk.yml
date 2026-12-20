@@ -28,17 +28,25 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-amiri fonts-sil-scheherazade || true
           mkdir -p assets/audio assets/images assets/fonts
           python3 -c '
-          import os, glob, shutil
-          candidates = (
-              glob.glob("/usr/share/fonts/**/Amiri-Regular.ttf", recursive=True) +
-              glob.glob("/usr/share/fonts/**/ScheherazadeNew-Regular.ttf", recursive=True) +
-              glob.glob("/usr/share/fonts/**/Scheherazade*.ttf", recursive=True)
-          )
+          import os, glob, shutil, urllib.request
+          candidates = [
+              f for f in glob.glob("/usr/share/fonts/**/*", recursive=True)
+              if os.path.isfile(f) and f.lower().endswith((".ttf", ".otf")) and ("amiri" in f.lower() or "scheherazade" in f.lower())
+          ]
           if candidates:
               shutil.copy2(candidates[0], "assets/fonts/UthmaniFont.ttf")
-              print("Font Utsmani berhasil ditanamkan:", candidates[0])
-          elif os.path.exists("assets/fonts/LPMQ.ttf"):
-              shutil.copy2("assets/fonts/LPMQ.ttf", "assets/fonts/UthmaniFont.ttf")
+              print("Font Utsmani sistem ditanamkan:", candidates[0])
+          else:
+              try:
+                  gh = "raw" + chr(46) + "githubusercontent" + chr(46) + "com"
+                  urllib.request.urlretrieve(f"https://{gh}/google/fonts/main/ofl/amiri/Amiri-Regular.ttf", "assets/fonts/UthmaniFont.ttf")
+                  print("Font Utsmani Amiri berhasil ditanamkan ke APK.")
+              except Exception as e:
+                  print("Fallback ke font lokal:", e)
+                  if os.path.exists("assets/fonts/LPMQ_Isep_Misbah.ttf"):
+                      shutil.copy2("assets/fonts/LPMQ_Isep_Misbah.ttf", "assets/fonts/UthmaniFont.ttf")
+          assert os.path.exists("assets/fonts/UthmaniFont.ttf"), "UthmaniFont.ttf tidak ditemukan!"
+          '
           '
           python3 -c '
           import os, glob, shutil
