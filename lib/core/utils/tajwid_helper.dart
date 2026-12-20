@@ -98,6 +98,7 @@ class TajwidHelper {
       {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|[\u064C-\u0651\u0656\u0657]{0,2}(?=$|[\u2009\u06D6-\u06D8\u06DA-\u06DC]))')},
     ];
 
+    final stopWaqafRe = RegExp(r'[\u0615\u06D7\u06D8\u06DA\u06DB]');
     final charColors = List<Color?>.filled(text.length, null);
     if (enabled) {
       for (final r in rules) {
@@ -106,6 +107,8 @@ class TajwidHelper {
         final col = ruleColors[key]!;
         final re = r['re'] as RegExp;
         for (final m in re.allMatches(text)) {
+          final slice = text.substring(m.start, m.end);
+          if (stopWaqafRe.hasMatch(slice)) continue;
           for (int i = m.start; i < m.end; i++) {
             final cu = text.codeUnitAt(i);
             if (cu == 0x2009 || (cu >= 0x06D6 && cu <= 0x06DC)) continue;
