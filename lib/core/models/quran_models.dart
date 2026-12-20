@@ -35,6 +35,7 @@ class Verse {
   final String textIndopak;
   final String textTajweed;
   final String transliteration;
+  final String transliterationId;
   final String translationId;
 
   Verse({
@@ -47,11 +48,16 @@ class Verse {
     this.textIndopak = '',
     this.textTajweed = '',
     this.transliteration = '',
+    this.transliterationId = '',
     required this.translationId,
   });
 
   factory Verse.fromMap(Map<String, dynamic> map) {
     final uthmani = map['text_uthmani'] ?? '';
+    final intlLatin = map['transliteration'] ?? '';
+    final idLatin = (map['transliteration_id'] != null && map['transliteration_id'].toString().trim().isNotEmpty)
+        ? map['transliteration_id'].toString()
+        : intlLatin;
     return Verse(
       id: map['id'] ?? 0,
       surahId: map['surah_id'] ?? 1,
@@ -61,7 +67,8 @@ class Verse {
       textUthmani: uthmani,
       textIndopak: (map['text_indopak'] != null && map['text_indopak'].toString().isNotEmpty) ? map['text_indopak'] : uthmani,
       textTajweed: (map['text_tajweed'] != null && map['text_tajweed'].toString().isNotEmpty) ? map['text_tajweed'] : uthmani,
-      transliteration: map['transliteration'] ?? '',
+      transliteration: intlLatin,
+      transliterationId: idLatin,
       translationId: map['translation_id'] ?? '',
     );
   }
