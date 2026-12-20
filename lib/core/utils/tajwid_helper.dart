@@ -119,5 +119,251 @@ class TajwidHelper {
     }
     return spans;
   }
-  static String toLatin(String text) => text.replaceAll(RegExp(r'<[^>]*>'), '');
+  static String toLatin(String rawLatin, {String? arabicSource}) {
+    if (arabicSource != null && arabicSource.trim().isNotEmpty) {
+      return _arabicToIndonesianLatin(arabicSource);
+    }
+    return rawLatin
+        .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll('AA', "'a")
+        .replaceAll('ee', 'ii')
+        .replaceAll('oo', 'uu')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+  }
+
+  static String _arabicToIndonesianLatin(String rawArabic) {
+    var s = rawArabic
+        .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll(RegExp(r'[\u0615-\u061E\u06D6-\u06ED\u08D3-\u08EF\u08F3-\u08FF\u06DD\u0660-\u0669\u06F0-\u06F9]'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+
+    s = s
+        .replaceAll('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', 'bismillaahir-rahmaanir-rahiim')
+        .replaceAll('بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ', 'bismillaahir-rahmaanir-rahiim')
+        .replaceAll('اللّٰهُ', 'allaahu')
+        .replaceAll('اللّٰهِ', 'allaahi')
+        .replaceAll('اللّٰهَ', 'allaaha')
+        .replaceAll('ٱللَّهُ', 'allaahu')
+        .replaceAll('ٱللَّهِ', 'allaahi')
+        .replaceAll('ٱللَّهَ', 'allaaha')
+        .replaceAll('لِلّٰهِ', 'lillaahi')
+        .replaceAll('لِلَّهِ', 'lillaahi');
+
+    const mapLetter = <String, String>{
+      'ا': '',
+      'ٱ': '',
+      'أ': "'",
+      'إ': "'",
+      'آ': "'aa",
+      'ؤ': "'",
+      'ئ': "'",
+      'ء': "'",
+      'ب': 'b',
+      'ت': 't',
+      'ث': 'ṡ',
+      'ج': 'j',
+      'ح': 'ḥ',
+      'خ': 'kh',
+      'د': 'd',
+      'ذ': 'ż',
+      'ر': 'r',
+      'ز': 'z',
+      'س': 's',
+      'ش': 'sy',
+      'ص': 'ṣ',
+      'ض': 'ḍ',
+      'ط': 'ṭ',
+      'ظ': 'ẓ',
+      'ع': "'",
+      'غ': 'gh',
+      'ف': 'f',
+      'ق': 'q',
+      'ك': 'k',
+      'ک': 'k',
+      'ل': 'l',
+      'م': 'm',
+      'ن': 'n',
+      'ه': 'h',
+      'ة': 'h',
+      'و': 'w',
+      'ي': 'y',
+      'ى': 'aa',
+      'ی': 'y',
+    };
+
+    const sunLetters = {'ت', 'ث', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ل', 'ن'};
+    const ikhfaChars = {'ت', 'ث', 'ج', 'د', 'ذ', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ف', 'ق', 'ك', 'ک'};
+    const idghamGhunnahChars = {'ي', 'ی', 'ن', 'م', 'و'};
+    const idghamWoChars = {'ل', 'ر'};
+
+    final words = s.split(' ');
+    final outWords = <String>[];
+
+    for (int w = 0; w < words.length; w++) {
+      var word = words[w];
+      if (word.isEmpty) continue;
+      if (RegExp(r'^[a-zA-Z\-\x27]+$').hasMatch(word)) {
+        outWords.add(word);
+        continue;
+      }
+
+      String? nextFirstLetter;
+      if (w + 1 < words.length) {
+        final nw = words[w + 1];
+        for (int k = 0; k < nw.length; k++) {
+          if (mapLetter.containsKey(nw[k]) && nw[k] != 'ا' && nw[k] != 'ٱ') {
+            nextFirstLetter = nw[k];
+            break;
+          }
+        }
+      }
+
+      final buf = StringBuffer();
+      int i = 0;
+      while (i < word.length) {
+        final ch = word[i];
+        if ((ch == 'ا' || ch == 'ٱ') && i == 0 && word.length > 2 && word[1] == 'ل') {
+          int afterLam = 2;
+          while (afterLam < word.length && (word[afterLam] == '\u0652' || word[afterLam] == '\u06E1')) {
+            afterLam++;
+          }
+          final third = afterLam < word.length ? word[afterLam] : '';
+          if (sunLetters.contains(third)) {
+            final assimilated = mapLetter[third] ?? '';
+            buf.write('a$assimilated');
+            i = afterLam;
+            continue;
+          } else {
+            buf.write('al-');
+            i = afterLam;
+            continue;
+          }
+        }
+
+        final base = mapLetter[ch];
+        if (base == null) {
+          i++;
+          continue;
+        }
+
+        bool shadda = false;
+        String? vowel;
+        String? tanwinType;
+        bool sukun = false;
+        bool maddah = false;
+
+        int j = i + 1;
+        while (j < word.length && !mapLetter.containsKey(word[j])) {
+          final d = word[j];
+          if (d == '\u0651') shadda = true;
+          if (d == '\u0652' || d == '\u06E1') sukun = true;
+          if (d == '\u0653' || d == '\u06E4') maddah = true;
+          if (d == '\u064E' || d == '\u0670') vowel = 'a';
+          if (d == '\u0650' || d == '\u0656') vowel = 'i';
+          if (d == '\u064F' || d == '\u0657') vowel = 'u';
+          if (d == '\u064B' || d == '\u08F0') {
+            vowel = 'a';
+            tanwinType = 'an';
+          }
+          if (d == '\u064D' || d == '\u08F2') {
+            vowel = 'i';
+            tanwinType = 'in';
+          }
+          if (d == '\u064C' || d == '\u08F1') {
+            vowel = 'u';
+            tanwinType = 'un';
+          }
+          j++;
+        }
+
+        if ((ch == 'ا' || ch == 'ٱ' || ch == 'ى') && vowel == null && tanwinType == null && !shadda) {
+          i = j;
+          continue;
+        }
+
+        String? nextInWord;
+        if (j < word.length) nextInWord = word[j];
+
+        if (shadda && base.isNotEmpty) {
+          buf.write(base);
+        }
+
+        if (ch == 'ن' && (sukun || (vowel == null && tanwinType == null))) {
+          final target = nextInWord ?? nextFirstLetter;
+          if (target == 'ب') {
+            buf.write('m');
+          } else if (target != null && idghamGhunnahChars.contains(target) && nextInWord == null) {
+            buf.write(mapLetter[target] ?? 'n');
+          } else if (target != null && idghamWoChars.contains(target) && nextInWord == null) {
+            buf.write(mapLetter[target] ?? '');
+          } else if (target != null && ikhfaChars.contains(target)) {
+            buf.write('ng');
+          } else {
+            buf.write('n');
+          }
+          i = j;
+          continue;
+        }
+
+        buf.write(base);
+
+        if (tanwinType != null) {
+          final vChar = tanwinType[0];
+          final target = nextFirstLetter;
+          if (target == 'ب') {
+            buf.write('${vChar}m');
+          } else if (target != null && idghamGhunnahChars.contains(target)) {
+            buf.write('$vChar${mapLetter[target] ?? 'n'}');
+          } else if (target != null && idghamWoChars.contains(target)) {
+            buf.write('$vChar${mapLetter[target] ?? ''}');
+          } else if (target != null && ikhfaChars.contains(target)) {
+            buf.write('${vChar}ng');
+          } else {
+            buf.write(tanwinType);
+          }
+        } else if (vowel != null) {
+          bool isLong = false;
+          if (vowel == 'a' && j < word.length && (word[j] == 'ا' || word[j] == 'ى')) {
+            final afterA = (j + 1 < word.length) ? word[j + 1] : '';
+            if (!mapLetter.containsKey(afterA) && afterA != '\u0652' && afterA != '\u06E1') {
+              isLong = true;
+              j++;
+            }
+          } else if (vowel == 'i' && j < word.length && (word[j] == 'ي' || word[j] == 'ی')) {
+            final afterY = (j + 1 < word.length) ? word[j + 1] : '';
+            if (afterY == '\u0652' || afterY == '\u06E1' || !mapLetter.containsKey(afterY)) {
+              isLong = true;
+              j++;
+              if (j < word.length && (word[j] == '\u0652' || word[j] == '\u06E1')) j++;
+            }
+          } else if (vowel == 'u' && j < word.length && word[j] == 'و') {
+            final afterW = (j + 1 < word.length) ? word[j + 1] : '';
+            if (afterW == '\u0652' || afterW == '\u06E1' || !mapLetter.containsKey(afterW)) {
+              isLong = true;
+              j++;
+              if (j < word.length && (word[j] == '\u0652' || word[j] == '\u06E1')) j++;
+            }
+          }
+          if (word.substring(i, j).contains('\u0670') || word.substring(i, j).contains('\u0656') || word.substring(i, j).contains('\u0657')) {
+            isLong = true;
+          }
+          buf.write(isLong || maddah ? '$vowel$vowel' : vowel);
+        }
+
+        i = j;
+      }
+
+      var rendered = buf.toString();
+      if (w == words.length - 1) {
+        rendered = rendered
+            .replaceAll(RegExp(r'(an|in|un)$'), '')
+            .replaceAll(RegExp(r'[aiu]$'), '');
+      }
+      if (rendered.isNotEmpty) outWords.add(rendered);
+    }
+
+    return outWords.join(' ').replaceAll(RegExp(r'\s{2,}'), ' ').trim();
+  }
 }
