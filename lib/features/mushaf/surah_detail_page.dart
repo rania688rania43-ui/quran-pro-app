@@ -53,6 +53,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   Timer? _fastScrollHideTimer;
   Offset? _swipeStartPos;
   DateTime? _swipeStartTime;
+  int _slideDirection = 1;
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
   final List<TapGestureRecognizer> _tapRecognizers = [];
@@ -816,27 +817,18 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   }
 
   void _goToNextSurah() {
-    if (_allSurahs.isEmpty) return;
-    if (_currentSurah.id >= 114) {
-      final firstSurah = _allSurahs.firstWhere((s) => s.id == 1, orElse: () => _currentSurah);
-      _loadVerses(firstSurah, targetVerse: 1);
-      return;
-    }
+    if (_allSurahs.isEmpty || _currentSurah.id >= 114) return;
+    _slideDirection = 1;
     final nextSurah = _allSurahs.firstWhere((s) => s.id == _currentSurah.id + 1, orElse: () => _currentSurah);
     _loadVerses(nextSurah, targetVerse: 1);
   }
 
   void _goToPreviousSurah() {
-    if (_allSurahs.isEmpty) return;
-    if (_currentSurah.id <= 1) {
-      final lastSurah = _allSurahs.firstWhere((s) => s.id == 114, orElse: () => _currentSurah);
-      _loadVerses(lastSurah, targetVerse: 1);
-      return;
-    }
+    if (_allSurahs.isEmpty || _currentSurah.id <= 1) return;
+    _slideDirection = -1;
     final prevSurah = _allSurahs.firstWhere((s) => s.id == _currentSurah.id - 1, orElse: () => _currentSurah);
     _loadVerses(prevSurah, targetVerse: 1);
   }
-
   static const List<String> _vocalizedSurahNames = [
     'الْفَاتِحَةِ', 'الْبَقَرَةِ', 'اٰلِ عِمْرٰنَ', 'النِّسَاۤءِ', 'الْمَاۤئِدَةِ', 'الْاَنْعَامِ', 'الْاَعْرَافِ', 'الْاَنْفَالِ', 'التَّوْبَةِ', 'يُوْنُسَ',
     'هُوْدٍ', 'يُوْسُفَ', 'الرَّعْدِ', 'اِبْرٰهِيْمَ', 'الْحِجْرِ', 'النَّحْلِ', 'الْاِسْرَاۤءِ', 'الْكَهْفِ', 'مَرْيَمَ', 'طٰهٰ',
@@ -1182,11 +1174,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           _swipeStartTime = null;
           if (start == null || t0 == null || _isLoading || widget.fromPlaylist) return;
           final dt = DateTime.now().difference(t0).inMilliseconds;
-          if (dt > 450) return;
+          if (dt > 500) return;
           final dx = e.position.dx - start.dx;
           final dy = e.position.dy - start.dy;
           if (dx.abs() >= 85 && dx.abs() > dy.abs() * 2.5) {
-            if (dx < 0) {
+            if (dx > 0) {
               _goToNextSurah();
             } else {
               _goToPreviousSurah();
@@ -1200,7 +1192,23 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 if (notif.overscroll > 45 && notif.metrics.pixels >= notif.metrics.maxScrollExtent - 10) _goToNextSurah();
                 return false;
               },
-              child: ValueListenableBuilder<int>(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 340),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeOutCubic,
+                transitionBuilder: (child, animation) {
+                  final isIncoming = child.key == ValueKey<int>(_currentSurah.id);
+                  final beginOffset = isIncoming
+                      ? Offset(-_slideDirection.toDouble(), 0.0)
+                      : Offset(_slideDirection.toDouble(), 0.0);
+                  return SlideTransition(
+                    position: Tween<Offset>(begin: beginOffset, end: Offset.zero).animate(animation),
+                    child: child,
+                  );
+                },
+                child: KeyedSubtree(
+                  key: ValueKey<int>(_currentSurah.id),
+                  child: ValueListenableBuilder<int>(
           valueListenable: QuranAudioService.instance.currentVerse,
           builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
             valueListenable: QuranAudioService.instance.isPlaying,
@@ -1285,8 +1293,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               );
             },
           ),
+                  ),
+                ),
+              ),
             ),
-          ),
           Positioned(
             left: 18,
             top: 16,
