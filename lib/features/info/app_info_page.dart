@@ -141,7 +141,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
       final match = _products.where((p) => p.id == productId).toList();
       if (match.isNotEmpty) {
         final param = PurchaseParam(productDetails: match.first);
-        await _iap.buyConsumable(purchaseParam: param, autoConsume: true);
+        await _iap.buyNonConsumable(purchaseParam: param);
         return;
       }
     }
@@ -572,7 +572,16 @@ class _AppInfoPageState extends State<AppInfoPage> {
                 ),
                 const Spacer(),
                 InkWell(
-                  onTap: () => _iap.restorePurchases(),
+                  onTap: () async {
+                    await _iap.restorePurchases();
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        duration: const Duration(seconds: 3),
+                        content: Text(isId ? 'Memeriksa riwayat kartu dari akun Google Play...' : 'Restoring card status from store account...'),
+                      ),
+                    );
+                  },
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
