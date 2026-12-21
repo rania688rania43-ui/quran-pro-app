@@ -2,21 +2,10 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-@pragma('vm:entry-point')
-void onMurottalNotificationAction(NotificationResponse details) {
-  final id = details.actionId ?? '';
-  if (id == 'murottal_prev') {
-    QuranAudioService.instance.skipToPrevious();
-  } else if (id == 'murottal_toggle') {
-    QuranAudioService.instance.togglePlayPause();
-  } else if (id == 'murottal_stop') {
-    QuranAudioService.instance.stop();
-  }
-}
 class ReciterOption {
   final String id;
   final String name;
@@ -35,9 +24,8 @@ class PlaylistSegment {
 
 class QuranAudioService extends BaseAudioHandler with SeekHandler {
   static final QuranAudioService instance = QuranAudioService._init();
+  static const MethodChannel _mediaChannel = MethodChannel('com.quranpro.app/murottal_media');
   final AudioPlayer _player = AudioPlayer();
-  final FlutterLocalNotificationsPlugin _mediaNotif = FlutterLocalNotificationsPlugin();
-  bool _mediaNotifReady = false;
 
   static const List<ReciterOption> reciters = [
     ReciterOption(id: 'alafasy', name: 'Mishary Rashid', folder: 'Alafasy_64kbps'),
@@ -93,6 +81,14 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
       iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
     ));
     _player.onPlayerComplete.listen((_) => _handleVerseFinished());
+    _mediaChannel.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'prev': await skipToPrevious(); break;
+        case 'toggle': await togglePlayPause(); break;
+        case 'next': await skipToNext(); break;
+        case 'stop': await stop(); break;
+      }
+    });
   }
 
   @override
@@ -198,65 +194,29 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     downloadStatus.value = null;
   }
 
-  Future<void> _ensureMediaNotifInit() async {
-    if (_mediaNotifReady) return;
-    try {
-      const initSettings = InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        iOS: DarwinInitializationSettings(),
-      );
-      await _mediaNotif.initialize(
-        initSettings,
-        onDidReceiveNotificationResponse: onMurottalNotificationAction,
-        onDidReceiveBackgroundNotificationResponse: onMurottalNotificationAction,
-      );
-      _mediaNotifReady = true;
-    } catch (_) {}
-  }
+  static const List<String> _surahNames = [
+    'Al-Fatihah', 'Al-Baqarah', 'Ali \'Imran', 'An-Nisa\'', 'Al-Ma\'idah', 'Al-An\'am', 'Al-A\'raf', 'Al-Anfal', 'At-Taubah', 'Yunus',
+    'Hud', 'Yusuf', 'Ar-Ra\'d', 'Ibrahim', 'Al-Hijr', 'An-Nahl', 'Al-Isra\'', 'Al-Kahf', 'Maryam', 'Taha',
+    'Al-Anbiya\'', 'Al-Hajj', 'Al-Mu\'minun', 'An-Nur', 'Al-Furqan', 'Asy-Syu\'ara\'', 'An-Naml', 'Al-Qasas', 'Al-\'Ankabut', 'Ar-Rum',
+    'Luqman', 'As-Sajdah', 'Al-Ahzab', 'Saba\'', 'Fatir', 'Yasin', 'As-Saffat', 'Sad', 'Az-Zumar', 'Gafir',
+    'Fussilat', 'Asy-Syura', 'Az-Zukhruf', 'Ad-Dukhan', 'Al-Jasiyah', 'Al-Ahqaf', 'Muhammad', 'Al-Fath', 'Al-Hujurat', 'Qaf',
+    'Az-Zariyat', 'At-Tur', 'An-Najm', 'Al-Qamar', 'Ar-Rahman', 'Al-Waqi\'ah', 'Al-Hadid', 'Al-Mujadalah', 'Al-Hasyr', 'Al-Mumtahanah',
+    'As-Saff', 'Al-Jumu\'ah', 'Al-Munafiqun', 'At-Tagabun', 'At-Talaq', 'At-Tahrim', 'Al-Mulk', 'Al-Qalam', 'Al-Haqqah', 'Al-Ma\'arij',
+    'Nuh', 'Al-Jinn', 'Al-Muzzammil', 'Al-Muddassir', 'Al-Qiyamah', 'Al-Insan', 'Al-Mursalat', 'An-Naba\'', 'An-Nazi\'at', '\'Abasa',
+    'At-Takwir', 'Al-Infitar', 'Al-Mutaffifin', 'Al-Insyiqaq', 'Al-Buruj', 'At-Tariq', 'Al-A\'la', 'Al-Gasyiyah', 'Al-Fajr', 'Al-Balad',
+    'Asy-Syams', 'Al-Lail', 'Ad-Duha', 'Asy-Syarh', 'At-Tin', 'Al-\'Alaq', 'Al-Qadr', 'Al-Bayyinah', 'Az-Zalzalah', 'Al-\'Adiyat',
+    'Al-Qari\'ah', 'At-Takasur', 'Al-\'Asr', 'Al-Humazah', 'Al-Fil', 'Quraisy', 'Al-Ma\'un', 'Al-Kausar', 'Al-Kafirun', 'An-Nasr',
+    'Al-Lahab', 'Al-Ikhlas', 'Al-Falaq', 'An-Nas',
+  ];
 
   Future<void> _updateMediaNotification(int surahId, int verseNumber, bool playing) async {
-    mediaItem.add(MediaItem(
-      id: '$surahId:$verseNumber',
-      album: selectedReciter.value.name,
-      title: 'QS. Surah $surahId : Ayat $verseNumber',
-      artist: selectedReciter.value.name,
-    ));
-    playbackState.add(playbackState.value.copyWith(
-      controls: [
-        MediaControl.skipToPrevious,
-        playing ? MediaControl.pause : MediaControl.play,
-        MediaControl.skipToNext,
-        MediaControl.stop,
-      ],
-      playing: playing,
-      processingState: AudioProcessingState.ready,
-    ));
-
+    final sName = (surahId >= 1 && surahId <= 114) ? _surahNames[surahId - 1] : 'Surah $surahId';
+    final titleStr = 'Qori: ${selectedReciter.value.name}';
+    final subStr = 'QS. $sName: $verseNumber';
+    mediaItem.add(MediaItem(id: '$surahId:$verseNumber', album: selectedReciter.value.name, title: subStr, artist: selectedReciter.value.name));
     if (!Platform.isAndroid) return;
     try {
-      await _ensureMediaNotifInit();
-      final androidDetails = AndroidNotificationDetails(
-        'quran_murottal_player_v1',
-        'Pemutar Murottal Al-Quran',
-        channelDescription: 'Kontrol pemutar murottal di latar belakang',
-        importance: Importance.low,
-        priority: Priority.low,
-        ongoing: playing,
-        onlyAlertOnce: true,
-        showWhen: false,
-        visibility: NotificationVisibility.public,
-        actions: <AndroidNotificationAction>[
-          const AndroidNotificationAction('murottal_prev', 'Prev', showsUserInterface: false, cancelNotification: false),
-          AndroidNotificationAction('murottal_toggle', playing ? 'Pause' : 'Play', showsUserInterface: false, cancelNotification: false),
-          const AndroidNotificationAction('murottal_stop', 'Stop', showsUserInterface: false, cancelNotification: true),
-        ],
-      );
-      await _mediaNotif.show(
-        707,
-        'Qori: ${selectedReciter.value.name}',
-        'QS. Surah $surahId : Ayat $verseNumber',
-        NotificationDetails(android: androidDetails),
-      );
+      await _mediaChannel.invokeMethod('updateMedia', {'title': titleStr, 'subtitle': subStr, 'playing': playing});
     } catch (_) {}
   }
   bool _storageFull = false;
@@ -553,7 +513,7 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     downloadStatus.value = null;
     playbackState.add(playbackState.value.copyWith(playing: false, processingState: AudioProcessingState.idle));
     try {
-      await _mediaNotif.cancel(707);
+      await _mediaChannel.invokeMethod('stopMedia');
     } catch (_) {}
   }
 }
