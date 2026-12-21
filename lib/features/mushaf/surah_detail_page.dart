@@ -1312,18 +1312,29 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 final nextId = pageIdx + 1;
                 if (nextId != _currentSurah.id && _allSurahs.isNotEmpty) {
                   final nextObj = _allSurahs.firstWhere((s) => s.id == nextId, orElse: () => _currentSurah);
-                  _loadVerses(nextObj, targetVerse: 1);
+                  setState(() {
+                    _currentSurah = nextObj;
+                    _isJumping = false;
+                  });
+                  _focusedVerseNotifier.value = 1;
+                  Future.delayed(const Duration(milliseconds: 220), () {
+                    if (mounted && _currentSurah.id == nextId) {
+                      _loadVerses(nextObj, targetVerse: 1, shouldJump: false, showLoader: false);
+                    }
+                  });
                 }
               },
               itemBuilder: (context, pageIdx) {
                 final pageSurahId = pageIdx + 1;
                 return AnimatedBuilder(
                   animation: _pageController,
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: QuranAudioService.instance.currentVerse,
-                    builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
-                      valueListenable: QuranAudioService.instance.isPlaying,
-                      builder: (_, playing, __) => _buildSurahPageBody(pageSurahId, primary, defaultArabicColor, activeVerse, playing, isDark),
+                  child: RepaintBoundary(
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: QuranAudioService.instance.currentVerse,
+                      builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
+                        valueListenable: QuranAudioService.instance.isPlaying,
+                        builder: (_, playing, __) => _buildSurahPageBody(pageSurahId, primary, defaultArabicColor, activeVerse, playing, isDark),
+                      ),
                     ),
                   ),
                   builder: (context, child) {
