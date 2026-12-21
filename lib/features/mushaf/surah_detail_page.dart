@@ -51,6 +51,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   double _lastScrollPixels = 0.0;
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
+  Offset? _swipeStartPos;
+  DateTime? _swipeStartTime;
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
   final List<TapGestureRecognizer> _tapRecognizers = [];
@@ -824,6 +826,17 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     _loadVerses(nextSurah, targetVerse: 1);
   }
 
+  void _goToPreviousSurah() {
+    if (_allSurahs.isEmpty) return;
+    if (_currentSurah.id <= 1) {
+      final lastSurah = _allSurahs.firstWhere((s) => s.id == 114, orElse: () => _currentSurah);
+      _loadVerses(lastSurah, targetVerse: 1);
+      return;
+    }
+    final prevSurah = _allSurahs.firstWhere((s) => s.id == _currentSurah.id - 1, orElse: () => _currentSurah);
+    _loadVerses(prevSurah, targetVerse: 1);
+  }
+
   static const List<String> _vocalizedSurahNames = [
     'الْفَاتِحَةِ', 'الْبَقَرَةِ', 'اٰلِ عِمْرٰنَ', 'النِّسَاۤءِ', 'الْمَاۤئِدَةِ', 'الْاَنْعَامِ', 'الْاَعْرَافِ', 'الْاَنْفَالِ', 'التَّوْبَةِ', 'يُوْنُسَ',
     'هُوْدٍ', 'يُوْسُفَ', 'الرَّعْدِ', 'اِبْرٰهِيْمَ', 'الْحِجْرِ', 'النَّحْلِ', 'الْاِسْرَاۤءِ', 'الْكَهْفِ', 'مَرْيَمَ', 'طٰهٰ',
@@ -1156,14 +1169,38 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.settings_outlined), onPressed: _showReadingSettings),
         ],
       ),
-      body: Stack(
-        children: [
-          NotificationListener<OverscrollNotification>(
-            onNotification: (notif) {
-              if (notif.overscroll > 45 && notif.metrics.pixels >= notif.metrics.maxScrollExtent - 10) _goToNextSurah();
-              return false;
-            },
-            child: ValueListenableBuilder<int>(
+      body: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) {
+          _swipeStartPos = e.position;
+          _swipeStartTime = DateTime.now();
+        },
+        onPointerUp: (e) {
+          final start = _swipeStartPos;
+          final t0 = _swipeStartTime;
+          _swipeStartPos = null;
+          _swipeStartTime = null;
+          if (start == null || t0 == null || _isLoading || widget.fromPlaylist) return;
+          final dt = DateTime.now().difference(t0).inMilliseconds;
+          if (dt > 450) return;
+          final dx = e.position.dx - start.dx;
+          final dy = e.position.dy - start.dy;
+          if (dx.abs() >= 85 && dx.abs() > dy.abs() * 2.5) {
+            if (dx < 0) {
+              _goToNextSurah();
+            } else {
+              _goToPreviousSurah();
+            }
+          }
+        },
+        child: Stack(
+          children: [
+            NotificationListener<OverscrollNotification>(
+              onNotification: (notif) {
+                if (notif.overscroll > 45 && notif.metrics.pixels >= notif.metrics.maxScrollExtent - 10) _goToNextSurah();
+                return false;
+              },
+              child: ValueListenableBuilder<int>(
           valueListenable: QuranAudioService.instance.currentVerse,
           builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
             valueListenable: QuranAudioService.instance.isPlaying,
@@ -1294,9 +1331,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               ),
             ),
           ),
-        ],
+          ],
+        ),
       ),
       bottomNavigationBar: ValueListenableBuilder<bool>(
+
         valueListenable: QuranAudioService.instance.isPlayerVisible,
         builder: (_, visible, __) {
           if (!visible) return const SizedBox.shrink();
