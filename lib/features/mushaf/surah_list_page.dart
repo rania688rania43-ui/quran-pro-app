@@ -888,7 +888,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                                           padding: const EdgeInsets.all(6),
                                           child: isDownloading
                                               ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: primary))
-                                              : Icon(isDone ? Icons.check_circle_rounded : Icons.download_for_offline_outlined, size: 21, color: isDone ? Colors.greenAccent.shade400 : Colors.grey[500]),
+                                              : Icon(isDone ? Icons.check_circle_rounded : Icons.download_for_offline_outlined, size: 21, color: isDone ? const Color(0xFF7D9473) : Colors.grey[500]),
                                         ),
                                       ),
                                     ]),
