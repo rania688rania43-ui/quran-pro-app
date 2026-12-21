@@ -839,16 +839,17 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         .trim();
   }
 
-  static const List<List<int>> _juzStarts = [, [2, 142], [2, 253], [3, 93], [4, 24], [4, 148], [5, 82], [6, 111], [7, 88], [8, 41],
-, [11, 6], [12, 53], [15, 1], [17, 1], [18, 75], [21, 1], [23, 1], [25, 21], [27, 56],
-, [33, 31], [36, 28], [39, 32], [41, 47], [46, 1], [51, 31], [58, 1], [67, 1], [78, 1],
+  static const List<int> _juzPairs = <int>[
+    1, 1, 2, 142, 2, 253, 3, 93, 4, 24, 4, 148, 5, 82, 6, 111, 7, 88, 8, 41,
+    9, 93, 11, 6, 12, 53, 15, 1, 17, 1, 18, 75, 21, 1, 23, 1, 25, 21, 27, 56,
+    29, 46, 33, 31, 36, 28, 39, 32, 41, 47, 46, 1, 51, 31, 58, 1, 67, 1, 78, 1,
   ];
 
   int _getAccurateJuz(int surahId, int verseNum) {
     int juz = 1;
-    for (int i = 0; i < _juzStarts.length; i++) {
-      final s = _juzStarts[i][0];
-      final v = _juzStarts[i][1];
+    for (int i = 0; i < 30; i++) {
+      final s = _juzPairs[i * 2];
+      final v = _juzPairs[i * 2 + 1];
       if (surahId > s || (surahId == s && verseNum >= v)) {
         juz = i + 1;
       } else {
@@ -857,7 +858,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     }
     return juz;
   }
-
   String _toArabicDigits(int n) {
     const ar = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
     return n.toString().split('').map((c) => ar[int.parse(c)]).join();
