@@ -1252,6 +1252,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           if (widget.onToggleTheme != null) IconButton(visualDensity: VisualDensity.compact, icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined), onPressed: widget.onToggleTheme),
           IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.settings_outlined), onPressed: _showReadingSettings),
         ],
+      ),
       body: Stack(
         children: [
           NotificationListener<OverscrollNotification>(
