@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,6 +49,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   bool _isJumping = false;
   double _lastScrollPixels = 0.0;
   DateTime _lastScrollTime = DateTime.now();
+  Timer? _fastScrollHideTimer;
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
   final List<TapGestureRecognizer> _tapRecognizers = [];
@@ -102,12 +104,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     _lastScrollPixels = pos.pixels;
     _lastScrollTime = now;
 
-    if (dtMs > 0 && (deltaPx / dtMs) > 0.65) {
+    if (dtMs > 0 && (deltaPx / dtMs) > 0.55) {
       if (!_isFastScrollingNotifier.value) {
         _isFastScrollingNotifier.value = true;
       }
-      Future.delayed(const Duration(milliseconds: 850), () {
-        if (mounted && DateTime.now().difference(_lastScrollTime).inMilliseconds >= 800) {
+      _fastScrollHideTimer?.cancel();
+      _fastScrollHideTimer = Timer(const Duration(milliseconds: 650), () {
+        if (mounted) {
           _isFastScrollingNotifier.value = false;
         }
       });
@@ -800,6 +803,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     QuranAudioService.instance.currentSurahId.removeListener(_onAudioSurahChanged);
     QuranAudioService.instance.currentVerse.removeListener(_onAudioVerseChanged);
     AppLang.currentCode.removeListener(_onAppLanguageChanged);
+    _fastScrollHideTimer?.cancel();
     _focusedVerseNotifier.dispose();
     _isFastScrollingNotifier.dispose();
     _scrollController.dispose();
@@ -922,9 +926,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       decoration: BoxDecoration(
-        color: primary.withOpacity(isDark ? 0.22 : 0.08),
+        color: isDark ? const Color(0xFF1A1A1A) : primary.withOpacity(0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: primary.withOpacity(isDark ? 0.35 : 0.16), width: 1),
+        border: Border.all(color: isDark ? Colors.white12 : primary.withOpacity(0.16), width: 1),
       ),
       child: Column(children: [
         Text(
@@ -1090,7 +1094,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Color.lerp(primary, Colors.black, 0.18)!,
+        backgroundColor: isDark ? const Color(0xFF141414) : Color.lerp(primary, Colors.black, 0.18)!,
         foregroundColor: Colors.white,
         titleSpacing: 0,
         title: InkWell(
@@ -1123,7 +1127,34 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               child: Text(AppLang.currentCode.value.toUpperCase(), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white)),
             ),
           ),
-          IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.alt_route_rounded), onPressed: _showJumpToDialog),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.palette_outlined, size: 20),
+            onPressed: () {
+              final code = AppLang.currentCode.value;
+              if (isDark) {
+                final infoTitle = (code == 'id' || code == 'ms') ? 'Mode Malam Aktif' : 'Dark Mode Active';
+                final infoBody = (code == 'id' || code == 'ms')
+                    ? 'Mode Malam hanya menggunakan 1 tema gelap (Hitam, Abu-abu & Putih Terang) agar nyaman di mata. Nonaktifkan Mode Malam untuk memilih warna tema lainnya.'
+                    : 'Dark Mode uses a single dark monochrome theme for eye comfort. Turn off Dark Mode to choose other theme colors.';
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    title: Row(children: [
+                      const Icon(Icons.dark_mode_rounded, color: Colors.white, size: 21),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(infoTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+                    ]),
+                    content: Text(infoBody, style: const TextStyle(fontSize: 13.5, height: 1.45)),
+                    actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close')))],
+                  ),
+                );
+              } else {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const TajwidSettingsPage())).then((_) => setState(() {}));
+              }
+            },
+          ),
           IconButton(
             visualDensity: VisualDensity.compact,
             icon: Icon(_isPageMode ? Icons.view_agenda_outlined : Icons.auto_stories_outlined),
@@ -1190,11 +1221,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                         decoration: BoxDecoration(color: rowBg, border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.18)))),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Row(children: [
-                            CircleAvatar(radius: 15, backgroundColor: isThisVerseActive ? primary : (isDark ? const Color(0xFF283024) : primary.withOpacity(0.12)), child: Text('${verse.verseNumber}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isThisVerseActive ? Colors.white : (isDark ? const Color(0xFFDCE6D0) : primary)))),
+                            CircleAvatar(radius: 15, backgroundColor: isThisVerseActive ? (isDark ? const Color(0xFF3A3A3A) : primary) : (isDark ? const Color(0xFF242424) : primary.withOpacity(0.12)), child: Text('${verse.verseNumber}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isThisVerseActive ? Colors.white : (isDark ? const Color(0xFFF5F5F5) : primary)))),
                             const SizedBox(width: 4),
-                            IconButton(icon: Icon(isThisVersePlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_outline_rounded, color: isDark ? const Color(0xFFB5C79F) : primary, size: 28), onPressed: () { if (isThisVerseActive) { QuranAudioService.instance.togglePlayPause(); } else { QuranAudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber); } }),
+                            IconButton(icon: Icon(isThisVersePlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_outline_rounded, color: isDark ? const Color(0xFFE0E0E0) : primary, size: 28), onPressed: () { if (isThisVerseActive) { QuranAudioService.instance.togglePlayPause(); } else { QuranAudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber); } }),
                             const Spacer(),
-                            if (isLastRead) Padding(padding: const EdgeInsets.only(right: 4), child: Icon(Icons.push_pin_rounded, color: isDark ? const Color(0xFFB5C79F) : primary, size: 20)),
+                            if (isLastRead) Padding(padding: const EdgeInsets.only(right: 4), child: Icon(Icons.push_pin_rounded, color: isDark ? const Color(0xFFE0E0E0) : primary, size: 20)),
                             if (isBookmarked) IconButton(icon: const Icon(Icons.bookmark, color: Colors.orange), onPressed: () => _toggleBookmark(verse.verseNumber)),
                           ]),
                           const SizedBox(height: 8),
@@ -1203,7 +1234,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                             final langCode = AppLang.currentCode.value;
                             final latinSrc = (langCode == 'id' || langCode == 'ms') ? verse.transliterationId : verse.transliteration;
                             if (!_showLatin || latinSrc.isEmpty) return const SizedBox.shrink();
-                            return Padding(padding: const EdgeInsets.only(top: 10), child: Text(TajwidHelper.toLatin(latinSrc), style: TextStyle(fontSize: 14, color: isDark ? const Color(0xFFB5C79F) : primary, height: 1.45)));
+                            return Padding(padding: const EdgeInsets.only(top: 10), child: Text(TajwidHelper.toLatin(latinSrc), style: TextStyle(fontSize: 14, color: isDark ? const Color(0xFFD6D6D6) : primary, height: 1.45)));
                           }),
                           if (_showTranslation) ...[const SizedBox(height: 10), Text(_cleanTranslation(verse.translationId), style: const TextStyle(fontSize: 15.5, height: 1.55))],
                         ]),
@@ -1233,10 +1264,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                       height: 30,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: isDark ? const Color(0xFF283024) : primary,
+                        color: isDark ? const Color(0xFF2C2C2C) : primary,
+                        border: isDark ? Border.all(color: Colors.white24, width: 1) : null,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.22),
+                            color: Colors.black.withOpacity(0.28),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -1250,7 +1282,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                         style: TextStyle(
                           fontSize: focusedNum >= 100 ? 10.5 : 12,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? const Color(0xFFDCE6D0) : Colors.white,
+                          color: Colors.white,
                         ),
                       ),
                     ),
