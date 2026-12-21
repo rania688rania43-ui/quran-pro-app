@@ -839,6 +839,25 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         .trim();
   }
 
+  static const List<List<int>> _juzStarts = [, [2, 142], [2, 253], [3, 93], [4, 24], [4, 148], [5, 82], [6, 111], [7, 88], [8, 41],
+, [11, 6], [12, 53], [15, 1], [17, 1], [18, 75], [21, 1], [23, 1], [25, 21], [27, 56],
+, [33, 31], [36, 28], [39, 32], [41, 47], [46, 1], [51, 31], [58, 1], [67, 1], [78, 1],
+  ];
+
+  int _getAccurateJuz(int surahId, int verseNum) {
+    int juz = 1;
+    for (int i = 0; i < _juzStarts.length; i++) {
+      final s = _juzStarts[i][0];
+      final v = _juzStarts[i][1];
+      if (surahId > s || (surahId == s && verseNum >= v)) {
+        juz = i + 1;
+      } else {
+        break;
+      }
+    }
+    return juz;
+  }
+
   String _toArabicDigits(int n) {
     const ar = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
     return n.toString().split('').map((c) => ar[int.parse(c)]).join();
@@ -1079,24 +1098,17 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           borderRadius: BorderRadius.circular(8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_currentSurah.nameLatin, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5, color: Colors.white)),
-            ValueListenableBuilder<bool>(
-              valueListenable: _isFastScrollingNotifier,
-              builder: (_, isFast, __) => ValueListenableBuilder<int>(
-                valueListenable: _focusedVerseNotifier,
-                builder: (_, focusedNum, __) {
-                  if (_verses.isEmpty) return const SizedBox.shrink();
-                  final focusedVerseObj = _verses.firstWhere((v) => v.verseNumber == focusedNum, orElse: () => _verses.first);
-                  final subText = isFast
-                      ? '${AppLang.t('verses')} ${focusedVerseObj.verseNumber} / ${_currentSurah.totalVerses} • ${AppLang.t('juz')} ${focusedVerseObj.juz}'
-                      : '${AppLang.t('page')} ${focusedVerseObj.page} • ${AppLang.t('juz')} ${focusedVerseObj.juz}';
-                  return Text(
-                    subText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, fontWeight: isFast ? FontWeight.bold : FontWeight.normal, color: isFast ? Colors.amberAccent : Colors.white70),
-                  );
-                },
-              ),
+            ValueListenableBuilder<int>(
+              valueListenable: _focusedVerseNotifier,
+              builder: (_, focusedNum, __) {
+                final juzNum = _getAccurateJuz(_currentSurah.id, focusedNum);
+                return Text(
+                  '${AppLang.t('juz')} $juzNum',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: Colors.white70),
+                );
+              },
             ),
           ]),
         ),
@@ -1131,12 +1143,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.settings_outlined), onPressed: _showReadingSettings),
         ],
       ),
-      body: NotificationListener<OverscrollNotification>(
-        onNotification: (notif) {
-          if (notif.overscroll > 45 && notif.metrics.pixels >= notif.metrics.maxScrollExtent - 10) _goToNextSurah();
-          return false;
-        },
-        child: ValueListenableBuilder<int>(
+      body: Stack(
+        children: [
+          NotificationListener<OverscrollNotification>(
+            onNotification: (notif) {
+              if (notif.overscroll > 45 && notif.metrics.pixels >= notif.metrics.maxScrollExtent - 10) _goToNextSurah();
+              return false;
+            },
+            child: ValueListenableBuilder<int>(
           valueListenable: QuranAudioService.instance.currentVerse,
           builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
             valueListenable: QuranAudioService.instance.isPlaying,
@@ -1200,7 +1214,52 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               );
             },
           ),
-        ),
+            ),
+          ),
+          Positioned(
+            left: 18,
+            top: 16,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _isFastScrollingNotifier,
+              builder: (_, isFast, __) => IgnorePointer(
+                ignoring: !isFast,
+                child: AnimatedOpacity(
+                  opacity: isFast ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 180),
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _focusedVerseNotifier,
+                    builder: (_, focusedNum, __) => Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isDark ? const Color(0xFF283024) : primary,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.22),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$focusedNum',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: focusedNum >= 100 ? 10.5 : 12,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? const Color(0xFFDCE6D0) : Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: ValueListenableBuilder<bool>(
         valueListenable: QuranAudioService.instance.isPlayerVisible,
