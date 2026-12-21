@@ -28,7 +28,7 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   static const List<ReciterOption> reciters = [
     ReciterOption(id: 'alafasy', name: 'Mishary Rashid', folder: 'Alafasy_64kbps'),
     ReciterOption(id: 'sudais', name: 'Abdul Rahman Al-Sudais', folder: 'Abdurrahmaan_As-Sudais_64kbps'),
-    ReciterOption(id: 'muaiqly', name: 'Maher Al-Muaiqly', folder: 'MaherAlMuaiqly64kbps'),
+    ReciterOption(id: 'muaiqly', name: 'Maher Al-Muaiqly', folder: 'Maher_AlMuaiqly_64kbps'),
     ReciterOption(id: 'ghamdi', name: 'Saad Al-Ghamdi', folder: 'Ghamadi_40kbps'),
     ReciterOption(id: 'husary', name: 'Mahmoud Khalil Al-Husary', folder: 'Husary_64kbps'),
     ReciterOption(id: 'rifai', name: 'Hani Ar-Rifai', folder: 'Hani_Rifai_64kbps'),
@@ -75,7 +75,7 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     _loadReciterPref();
     _player.setPlayerMode(PlayerMode.mediaPlayer);
     _player.setAudioContext(AudioContext(
-      android: const AudioContextAndroid(isSpeakerphoneOn: false, stayAwake: true, contentType: AndroidContentType.music, usageType: AndroidUsageType.media, audioFocus: AndroidAudioFocus.none),
+      android: const AudioContextAndroid(isSpeakerphoneOn: false, stayAwake: true, contentType: AndroidContentType.music, usageType: AndroidUsageType.media, audioFocus: AndroidAudioFocus.gain),
       iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
     ));
     _player.onPlayerComplete.listen((_) => _handleVerseFinished());
