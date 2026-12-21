@@ -576,6 +576,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
     final activeTitle = QuranAudioService.instance.activePlaylistTitle.value;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final bannerBg = isDark ? const Color(0xFF1C1C1C) : primary;
+    final btnTextCol = isDark ? const Color(0xFF111111) : primary;
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
@@ -583,8 +585,9 @@ class _PlaylistPageState extends State<PlaylistPage> {
           width: double.infinity,
           height: 122,
           decoration: BoxDecoration(
-            color: primary,
+            color: bannerBg,
             borderRadius: BorderRadius.circular(16),
+            border: isDark ? Border.all(color: Colors.white12, width: 1) : null,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
@@ -612,7 +615,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                        child: Text(AppLang.t('create_btn'), style: TextStyle(color: primary, fontSize: 11, fontWeight: FontWeight.bold)),
+                        child: Text(AppLang.t('create_btn'), style: TextStyle(color: btnTextCol, fontSize: 11, fontWeight: FontWeight.bold)),
                       ),
                     ),
                   ]),
