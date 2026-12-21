@@ -556,3 +556,4 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
       await _mediaNotif.cancel(707);
     } catch (_) {}
   }
+}
