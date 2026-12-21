@@ -1526,8 +1526,8 @@ class _StrongHorizontalPagePhysics extends PageScrollPhysics {
   }
 
   @override
-  double? get dragStartDistanceMotionThreshold => 46.0;
+  double? get dragStartDistanceMotionThreshold => 22.0;
 
   @override
-  double get minFlingDistance => 48.0;
+  double get minFlingDistance => 24.0;
 }
