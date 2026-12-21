@@ -62,6 +62,7 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
         config: const AudioServiceConfig(
           androidNotificationChannelId: 'com.quranpro.app.channel.audio',
           androidNotificationChannelName: 'Pemutar Murottal Al-Quran',
+          androidNotificationIcon: 'mipmap/ic_launcher',
           androidNotificationOngoing: true,
         ),
       ).timeout(const Duration(seconds: 4));
