@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1301,8 +1302,29 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Row(children: [
                             CircleAvatar(radius: 15, backgroundColor: isThisVerseActive ? (isDark ? const Color(0xFF3A3A3A) : primary) : (isDark ? const Color(0xFF242424) : primary.withOpacity(0.12)), child: Text('${verse.verseNumber}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isThisVerseActive ? Colors.white : (isDark ? const Color(0xFFF5F5F5) : primary)))),
-                            const SizedBox(width: 4),
-                            IconButton(icon: Icon(isThisVersePlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_outline_rounded, color: isDark ? const Color(0xFFE0E0E0) : primary, size: 28), onPressed: () { if (isThisVerseActive) { QuranAudioService.instance.togglePlayPause(); } else { QuranAudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber); } }),
+                            const SizedBox(width: 8),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: () {
+                                if (isThisVerseActive) {
+                                  QuranAudioService.instance.togglePlayPause();
+                                } else {
+                                  QuranAudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber);
+                                }
+                              },
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: isThisVerseActive ? (isDark ? const Color(0xFF3A3A3A) : primary) : (isDark ? const Color(0xFF242424) : primary.withOpacity(0.12)),
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: isThisVerseActive
+                                    ? _VerseEqualizerBars(isPlaying: isThisVersePlaying, color: Colors.white)
+                                    : Icon(Icons.play_arrow_rounded, color: isDark ? const Color(0xFFE0E0E0) : primary, size: 21),
+                              ),
+                            ),
                             const Spacer(),
                             if (isLastRead) Padding(padding: const EdgeInsets.only(right: 4), child: Icon(Icons.push_pin_rounded, color: isDark ? const Color(0xFFE0E0E0) : primary, size: 20)),
                             if (isBookmarked) IconButton(icon: const Icon(Icons.bookmark, color: Colors.orange), onPressed: () => _toggleBookmark(verse.verseNumber)),
@@ -1415,6 +1437,67 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           );
         },
       ),
+    );
+  }
+}
+class _VerseEqualizerBars extends StatefulWidget {
+  final bool isPlaying;
+  final Color color;
+  const _VerseEqualizerBars({required this.isPlaying, required this.color});
+
+  @override
+  State<_VerseEqualizerBars> createState() => _VerseEqualizerBarsState();
+}
+
+class _VerseEqualizerBarsState extends State<_VerseEqualizerBars> with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+    if (widget.isPlaying) _ctrl.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _VerseEqualizerBars oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isPlaying && !_ctrl.isAnimating) {
+      _ctrl.repeat();
+    } else if (!widget.isPlaying && _ctrl.isAnimating) {
+      _ctrl.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, __) {
+        final t = _ctrl.value * 2 * math.pi;
+        final h1 = widget.isPlaying ? 5.5 + 8.0 * ((math.sin(t) + 1) / 2) : 6.5;
+        final h2 = widget.isPlaying ? 5.5 + 8.0 * ((math.sin(t + 2.1) + 1) / 2) : 11.0;
+        final h3 = widget.isPlaying ? 5.5 + 8.0 * ((math.sin(t + 4.2) + 1) / 2) : 8.5;
+        return SizedBox(
+          width: 16,
+          height: 16,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(width: 2.8, height: h1, decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2))),
+              Container(width: 2.8, height: h2, decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2))),
+              Container(width: 2.8, height: h3, decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2))),
+            ],
+          ),
+        );
+      },
     );
   }
 }
