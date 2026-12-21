@@ -312,7 +312,28 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   }
 
   void _showColorThemeDialog() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final code = AppLang.currentCode.value;
+    if (isDark) {
+      final infoTitle = (code == 'id' || code == 'ms') ? 'Mode Malam Aktif' : 'Dark Mode Active';
+      final infoBody = (code == 'id' || code == 'ms')
+          ? 'Mode Malam hanya menggunakan 1 tema gelap (Hitam, Abu-abu & Putih Terang) agar nyaman di mata. Nonaktifkan Mode Malam untuk memilih warna tema lainnya.'
+          : 'Dark Mode uses a single dark monochrome theme for eye comfort. Turn off Dark Mode to choose other theme colors.';
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Row(children: [
+            const Icon(Icons.dark_mode_rounded, color: Colors.white, size: 21),
+            const SizedBox(width: 8),
+            Expanded(child: Text(infoTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+          ]),
+          content: Text(infoBody, style: const TextStyle(fontSize: 13.5, height: 1.45)),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close')))],
+        ),
+      );
+      return;
+    }
     final title = (code == 'id' || code == 'ms') ? 'Pilih Warna Tema' : 'Select Theme Color';
     showDialog(
       context: context,
@@ -426,7 +447,9 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     );
   }
 
-  Widget _buildLastReadBanner(Color brand) {
+  Widget _buildLastReadBanner(Color brand, bool isDark) {
+    final bannerBg = isDark ? const Color(0xFF1C1C1C) : brand;
+    final btnTextCol = isDark ? const Color(0xFF111111) : brand;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
       child: InkWell(
@@ -437,8 +460,9 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
           height: 122,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
           decoration: BoxDecoration(
-            color: brand,
+            color: bannerBg,
             borderRadius: BorderRadius.circular(16),
+            border: isDark ? Border.all(color: Colors.white12, width: 1) : null,
           ),
           child: Row(children: [
             Expanded(
@@ -467,7 +491,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-              child: Text(AppLang.t('continue_read'), style: TextStyle(color: brand, fontSize: 11.5, fontWeight: FontWeight.bold)),
+              child: Text(AppLang.t('continue_read'), style: TextStyle(color: btnTextCol, fontSize: 11.5, fontWeight: FontWeight.bold)),
             ),
           ]),
         ),
@@ -607,8 +631,9 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   }
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
-    final frameColor = QuranTheme.darkerFrame(primary);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = isDark ? const Color(0xFFEAEAEA) : Theme.of(context).primaryColor;
+    final frameColor = isDark ? const Color(0xFF141414) : QuranTheme.darkerFrame(primary);
     final filteredSurahs = _surahQuery.isEmpty
         ? _surahs
         : _surahs.where((s) => _matchesSmartSurah(s, _surahQuery)).toList();
@@ -776,7 +801,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                     );
                   },
                 ),
-            if (!_showSurahFilter && _bottomNavIndex == 1) _buildLastReadBanner(primary),
+            if (!_showSurahFilter && _bottomNavIndex == 1) _buildLastReadBanner(primary, isDark),
             if (_bottomNavIndex == 1) ...[
                   SizedBox(
                     height: 36,
@@ -848,13 +873,13 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                                     contentPadding: const EdgeInsets.only(left: 12, right: 6),
                                     leading: CircleAvatar(
                                       radius: 17,
-                                      backgroundColor: primary.withOpacity(0.1),
-                                      child: Text('${surah.id}', style: TextStyle(color: primary, fontWeight: FontWeight.bold, fontSize: 12)),
+                                      backgroundColor: isDark ? const Color(0xFF242424) : primary.withOpacity(0.1),
+                                      child: Text('${surah.id}', style: TextStyle(color: isDark ? const Color(0xFFF2F2F2) : primary, fontWeight: FontWeight.bold, fontSize: 12)),
                                     ),
                                     title: Text(surah.nameLatin, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                                     subtitle: Text('${surah.revelationPlace.toUpperCase()} • ${surah.totalVerses} ${AppLang.t('verses').toUpperCase()}', style: const TextStyle(fontSize: 11)),
                                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                                      Text(vocalizedName, style: TextStyle(fontFamily: 'LPMQ', fontSize: 20, fontWeight: FontWeight.w500, color: primary)),
+                                      Text(vocalizedName, style: TextStyle(fontFamily: 'LPMQ', fontSize: 20, fontWeight: FontWeight.w500, color: isDark ? const Color(0xFFF2EFE9) : primary)),
                                       const SizedBox(width: 8),
                                       InkWell(
                                         borderRadius: BorderRadius.circular(20),
@@ -863,7 +888,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                                           padding: const EdgeInsets.all(6),
                                           child: isDownloading
                                               ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: primary))
-                                              : Icon(isDone ? Icons.check_circle_rounded : Icons.download_for_offline_outlined, size: 21, color: isDone ? Colors.green : Colors.grey[600]),
+                                              : Icon(isDone ? Icons.check_circle_rounded : Icons.download_for_offline_outlined, size: 21, color: isDone ? Colors.greenAccent.shade400 : Colors.grey[500]),
                                         ),
                                       ),
                                     ]),
