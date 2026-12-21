@@ -86,6 +86,10 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
   Future<void> _cycleTheme() async {
     final nextIndex = _themeModeIndex == 1 ? 0 : (_themeModeIndex == 0 ? 2 : 1);
     setState(() => _themeModeIndex = nextIndex);
+    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+      systemNavigationBarColor: nextIndex == 2 ? const Color(0xFF141414) : QuranTheme.darkerFrame(QuranTheme.primaryNotifier.value),
+      systemNavigationBarIconBrightness: Brightness.light,
+    ));
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('theme_mode_index', nextIndex);
   }
