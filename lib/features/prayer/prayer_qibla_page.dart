@@ -476,10 +476,13 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
     final elapsed = _now.difference(activeStart);
     final remaining = nextStart.difference(_now);
     final isFirstHalf = elapsed.inSeconds < (totalSpan.inSeconds ~/ 2);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final brand = Theme.of(context).primaryColor;
+    final bannerBg = isDark ? const Color(0xFF1C1C1C) : brand;
+    final darkBtnFg = isDark ? const Color(0xFF111111) : brand;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
-        systemNavigationBarColor: brand,
+        systemNavigationBarColor: isDark ? const Color(0xFF141414) : brand,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Stack(
@@ -490,7 +493,9 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [brand, Color.lerp(brand, Colors.black, 0.28)!],
+                colors: isDark
+                    ? const [Color(0xFF0A0A0A), Color(0xFF121212)]
+                    : [brand, Color.lerp(brand, Colors.black, 0.28)!],
               ),
             ),
           ),
@@ -508,7 +513,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                 width: double.infinity,
                 height: 122,
                 decoration: BoxDecoration(
-                  color: brand,
+                  color: bannerBg,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: Colors.white.withOpacity(0.14)),
                 ),
@@ -689,14 +694,14 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                    Icon(_modeIcon(mode), size: 14, color: isAdzan ? brand : Colors.white70),
+                                    Icon(_modeIcon(mode), size: 14, color: isAdzan ? darkBtnFg : Colors.white70),
                                     const SizedBox(width: 4),
                                     Flexible(
                                       child: Text(
                                         _modeLabel(mode),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isAdzan ? brand : Colors.white70),
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isAdzan ? darkBtnFg : Colors.white70),
                                       ),
                                     ),
                                   ]),
