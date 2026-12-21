@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/localization/app_lang.dart';
 import '../../core/models/quran_models.dart';
+import '../../core/theme/quran_theme.dart';
 import '../../core/utils/tajwid_helper.dart';
 import '../audio_player/audio_service.dart';
 import 'tajwid_settings_page.dart';
