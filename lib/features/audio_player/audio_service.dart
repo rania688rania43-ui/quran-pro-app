@@ -2,9 +2,21 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+@pragma('vm:entry-point')
+void onMurottalNotificationAction(NotificationResponse details) {
+  final id = details.actionId ?? '';
+  if (id == 'murottal_prev') {
+    QuranAudioService.instance.skipToPrevious();
+  } else if (id == 'murottal_toggle') {
+    QuranAudioService.instance.togglePlayPause();
+  } else if (id == 'murottal_stop') {
+    QuranAudioService.instance.stop();
+  }
+}
 class ReciterOption {
   final String id;
   final String name;
@@ -24,6 +36,8 @@ class PlaylistSegment {
 class QuranAudioService extends BaseAudioHandler with SeekHandler {
   static final QuranAudioService instance = QuranAudioService._init();
   final AudioPlayer _player = AudioPlayer();
+  final FlutterLocalNotificationsPlugin _mediaNotif = FlutterLocalNotificationsPlugin();
+  bool _mediaNotifReady = false;
 
   static const List<ReciterOption> reciters = [
     ReciterOption(id: 'alafasy', name: 'Mishary Rashid', folder: 'Alafasy_64kbps'),
@@ -184,7 +198,23 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     downloadStatus.value = null;
   }
 
-  void _updateMediaNotification(int surahId, int verseNumber, bool playing) {
+  Future<void> _ensureMediaNotifInit() async {
+    if (_mediaNotifReady) return;
+    try {
+      const initSettings = InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        iOS: DarwinInitializationSettings(),
+      );
+      await _mediaNotif.initialize(
+        initSettings,
+        onDidReceiveNotificationResponse: onMurottalNotificationAction,
+        onDidReceiveBackgroundNotificationResponse: onMurottalNotificationAction,
+      );
+      _mediaNotifReady = true;
+    } catch (_) {}
+  }
+
+  Future<void> _updateMediaNotification(int surahId, int verseNumber, bool playing) async {
     mediaItem.add(MediaItem(
       id: '$surahId:$verseNumber',
       album: selectedReciter.value.name,
@@ -198,17 +228,36 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
         MediaControl.skipToNext,
         MediaControl.stop,
       ],
-      systemActions: const {
-        MediaAction.play,
-        MediaAction.pause,
-        MediaAction.playPause,
-        MediaAction.skipToNext,
-        MediaAction.skipToPrevious,
-        MediaAction.stop,
-      },
       playing: playing,
       processingState: AudioProcessingState.ready,
     ));
+
+    if (!Platform.isAndroid) return;
+    try {
+      await _ensureMediaNotifInit();
+      final androidDetails = AndroidNotificationDetails(
+        'quran_murottal_player_v1',
+        'Pemutar Murottal Al-Quran',
+        channelDescription: 'Kontrol pemutar murottal di latar belakang',
+        importance: Importance.low,
+        priority: Priority.low,
+        ongoing: playing,
+        onlyAlertOnce: true,
+        showWhen: false,
+        visibility: NotificationVisibility.public,
+        actions: <AndroidNotificationAction>[
+          const AndroidNotificationAction('murottal_prev', 'Prev', showsUserInterface: false, cancelNotification: false),
+          AndroidNotificationAction('murottal_toggle', playing ? 'Pause' : 'Play', showsUserInterface: false, cancelNotification: false),
+          const AndroidNotificationAction('murottal_stop', 'Stop', showsUserInterface: false, cancelNotification: true),
+        ],
+      );
+      await _mediaNotif.show(
+        707,
+        'Qori: ${selectedReciter.value.name}',
+        'QS. Surah $surahId : Ayat $verseNumber',
+        NotificationDetails(android: androidDetails),
+      );
+    } catch (_) {}
   }
   bool _storageFull = false;
 
@@ -503,5 +552,7 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     _currentRepeatCount = 0;
     downloadStatus.value = null;
     playbackState.add(playbackState.value.copyWith(playing: false, processingState: AudioProcessingState.idle));
+    try {
+      await _mediaNotif.cancel(707);
+    } catch (_) {}
   }
-}
