@@ -94,18 +94,19 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   }
 
   void _trackVisibleVerse() {
-    if (_isJumping || _verses.isEmpty) return;
-    if (!_scrollController.hasClients) return;
+    if (_isJumping || _verses.isEmpty || !_scrollController.hasClients) return;
     final pos = _scrollController.position;
     if (pos.maxScrollExtent <= 0) return;
 
     final now = DateTime.now();
     final dtMs = now.difference(_lastScrollTime).inMilliseconds;
+    if (dtMs < 60) return;
+
     final deltaPx = (pos.pixels - _lastScrollPixels).abs();
     _lastScrollPixels = pos.pixels;
     _lastScrollTime = now;
 
-    if (dtMs > 0 && (deltaPx / dtMs) > 0.55) {
+    if ((deltaPx / dtMs) > 0.55) {
       if (!_isFastScrollingNotifier.value) {
         _isFastScrollingNotifier.value = true;
       }
@@ -122,26 +123,26 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       return;
     }
 
-    int? visibleVerse;
+    final ratio = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
+    final estIdx = (ratio * (_verses.length - 1)).round().clamp(0, _verses.length - 1);
+    int visibleVerse = _verses[estIdx].verseNumber;
+
     double bestTop = double.infinity;
-    for (final entry in _verseKeys.entries) {
-      final ctx = entry.value.currentContext;
+    final startScan = (estIdx - 12).clamp(0, _verses.length - 1);
+    final endScan = (estIdx + 12).clamp(0, _verses.length - 1);
+    for (int i = startScan; i <= endScan; i++) {
+      final vNum = _verses[i].verseNumber;
+      final ctx = _verseKeys[vNum]?.currentContext;
       if (ctx != null) {
         final box = ctx.findRenderObject() as RenderBox?;
         if (box != null && box.hasSize) {
           final dy = box.localToGlobal(Offset.zero).dy;
           if (dy >= 40 && dy < bestTop) {
             bestTop = dy;
-            visibleVerse = entry.key;
+            visibleVerse = vNum;
           }
         }
       }
-    }
-
-    if (visibleVerse == null) {
-      final ratio = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
-      final estIdx = (ratio * (_verses.length - 1)).round().clamp(0, _verses.length - 1);
-      visibleVerse = _verses[estIdx].verseNumber;
     }
 
     if (_focusedVerseNotifier.value != visibleVerse) {
@@ -1028,61 +1029,68 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     final baseStyle = _rasmType == 'uthmani'
         ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
-    final spans = <InlineSpan>[];
 
-    for (final v in _verses) {
-      final isAudioThis = QuranAudioService.instance.isPlayerVisible.value &&
-          QuranAudioService.instance.currentSurahId.value == _currentSurah.id &&
-          activeVerse == v.verseNumber;
-      final isBlinking = _blinkVerseNumber == v.verseNumber && _blinkOn;
-      final hlColor = isBlinking ? primary.withOpacity(0.28) : (isAudioThis ? primary.withOpacity(0.18) : null);
-      final tap = TapGestureRecognizer()..onTap = () {
-        _focusedVerseNotifier.value = v.verseNumber;
-        _showVerseActions(v);
-      };
-      _tapRecognizers.add(tap);
-
-      spans.add(WidgetSpan(
-        alignment: PlaceholderAlignment.baseline,
-        baseline: TextBaseline.alphabetic,
-        child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
-      ));
-
-      final rawSpans = TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled);
-      for (final sp in rawSpans) {
-        if (sp is TextSpan) {
-          spans.add(TextSpan(
-            text: sp.text,
-            style: hlColor != null ? (sp.style ?? baseStyle).copyWith(backgroundColor: hlColor) : sp.style,
-            recognizer: tap,
-          ));
-        } else {
-          spans.add(sp);
-        }
-      }
-      spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
-    }
+    const chunkSize = 12;
+    final chunkCount = (_verses.length / chunkSize).ceil();
 
     return _buildLeftScrollbar(
-      child: SingleChildScrollView(
+      child: ListView.builder(
         controller: _scrollController,
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        cacheExtent: 800,
         padding: const EdgeInsets.only(bottom: 120),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildSurahHeader(),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              child: Text.rich(
-                TextSpan(children: spans),
-                textAlign: TextAlign.right,
-                textDirection: TextDirection.rtl,
-              ),
+        itemCount: chunkCount + 2,
+        itemBuilder: (context, index) {
+          if (index == 0) return _buildSurahHeader();
+          if (index == chunkCount + 1) return _buildNextSurahFooter(primary);
+
+          final start = (index - 1) * chunkSize;
+          final end = (start + chunkSize).clamp(0, _verses.length);
+          final spans = <InlineSpan>[];
+
+          for (int i = start; i < end; i++) {
+            final v = _verses[i];
+            final isAudioThis = QuranAudioService.instance.isPlayerVisible.value &&
+                QuranAudioService.instance.currentSurahId.value == _currentSurah.id &&
+                activeVerse == v.verseNumber;
+            final isBlinking = _blinkVerseNumber == v.verseNumber && _blinkOn;
+            final hlColor = isBlinking ? primary.withOpacity(0.28) : (isAudioThis ? primary.withOpacity(0.18) : null);
+            final tap = TapGestureRecognizer()..onTap = () {
+              _focusedVerseNotifier.value = v.verseNumber;
+              _showVerseActions(v);
+            };
+            _tapRecognizers.add(tap);
+
+            spans.add(WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
+            ));
+
+            final rawSpans = TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled);
+            for (final sp in rawSpans) {
+              if (sp is TextSpan) {
+                spans.add(TextSpan(
+                  text: sp.text,
+                  style: hlColor != null ? (sp.style ?? baseStyle).copyWith(backgroundColor: hlColor) : sp.style,
+                  recognizer: tap,
+                ));
+              } else {
+                spans.add(sp);
+              }
+            }
+            spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
+          }
+
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Text.rich(
+              TextSpan(children: spans),
+              textAlign: TextAlign.right,
+              textDirection: TextDirection.rtl,
             ),
-            _buildNextSurahFooter(primary),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
