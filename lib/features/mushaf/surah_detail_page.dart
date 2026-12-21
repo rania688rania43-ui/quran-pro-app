@@ -89,10 +89,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
   void _onAppLanguageChanged() {
     if (mounted && !_isDownloadingLang) {
-      _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false);
+      _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false, showLoader: false);
     }
   }
-
   void _trackVisibleVerse() {
     if (_isJumping || _verses.isEmpty || !_scrollController.hasClients) return;
     final pos = _scrollController.position;
@@ -226,9 +225,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     if (mounted) setState(() { _blinkVerseNumber = null; _blinkOn = false; });
   }
 
-  Future<void> _loadVerses(Surah targetSurah, {int targetVerse = 1, bool shouldJump = true}) async {
-    _isJumping = true;
-    setState(() => _isLoading = true);
+  Future<void> _loadVerses(Surah targetSurah, {int targetVerse = 1, bool shouldJump = true, bool showLoader = true}) async {
+    if (showLoader) {
+      _isJumping = true;
+      setState(() => _isLoading = true);
+    }
     if (_allSurahs.isEmpty) _allSurahs = await DatabaseHelper.instance.getAllSurahs();
     final verses = await DatabaseHelper.instance.getVersesBySurah(targetSurah.id);
     final prefs = await SharedPreferences.getInstance();
@@ -460,7 +461,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     if (mounted) Navigator.of(context, rootNavigator: true).pop();
                   }
                   if (mounted) {
-                    await _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false);
+                    await _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false, showLoader: false);
                   }
                 },
               );
