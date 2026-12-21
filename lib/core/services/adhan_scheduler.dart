@@ -301,7 +301,6 @@ class AdhanScheduler {
       for (final item in items) {
         final key = item['key'] as String;
         final mode = prefs.getString('prayer_mode_$key') ?? 'silent';
-        if (mode == 'off') continue;
 
         final time = item['time'] as DateTime;
         if (!time.isAfter(now)) continue; // sudah lewat: jangan bunyikan lagi
