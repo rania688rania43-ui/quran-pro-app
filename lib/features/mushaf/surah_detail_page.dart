@@ -1129,6 +1129,21 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
+            icon: Icon(_isPageMode ? Icons.view_agenda_outlined : Icons.auto_stories_outlined),
+            onPressed: () async {
+              final nextMode = !_isPageMode;
+              final audio = QuranAudioService.instance;
+              if (audio.isPlayerVisible.value && audio.currentSurahId.value == _currentSurah.id) {
+                _focusedVerseNotifier.value = audio.currentVerse.value;
+              }
+              setState(() => _isPageMode = nextMode);
+              _jumpToFocusedVerse(withBlink: false);
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setBool('is_page_mode', nextMode);
+            },
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.palette_outlined, size: 20),
             onPressed: () {
               final code = AppLang.currentCode.value;
@@ -1150,30 +1165,92 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close')))],
                   ),
                 );
-              } else {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const TajwidSettingsPage())).then((_) => setState(() {}));
+                return;
               }
-            },
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(_isPageMode ? Icons.view_agenda_outlined : Icons.auto_stories_outlined),
-            onPressed: () async {
-              final nextMode = !_isPageMode;
-              final audio = QuranAudioService.instance;
-              if (audio.isPlayerVisible.value && audio.currentSurahId.value == _currentSurah.id) {
-                _focusedVerseNotifier.value = audio.currentVerse.value;
-              }
-              setState(() => _isPageMode = nextMode);
-              _jumpToFocusedVerse(withBlink: false);
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.setBool('is_page_mode', nextMode);
+              final title = (code == 'id' || code == 'ms') ? 'Pilih Warna Tema' : 'Select Theme Color';
+              showDialog(
+                context: context,
+                builder: (ctx) => ValueListenableBuilder<Color>(
+                  valueListenable: QuranTheme.primaryNotifier,
+                  builder: (_, activeColor, __) => AlertDialog(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    title: Row(children: [
+                      Icon(Icons.palette_outlined, color: activeColor, size: 21),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+                    ]),
+                    content: SizedBox(
+                      width: 260,
+                      child: GridView.count(
+                        crossAxisCount: 3,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 10,
+                        childAspectRatio: 0.92,
+                        children: [
+                          ...QuranTheme.paletteOptions.map((item) {
+                            final c = item['color'] as Color;
+                            final isSelected = c.value == activeColor.value;
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () async {
+                                await QuranTheme.setPrimaryColor(c);
+                                SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+                                  systemNavigationBarColor: QuranTheme.darkerFrame(c),
+                                  systemNavigationBarIconBrightness: Brightness.light,
+                                ));
+                                if (ctx.mounted) Navigator.pop(ctx);
+                              },
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: c,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: isSelected ? Colors.amberAccent : Colors.black12, width: isSelected ? 3 : 1.5),
+                                  ),
+                                  child: isSelected ? const Icon(Icons.check_rounded, color: Colors.white, size: 22) : null,
+                                ),
+                                const SizedBox(height: 5),
+                                Text(item['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500)),
+                              ]),
+                            );
+                          }),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () async {
+                              await QuranTheme.resetPrimaryColor();
+                              SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+                                systemNavigationBarColor: QuranTheme.darkerFrame(QuranTheme.defaultBrandColor),
+                                systemNavigationBarIconBrightness: Brightness.light,
+                              ));
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(color: Colors.grey.withOpacity(0.14), shape: BoxShape.circle, border: Border.all(color: Colors.grey.withOpacity(0.45), width: 1.5)),
+                                child: Icon(Icons.refresh_rounded, color: activeColor, size: 21),
+                              ),
+                              const SizedBox(height: 5),
+                              const Text('Reset', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
+                            ]),
+                          ),
+                        ],
+                      ),
+                    ),
+                    actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('close')))],
+                  ),
+                ),
+              );
             },
           ),
           if (widget.onToggleTheme != null) IconButton(visualDensity: VisualDensity.compact, icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined), onPressed: widget.onToggleTheme),
           IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.settings_outlined), onPressed: _showReadingSettings),
         ],
-      ),
       body: Stack(
         children: [
           NotificationListener<OverscrollNotification>(
