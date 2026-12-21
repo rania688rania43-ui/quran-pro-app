@@ -272,8 +272,35 @@ jobs:
           import io.flutter.plugin.common.MethodChannel
 
           class MainActivity : FlutterActivity() {
+              companion object {
+                  var mediaChannel: MethodChannel? = null
+                  fun dispatchMediaAction(cmd: String) {
+                      try { mediaChannel?.invokeMethod(cmd, null) } catch (_: Throwable) {}
+                  }
+              }
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
+                  mediaChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.quranpro.app/murottal_media").apply {
+                      setMethodCallHandler { call, result ->
+                          when (call.method) {
+                              "updateMedia" -> {
+                                  val i = Intent(this@MainActivity, MurottalMediaService::class.java).apply {
+                                      action = "UPDATE"
+                                      putExtra("title", call.argument<String>("title") ?: "Quran Pintar")
+                                      putExtra("subtitle", call.argument<String>("subtitle") ?: "")
+                                      putExtra("playing", call.argument<Boolean>("playing") ?: true)
+                                  }
+                                  startService(i)
+                                  result.success(true)
+                              }
+                              "stopMedia" -> {
+                                  stopService(Intent(this@MainActivity, MurottalMediaService::class.java))
+                                  result.success(true)
+                              }
+                              else -> result.notImplemented()
+                          }
+                      }
+                  }
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.quranpro.app/adhan")
                       .setMethodCallHandler { call, result ->
                           when (call.method) {
@@ -562,6 +589,94 @@ jobs:
               f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<appwidget-provider xmlns:android=\"{ns}\" android:minWidth=\"250dp\" android:minHeight=\"112dp\" android:targetCellWidth=\"4\" android:targetCellHeight=\"2\" android:updatePeriodMillis=\"1800000\" android:initialLayout=\"@layout/prayer_widget_layout\" android:previewLayout=\"@layout/prayer_widget_layout\" android:previewImage=\"@drawable/widget_preview_sage\" android:resizeMode=\"horizontal|vertical\" android:widgetCategory=\"home_screen\" />\n"
           )
 
+          murottal_kt = pkg_line + "\n" + textwrap.dedent("""
+          import android.app.*
+          import android.content.*
+          import android.graphics.BitmapFactory
+          import android.media.MediaMetadata
+          import android.media.session.MediaSession
+          import android.media.session.PlaybackState
+          import android.os.*
+
+          class MurottalMediaService : Service() {
+              private var session: MediaSession? = null
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onCreate() {
+                  super.onCreate()
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      nm.createNotificationChannel(NotificationChannel("quran_murottal_media_v2", "Pemutar Murottal", NotificationManager.IMPORTANCE_LOW).apply {
+                          setShowBadge(false)
+                          lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                      })
+                  }
+                  session = MediaSession(this, "QuranPintarMedia").apply {
+                      setCallback(object : MediaSession.Callback() {
+                          override fun onPlay() { MainActivity.dispatchMediaAction("toggle") }
+                          override fun onPause() { MainActivity.dispatchMediaAction("toggle") }
+                          override fun onSkipToNext() { MainActivity.dispatchMediaAction("next") }
+                          override fun onSkipToPrevious() { MainActivity.dispatchMediaAction("prev") }
+                          override fun onStop() { MainActivity.dispatchMediaAction("stop") }
+                      })
+                      isActive = true
+                  }
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  val act = intent?.action ?: "UPDATE"
+                  if (act in listOf("prev", "toggle", "next", "stop")) {
+                      MainActivity.dispatchMediaAction(act)
+                      if (act == "stop") { stopSelf(); return START_NOT_STICKY }
+                      return START_STICKY
+                  }
+                  val title = intent?.getStringExtra("title") ?: "Quran Pintar"
+                  val subtitle = intent?.getStringExtra("subtitle") ?: ""
+                  val playing = intent?.getBooleanExtra("playing", true) ?: true
+
+                  val state = (if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED)
+                  session?.setPlaybackState(PlaybackState.Builder()
+                      .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP)
+                      .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1.0f)
+                      .build())
+                  session?.setMetadata(MediaMetadata.Builder()
+                      .putString(MediaMetadata.METADATA_KEY_TITLE, subtitle)
+                      .putString(MediaMetadata.METADATA_KEY_ARTIST, title)
+                      .build())
+
+                  val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  fun actionPi(cmd: String, req: Int) = PendingIntent.getService(this, req, Intent(this, MurottalMediaService::class.java).apply { action = cmd }, piFlags)
+                  val openPi = PendingIntent.getActivity(this, 710, Intent(this, MainActivity::class.java).apply { this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP }, piFlags)
+                  val largeIcon = try { BitmapFactory.decodeResource(resources, applicationInfo.icon) } catch (_: Throwable) { null }
+
+                  val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, "quran_murottal_media_v2") else Notification.Builder(this)
+                  builder.setSmallIcon(applicationInfo.icon)
+                      .setLargeIcon(largeIcon)
+                      .setContentTitle(title)
+                      .setContentText(subtitle)
+                      .setContentIntent(openPi)
+                      .setOngoing(playing)
+                      .setVisibility(Notification.VISIBILITY_PUBLIC)
+                      .addAction(Notification.Action.Builder(android.R.drawable.ic_media_previous, "Prev", actionPi("prev", 711)).build())
+                      .addAction(Notification.Action.Builder(if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (playing) "Pause" else "Play", actionPi("toggle", 712)).build())
+                      .addAction(Notification.Action.Builder(android.R.drawable.ic_media_next, "Next", actionPi("next", 713)).build())
+                      .addAction(Notification.Action.Builder(android.R.drawable.ic_delete, "Stop", actionPi("stop", 714)).build())
+                      .setStyle(Notification.MediaStyle().setMediaSession(session?.sessionToken).setShowActionsInCompactView(0, 1, 2))
+
+                  val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  nm.notify(707, builder.build())
+                  return START_STICKY
+              }
+
+              override fun onDestroy() {
+                  try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(707) } catch (_: Throwable) {}
+                  try { session?.release() } catch (_: Throwable) {}
+                  super.onDestroy()
+              }
+          }
+          """)
+          open(os.path.join(kt_dir, "MurottalMediaService.kt"), "w").write(murottal_kt)
+
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Quran Pintar\"", s, count=1)
@@ -569,6 +684,7 @@ jobs:
           s = s.replace(">", ">" + perms, 1)
           svc = (
               "\n    <service android:name=\".AdhanPlayerService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"false\"/>"
+              "\n    <service android:name=\".MurottalMediaService\" android:exported=\"false\"/>"
               "\n    <receiver android:name=\".AdhanAlarmReceiver\" android:exported=\"false\"><intent-filter><action android:name=\"android.intent.action.BOOT_COMPLETED\"/><action android:name=\"android.intent.action.TIME_SET\"/><action android:name=\"android.intent.action.TIMEZONE_CHANGED\"/><action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/></intent-filter></receiver>"
               "\n    <receiver android:name=\".PrayerWidgetProvider\" android:exported=\"true\" android:label=\"Jadwal Shalat Quran Pintar\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\"/><action android:name=\"com.quranpro.app.WIDGET_STOP\"/></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/prayer_widget_info\"/></receiver>"
               "\n    <receiver android:exported=\"false\" android:name=\"com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver\"/>"
