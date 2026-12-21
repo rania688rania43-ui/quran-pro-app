@@ -115,7 +115,6 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
           valueListenable: AppLang.currentCode,
           builder: (_, langCode, __) {
             return MaterialApp(
-              key: ValueKey('app_$langCode'),
               title: AppLang.t('app_title'),
               debugShowCheckedModeBanner: false,
               theme: _buildActiveTheme(brandColor),
