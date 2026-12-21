@@ -98,12 +98,19 @@ jobs:
                   eq_url = f"https://{id_host}/api/v2/surat/{s_num}"
                   req_eq = urllib.request.Request(eq_url, headers={"User-Agent": "QuranPintarApp/1.0"})
                   res_eq = json.loads(urllib.request.urlopen(req_eq, timeout=20).read().decode())
-                  for ayat in res_eq.get("data", {}).get("ayat", []):
+                  surat_data = res_eq.get("data", {})
+                  nama_kemenag = (surat_data.get("namaLatin") or "").strip()
+                  if nama_kemenag:
+                      try:
+                          cur.execute("UPDATE surahs SET name_latin = ? WHERE id = ?", (nama_kemenag, s_num))
+                      except Exception:
+                          pass
+                  for ayat in surat_data.get("ayat", []):
                       v_num = ayat.get("nomorAyat")
                       teks_latin = (ayat.get("teksLatin") or "").strip()
                       if v_num and teks_latin:
                           cur.execute("UPDATE verses SET transliteration_id = ? WHERE surah_id = ? AND verse_number = ?", (teks_latin, s_num, v_num))
-              print("Transliterasi Kemenag RI berhasil ditanamkan untuk 114 surah.")
+              print("Transliterasi & penamaan surah Kemenag RI berhasil ditanamkan untuk 114 surah.")
           except Exception as e:
               print("Lewati unduhan Kemenag Latin:", e)
 
@@ -206,7 +213,7 @@ jobs:
                       val body = item["body"] as? String ?: ""
                       val isSubuh = item["isSubuh"] as? Boolean ?: false
                       val mode = item["mode"] as? String ?: "silent"
-                      if (trig > now - 55000L && mode != "off") {
+                      if (trig > now - 55000L) {
                           val safeTrig = if (trig <= now) now + 1500L else trig
                           newArr.put(JSONObject().apply { put("id", id); put("triggerAtMillis", safeTrig); put("title", title); put("body", body); put("isSubuh", isSubuh); put("mode", mode) })
                           scheduleSingle(ctx, am, id, safeTrig, title, body, isSubuh, mode)
@@ -224,7 +231,7 @@ jobs:
                       val o = arr.getJSONObject(i)
                       val trig = o.getLong("triggerAtMillis")
                       val mode = o.optString("mode", "silent")
-                      if (trig > now - 55000L && mode != "off") scheduleSingle(ctx, am, o.getInt("id"), if (trig <= now) now + 1500L else trig, o.getString("title"), o.getString("body"), o.getBoolean("isSubuh"), mode)
+                      if (trig > now - 55000L) scheduleSingle(ctx, am, o.getInt("id"), if (trig <= now) now + 1500L else trig, o.getString("title"), o.getString("body"), o.getBoolean("isSubuh"), mode)
                   }
               }
 
@@ -459,23 +466,28 @@ jobs:
                       val sp = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                       val city = sp.getString("flutter.widget_city", "Jakarta") ?: "Jakarta"
                       val sageColor = ((sp.getLong("flutter.app_primary_color", 0xFF6D7D68L).toInt()) and 0x00FFFFFF) or (0xF2 shl 24)
-                      val now = System.currentTimeMillis()
-                      val cal = java.util.Calendar.getInstance().apply { timeInMillis = now }
+                      val cal = java.util.Calendar.getInstance()
                       val minsNow = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
-                      val tSubuh = sp.getLong("flutter.widget_ms_subuh", 0L)
-                      val tTerbit = sp.getLong("flutter.widget_ms_terbit", 0L)
-                      val tDzuhur = sp.getLong("flutter.widget_ms_dzuhur", 0L)
-                      val tAshar = sp.getLong("flutter.widget_ms_ashar", 0L)
-                      val tMaghrib = sp.getLong("flutter.widget_ms_maghrib", 0L)
-                      val tIsya = sp.getLong("flutter.widget_ms_isya", 0L)
-                      val endList = listOf(if (tTerbit > 0L) tTerbit else tDzuhur, tAshar, tMaghrib, tIsya, Long.MAX_VALUE)
+                      fun parseMins(str: String?, fallback: Int): Int {
+                          val p = (str ?: "").split(":")
+                          if (p.size != 2) return fallback
+                          val h = p[0].trim().toIntOrNull() ?: return fallback
+                          val m = p[1].trim().toIntOrNull() ?: return fallback
+                          return h * 60 + m
+                      }
+                      val mSubuh = parseMins(sp.getString("flutter.widget_subuh", null), 270)
+                      val mDzuhur = parseMins(sp.getString("flutter.widget_dzuhur", null), 715)
+                      val mAshar = parseMins(sp.getString("flutter.widget_ashar", null), 915)
+                      val mMaghrib = parseMins(sp.getString("flutter.widget_maghrib", null), 1080)
+                      val mIsya = parseMins(sp.getString("flutter.widget_isya", null), 1155)
+                      val endMins = listOf(mSubuh + 75, mAshar, mMaghrib, mIsya, 1440)
 
                       val views = RemoteViews(context.packageName, R.layout.prayer_widget_layout)
                       views.setTextViewText(R.id.tv_widget_city, city)
 
                       val items = listOf(Pair(R.id.tv_w_subuh, "Subuh\\n${sp.getString("flutter.widget_subuh", "--:--")}"), Pair(R.id.tv_w_dzuhur, "Dzuhur\\n${sp.getString("flutter.widget_dzuhur", "--:--")}"), Pair(R.id.tv_w_ashar, "Ashar\\n${sp.getString("flutter.widget_ashar", "--:--")}"), Pair(R.id.tv_w_maghrib, "Maghrib\\n${sp.getString("flutter.widget_maghrib", "--:--")}"), Pair(R.id.tv_w_isya, "Isya\\n${sp.getString("flutter.widget_isya", "--:--")}"))
                       for (i in items.indices) {
-                          val stillValid = (tSubuh == 0L) || (minsNow >= 150 && now < endList[i])
+                          val stillValid = (minsNow >= 150 && minsNow < endMins[i])
                           views.setTextViewText(items[i].first, items[i].second)
                           views.setTextColor(items[i].first, if (stillValid) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt())
                       }
