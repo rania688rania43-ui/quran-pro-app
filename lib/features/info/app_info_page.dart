@@ -179,7 +179,10 @@ class _AppInfoPageState extends State<AppInfoPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).primaryColor, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF2E2E2E) : Theme.of(context).primaryColor,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () async {
               final cleanName = ctrl.text.trim();
               final prefs = await SharedPreferences.getInstance();
@@ -469,7 +472,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
           ),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: brand,
+              backgroundColor: isDark ? const Color(0xFF2E2E2E) : brand,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
@@ -670,8 +673,9 @@ class _AppInfoPageState extends State<AppInfoPage> {
             const SizedBox(height: 14),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).primaryColor,
+                backgroundColor: isDark ? const Color(0xFF2C2C2C) : Theme.of(context).primaryColor,
                 foregroundColor: Colors.white,
+                side: isDark ? const BorderSide(color: Colors.white24, width: 1) : null,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -685,6 +689,7 @@ class _AppInfoPageState extends State<AppInfoPage> {
     );
   }
   void _showSupportOptionsSheet(bool isId) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final brand = Theme.of(context).primaryColor;
     final tiers = [
       {
@@ -741,12 +746,12 @@ class _AppInfoPageState extends State<AppInfoPage> {
                     trailing: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: brand,
+                        color: isDark ? Colors.white : brand,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         displayPrice,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                        style: TextStyle(color: isDark ? const Color(0xFF111111) : Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                       ),
                     ),
                     onTap: () {
