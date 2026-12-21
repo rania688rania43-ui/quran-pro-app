@@ -75,10 +75,17 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
     _loadReciterPref();
     _player.setPlayerMode(PlayerMode.mediaPlayer);
     _player.setAudioContext(AudioContext(
-      android: const AudioContextAndroid(isSpeakerphoneOn: false, stayAwake: true, contentType: AndroidContentType.music, usageType: AndroidUsageType.media, audioFocus: AndroidAudioFocus.gain),
+      android: const AudioContextAndroid(isSpeakerphoneOn: false, stayAwake: true, contentType: AndroidContentType.music, usageType: AndroidUsageType.media, audioFocus: AndroidAudioFocus.none),
       iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
     ));
     _player.onPlayerComplete.listen((_) => _handleVerseFinished());
+  }
+
+  @override
+  Future<void> onTaskRemoved() async {
+    if (!isPlaying.value) {
+      await stop();
+    }
   }
   Future<void> _loadReciterPref() async {
     final prefs = await SharedPreferences.getInstance();
