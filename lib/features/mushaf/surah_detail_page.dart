@@ -1334,11 +1334,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     final clamped = pageOffset.clamp(-1.0, 1.0);
                     if (clamped.abs() < 0.001) return child!;
                     final isLeavingLeft = clamped > 0;
-                    final angle = clamped * (math.pi / 2.2);
+                    final angle = -clamped * (math.pi / 2.0);
                     return Transform(
                       alignment: isLeavingLeft ? Alignment.centerLeft : Alignment.centerRight,
                       transform: Matrix4.identity()
-                        ..setEntry(3, 2, 0.0014)
+                        ..setEntry(3, 2, 0.0016)
                         ..rotateY(angle),
                       child: child,
                     );
