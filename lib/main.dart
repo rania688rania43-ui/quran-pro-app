@@ -40,7 +40,7 @@ class QuranProApp extends StatefulWidget {
 }
 
 class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
-  int _themeModeIndex = 1;
+  int _themeModeIndex = 0;
   late bool _privacyAccepted;
 
   @override
@@ -79,12 +79,12 @@ class _QuranProAppState extends State<QuranProApp> with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _themeModeIndex = prefs.getInt('theme_mode_index') ?? 1;
+      _themeModeIndex = prefs.getInt('theme_mode_index') ?? 0;
     });
   }
 
   Future<void> _cycleTheme() async {
-    final nextIndex = _themeModeIndex == 1 ? 0 : (_themeModeIndex == 0 ? 2 : 1);
+    final nextIndex = (_themeModeIndex + 1) % 3;
     setState(() => _themeModeIndex = nextIndex);
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
       systemNavigationBarColor: nextIndex == 2 ? const Color(0xFF141414) : QuranTheme.darkerFrame(QuranTheme.primaryNotifier.value),
