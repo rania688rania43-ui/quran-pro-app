@@ -74,6 +74,8 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
         }
         _wasAligned = isAligned;
         final angleRad = (_qiblaAngle - currentHeading) * (math.pi / 180);
+        final bannerBg = isDark ? const Color(0xFF1C1C1C) : primary;
+        final compassSage = isDark ? const Color(0xFF7D9473) : primary;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -82,8 +84,9 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
               width: double.infinity,
               height: 122,
               decoration: BoxDecoration(
-                color: primary,
+                color: bannerBg,
                 borderRadius: BorderRadius.circular(16),
+                border: isDark ? Border.all(color: Colors.white12, width: 1) : null,
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
@@ -116,9 +119,9 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
               Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: primary.withOpacity(0.08), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: compassSage.withOpacity(0.14), borderRadius: BorderRadius.circular(12)),
                 child: Row(children: [
-                  Icon(Icons.all_inclusive_rounded, color: primary, size: 20),
+                  Icon(Icons.all_inclusive_rounded, color: compassSage, size: 20),
                   const SizedBox(width: 8),
                   const Expanded(child: Text('Move your phone in a figure-8 (∞) motion to calibrate compass.', style: TextStyle(fontSize: 11.5))),
                 ]),
@@ -126,7 +129,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               decoration: BoxDecoration(
-                color: isAligned ? primary : primary.withOpacity(0.14),
+                color: isAligned ? compassSage : compassSage.withOpacity(0.18),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
@@ -142,9 +145,9 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                 CustomPaint(
                   size: const Size(236, 236),
                   painter: _QiblaDialPainter(
-                    ringColor: isAligned ? primary : primary.withOpacity(0.42),
+                    ringColor: isAligned ? compassSage : compassSage.withOpacity(0.45),
                     tickColor: isDark ? Colors.white38 : Colors.black26,
-                    majorColor: primary,
+                    majorColor: compassSage,
                   ),
                 ),
                 Positioned(
@@ -171,7 +174,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                         child: Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: primary,
+                            color: compassSage,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(color: isAligned ? _goldTarget : Colors.white, width: 1.8),
                           ),
@@ -180,7 +183,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                       ),
                       CustomPaint(
                         size: const Size(42, 140),
-                        painter: _QiblaNeedlePainter(active: isAligned, brandColor: primary),
+                        painter: _QiblaNeedlePainter(active: isAligned, brandColor: compassSage),
                       ),
                     ]),
                   ),
@@ -190,7 +193,7 @@ class _DoaDzikirPageState extends State<DoaDzikirPage> {
                   height: 15,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: primary,
+                    color: compassSage,
                     border: Border.all(color: Colors.white, width: 2.5),
                   ),
                 ),
