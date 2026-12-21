@@ -36,7 +36,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   bool _isLoading = true;
   bool _tajwidEnabled = true;
   bool _showTranslation = true;
-  bool _showLatin = false;
+  bool _showLatin = true;
   bool _isPageMode = false;
   String _rasmType = 'indopak';
   double _arabicFontSize = 28.0;
@@ -256,7 +256,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       _arabicFontSize = prefs.getDouble('arabic_font_size') ?? 28.0;
       _tajwidEnabled = prefs.getBool('tajwid_enabled') ?? true;
       _showTranslation = prefs.getBool('show_translation') ?? true;
-      _showLatin = prefs.getBool('show_latin') ?? false;
+      _showLatin = prefs.getBool('show_latin') ?? true;
       _isPageMode = prefs.getBool('is_page_mode') ?? false;
       _rasmType = prefs.getString('rasm_type') ?? 'indopak';
       _isLoading = false;
