@@ -304,6 +304,8 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
 
   void _showModeSelector(String prayerKey, String prayerLabel) {
     final current = _modes[prayerKey] ?? 'silent';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeAccent = isDark ? const Color(0xFFA5BD9B) : _darkGreen;
     final opts = [
       {'val': 'adzan', 'label': AppLang.t('mode_adzan')},
       {'val': 'alarm', 'label': AppLang.t('mode_alarm')},
@@ -319,7 +321,7 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
           mainAxisSize: MainAxisSize.min,
           children: opts.map((o) => RadioListTile<String>(
             contentPadding: EdgeInsets.zero,
-            activeColor: _darkGreen,
+            activeColor: activeAccent,
             title: Text(o['label']!),
             value: o['val']!,
             groupValue: current,
