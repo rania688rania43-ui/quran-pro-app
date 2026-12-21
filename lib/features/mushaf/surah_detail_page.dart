@@ -53,6 +53,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   double _lastScrollPixels = 0.0;
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
+  bool _isVerticalScrolling = false;
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
   final List<TapGestureRecognizer> _tapRecognizers = [];
@@ -1303,11 +1304,24 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               if (notif.overscroll > 45 && notif.metrics.pixels >= notif.metrics.maxScrollExtent - 10) _goToNextSurah();
               return false;
             },
-            child: PageView.builder(
-              controller: _pageController,
-              reverse: true,
-              physics: widget.fromPlaylist ? const NeverScrollableScrollPhysics() : const BouncingScrollPhysics(),
-              itemCount: 114,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (sn) {
+                if (sn.metrics.axis == Axis.vertical) {
+                  if (sn is ScrollStartNotification && !_isVerticalScrolling) {
+                    setState(() => _isVerticalScrolling = true);
+                  } else if (sn is ScrollEndNotification && _isVerticalScrolling) {
+                    setState(() => _isVerticalScrolling = false);
+                  }
+                }
+                return false;
+              },
+              child: PageView.builder(
+                controller: _pageController,
+                reverse: true,
+                physics: (widget.fromPlaylist || _isVerticalScrolling)
+                    ? const NeverScrollableScrollPhysics()
+                    : const _StrongHorizontalPagePhysics(parent: BouncingScrollPhysics()),
+                itemCount: 114,
               onPageChanged: (pageIdx) {
                 final nextId = pageIdx + 1;
                 if (nextId != _currentSurah.id && _allSurahs.isNotEmpty) {
@@ -1355,7 +1369,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     );
                   },
                 );
-              },
+                },
+              ),
             ),
           ),
           Positioned(
@@ -1501,4 +1516,18 @@ class _VerseEqualizerBarsState extends State<_VerseEqualizerBars> with SingleTic
       },
     );
   }
+}
+class _StrongHorizontalPagePhysics extends PageScrollPhysics {
+  const _StrongHorizontalPagePhysics({super.parent});
+
+  @override
+  _StrongHorizontalPagePhysics applyTo(ScrollPhysics? ancestor) {
+    return _StrongHorizontalPagePhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  double? get dragStartDistanceMotionThreshold => 46.0;
+
+  @override
+  double get minFlingDistance => 48.0;
 }
