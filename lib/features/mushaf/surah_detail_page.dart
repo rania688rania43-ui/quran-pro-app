@@ -1465,16 +1465,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   }
 
                   if ((p - targetPage).abs() > 0.005) {
-                    _pageController.animateToPage(
-                      targetPage,
-                      duration: Duration(milliseconds: (targetPage - p).abs() > 2 ? 320 : 180),
-                      curve: Curves.easeOutCubic,
-                    );
-                  } else {
-                    final landedId = targetPage + 1;
-                    _prefetchSurah(landedId - 1);
-                    _prefetchSurah(landedId + 1);
+                    _pageController.jumpToPage(targetPage);
                   }
+                  final landedId = targetPage + 1;
+                  _prefetchSurah(landedId - 1);
+                  _prefetchSurah(landedId + 1);
                 }
                 return false;
               },
