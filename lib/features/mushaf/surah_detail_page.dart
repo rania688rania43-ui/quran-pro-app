@@ -62,7 +62,18 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
   Timer? _surahPillHideTimer;
-  final ScrollController _scrollController = ScrollController();
+  Timer? _unlockSwipeTimer;
+  bool _lockHorizontalSwipe = false;
+  Offset? _pointerDownPos;
+  final Map<int, ScrollController> _pageScrollControllers = {};
+  ScrollController get _scrollController => _controllerForSurah(_currentSurah.id);
+  ScrollController _controllerForSurah(int sId) {
+    return _pageScrollControllers.putIfAbsent(sId, () {
+      final ctrl = ScrollController();
+      ctrl.addListener(_trackVisibleVerse);
+      return ctrl;
+    });
+  }
   final Map<int, GlobalKey> _verseKeys = {};
   final List<TapGestureRecognizer> _tapRecognizers = [];
   OverlayEntry? _topBannerEntry;
@@ -80,7 +91,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       QuranAudioService.instance.currentSurahId.value = _currentSurah.id;
       QuranAudioService.instance.currentVerse.value = widget.initialVerse;
     }
-    _scrollController.addListener(_trackVisibleVerse);
+    _controllerForSurah(_currentSurah.id);
     _loadVerses(_currentSurah, targetVerse: widget.initialVerse);
     QuranAudioService.instance.currentSurahId.addListener(_onAudioSurahChanged);
     QuranAudioService.instance.currentVerse.addListener(_onAudioVerseChanged);
@@ -280,15 +291,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     } else {
       _prefetchSurah(id - 1);
       _prefetchSurah(id + 1);
-      if (verse > 1) {
-        final savedPx = _savedScrollOffsets[id];
-        if (savedPx != null && _scrollController.hasClients) {
-          _scrollController.jumpTo(savedPx.clamp(0.0, _scrollController.position.maxScrollExtent));
-        }
-        _jumpToFocusedVerse(withBlink: false, instant: true);
-      } else if (_scrollController.hasClients) {
-        _scrollController.jumpTo(0.0);
-      }
     }
   }
 
@@ -608,12 +610,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     AppLang.currentCode.removeListener(_onAppLanguageChanged);
     _fastScrollHideTimer?.cancel();
     _surahPillHideTimer?.cancel();
+    _unlockSwipeTimer?.cancel();
     _focusedVerseNotifier.dispose();
     _isFastScrollingNotifier.dispose();
     _rollingSurahNotifier.dispose();
     _isSurahRollingNotifier.dispose();
     _pageController.dispose();
-    _scrollController.dispose();
+    for (final ctrl in _pageScrollControllers.values) {
+      ctrl.dispose();
+    }
+    _pageScrollControllers.clear();
     super.dispose();
   }
 
@@ -917,7 +923,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
 
     final listWidget = ListView.builder(
-      controller: isCurrentPage ? _scrollController : null,
+      controller: _controllerForSurah(pageSurahId),
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       cacheExtent: 900,
       padding: const EdgeInsets.only(bottom: 120),
@@ -1076,34 +1082,81 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               if (notif.overscroll > 45 && notif.metrics.pixels >= notif.metrics.maxScrollExtent - 10) _goToNextSurah();
               return false;
             },
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (sn) {
-                if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
-                if (sn is ScrollUpdateNotification) {
-                  _isSurahRollingNotifier.value = true;
-                  _surahPillHideTimer?.cancel();
-                  _surahPillHideTimer = Timer(const Duration(milliseconds: 450), () {
-                    if (!mounted) return;
-                    _isSurahRollingNotifier.value = false;
-                    if (_isPageMode) setState(() {});
-                  });
-                } else if (sn is ScrollEndNotification && _pageController.hasClients && _pageController.position.haveDimensions) {
-                  // Jangan panggil jumpToPage/animateToPage di sini (penyebab hang)
-                  final p = _pageController.page!;
-                  if ((p - p.round()).abs() < 0.01) _commitSurah(p.round());
-                }
-                return false;
+            child: Listener(
+              onPointerDown: (e) {
+                _pointerDownPos = e.position;
               },
-              child: PageView.builder(
-                controller: _pageController,
-                reverse: true,
-                pageSnapping: true,
-                allowImplicitScrolling: false,
-                dragStartBehavior: DragStartBehavior.start,
-                physics: widget.fromPlaylist
-                    ? const NeverScrollableScrollPhysics()
-                    : const PageScrollPhysics(parent: ClampingScrollPhysics()),
-                itemCount: 114,
+              onPointerMove: (e) {
+                final start = _pointerDownPos;
+                if (start == null) return;
+                final dx = (e.position.dx - start.dx).abs();
+                final dy = (e.position.dy - start.dy).abs();
+                if (dx + dy < 10) return;
+                final isStrictHorizontal = dx > (dy * 2.4);
+                if (!isStrictHorizontal) {
+                  if (!_lockHorizontalSwipe) {
+                    setState(() => _lockHorizontalSwipe = true);
+                  }
+                  _unlockSwipeTimer?.cancel();
+                  _unlockSwipeTimer = Timer(const Duration(milliseconds: 380), () {
+                    if (mounted && _lockHorizontalSwipe) {
+                      setState(() => _lockHorizontalSwipe = false);
+                    }
+                  });
+                }
+              },
+              onPointerUp: (_) {
+                _pointerDownPos = null;
+                if (_lockHorizontalSwipe) {
+                  _unlockSwipeTimer?.cancel();
+                  _unlockSwipeTimer = Timer(const Duration(milliseconds: 320), () {
+                    if (mounted && _lockHorizontalSwipe) {
+                      setState(() => _lockHorizontalSwipe = false);
+                    }
+                  });
+                }
+              },
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (sn) {
+                  if (sn.metrics.axis == Axis.vertical) {
+                    if (sn is ScrollUpdateNotification) {
+                      if (!_lockHorizontalSwipe) {
+                        setState(() => _lockHorizontalSwipe = true);
+                      }
+                      _unlockSwipeTimer?.cancel();
+                      _unlockSwipeTimer = Timer(const Duration(milliseconds: 380), () {
+                        if (mounted && _lockHorizontalSwipe) {
+                          setState(() => _lockHorizontalSwipe = false);
+                        }
+                      });
+                    }
+                    return false;
+                  }
+                  if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
+                  if (sn is ScrollUpdateNotification) {
+                    _isSurahRollingNotifier.value = true;
+                    _surahPillHideTimer?.cancel();
+                    _surahPillHideTimer = Timer(const Duration(milliseconds: 450), () {
+                      if (!mounted) return;
+                      _isSurahRollingNotifier.value = false;
+                      if (_isPageMode) setState(() {});
+                    });
+                  } else if (sn is ScrollEndNotification && _pageController.hasClients && _pageController.position.haveDimensions) {
+                    final p = _pageController.page!;
+                    if ((p - p.round()).abs() < 0.01) _commitSurah(p.round());
+                  }
+                  return false;
+                },
+                child: PageView.builder(
+                  controller: _pageController,
+                  reverse: true,
+                  pageSnapping: true,
+                  allowImplicitScrolling: false,
+                  dragStartBehavior: DragStartBehavior.start,
+                  physics: (widget.fromPlaylist || _lockHorizontalSwipe)
+                      ? const NeverScrollableScrollPhysics()
+                      : const PageScrollPhysics(parent: ClampingScrollPhysics()),
+                  itemCount: 114,
                 onPageChanged: (pageIdx) {
                   final landedId = pageIdx + 1;
                   _rollingSurahNotifier.value = landedId;
@@ -1156,6 +1209,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   );
                 },
               ),
+            ),
             ),
           ),
           Positioned(
