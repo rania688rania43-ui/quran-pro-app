@@ -93,6 +93,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
   void _onAppLanguageChanged() {
     if (mounted && !_isDownloadingLang) {
+      _versesCache.clear();
       _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false, showLoader: false);
     }
   }
@@ -1130,6 +1131,59 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     }
     if (_isPageMode && isCurrentPage) {
       return _buildMushafPageView(primary, defaultArabicColor, activeVerse, isDark);
+    }
+
+    Widget buildOtherHeader() {
+      final showBasmalah = pageSurahObj.id != 1 && pageSurahObj.id != 9;
+      final vocalizedTitle = (pageSurahObj.id >= 1 && pageSurahObj.id <= 114) ? _vocalizedSurahNames[pageSurahObj.id - 1] : pageSurahObj.nameArabic;
+      final headerBaseSize = _arabicFontSize > 28.0 ? 28.0 : _arabicFontSize;
+      final titleColor = isDark ? const Color(0xFFF2EFE9) : primary;
+      final subColor = isDark ? Colors.white70 : const Color(0xFF4A5550);
+      return Container(
+        margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1A1A1A) : primary.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: isDark ? Colors.white12 : primary.withOpacity(0.16), width: 1),
+        ),
+        child: Column(children: [
+          Text(vocalizedTitle, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'LPMQ', fontSize: headerBaseSize + 8, color: titleColor, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 2),
+          Text(AppLang.currentCode.value == 'id' ? '${pageSurahObj.nameLatin} • ${pageSurahObj.translationId}' : pageSurahObj.nameLatin, textAlign: TextAlign.center, style: TextStyle(color: titleColor, fontSize: 15.5, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 2),
+          Text('${pageSurahObj.revelationPlace.toUpperCase()} • ${pageSurahObj.totalVerses} ${AppLang.t('verses').toUpperCase()}', textAlign: TextAlign.center, style: TextStyle(color: subColor, fontSize: 11, letterSpacing: 0.6)),
+          if (showBasmalah) ...[
+            const SizedBox(height: 8),
+            Text('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'LPMQ', fontSize: headerBaseSize + 2, color: titleColor, fontWeight: FontWeight.w400)),
+          ],
+        ]),
+      );
+    }
+
+    if (_isPageMode && !isCurrentPage) {
+      final microStroke = [Shadow(color: defaultArabicColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))];
+      final baseStyle = _rasmType == 'uthmani'
+          ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
+          : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
+      final previewCount = pageVerses.length > 14 ? 14 : pageVerses.length;
+      final previewSpans = <InlineSpan>[];
+      for (int i = 0; i < previewCount; i++) {
+        final v = pageVerses[i];
+        previewSpans.addAll(TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled));
+        previewSpans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
+      }
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 120),
+        children: [
+          buildOtherHeader(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Text.rich(TextSpan(children: previewSpans), textAlign: TextAlign.right, textDirection: TextDirection.rtl),
+          ),
+        ],
+      );
     }
 
     final microStroke = [Shadow(color: defaultArabicColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))];
