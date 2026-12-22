@@ -1426,25 +1426,27 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     }
                   } else if (sn is ScrollEndNotification) {
                     _snapTimer?.cancel();
-                    if (!mounted || !_pageController.hasClients || !_pageController.position.haveDimensions) return false;
-                    final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
-                    final targetPage = p.round().clamp(0, 113);
-                    if ((p - targetPage).abs() > 0.004) {
-                      _pageController.animateToPage(
-                        targetPage,
-                        duration: const Duration(milliseconds: 190),
-                        curve: Curves.easeOutCubic,
-                      );
-                    } else {
-                      final landedId = targetPage + 1;
-                      _prefetchSurah(landedId - 1);
-                      _prefetchSurah(landedId + 1);
-                      if (!_versesCache.containsKey(landedId) && _allSurahs.isNotEmpty) {
-                        final landedObj = _allSurahs.firstWhere((s) => s.id == landedId, orElse: () => _currentSurah);
-                        final restoredV = _savedFocusedVerses[landedId] ?? 1;
-                        _loadVerses(landedObj, targetVerse: restoredV, shouldJump: false, showLoader: false);
+                    _snapTimer = Timer(const Duration(milliseconds: 55), () {
+                      if (!mounted || !_pageController.hasClients || !_pageController.position.haveDimensions) return;
+                      final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
+                      final targetPage = p.round().clamp(0, 113);
+                      if ((p - targetPage).abs() > 0.005) {
+                        _pageController.animateToPage(
+                          targetPage,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                        );
+                      } else {
+                        final landedId = targetPage + 1;
+                        _prefetchSurah(landedId - 1);
+                        _prefetchSurah(landedId + 1);
+                        if (!_versesCache.containsKey(landedId) && _allSurahs.isNotEmpty) {
+                          final landedObj = _allSurahs.firstWhere((s) => s.id == landedId, orElse: () => _currentSurah);
+                          final restoredV = _savedFocusedVerses[landedId] ?? 1;
+                          _loadVerses(landedObj, targetVerse: restoredV, shouldJump: false, showLoader: false);
+                        }
                       }
-                    }
+                    });
                   }
                 }
                 return false;
@@ -1799,30 +1801,5 @@ class _SmoothCubePhysics extends ScrollPhysics {
   double get minFlingDistance => 10.0;
 
   @override
-  double get minFlingVelocity => 55.0;
-
-  @override
-  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
-    if ((velocity <= 0.0 && position.pixels <= position.minScrollExtent) ||
-        (velocity >= 0.0 && position.pixels >= position.maxScrollExtent)) {
-      return super.createBallisticSimulation(position, velocity);
-    }
-    final tolerance = toleranceFor(position);
-    final pageWidth = position.viewportDimension;
-    if (pageWidth > 0 && velocity.abs() < 1200.0) {
-      final currentPage = position.pixels / pageWidth;
-      final targetPage = velocity.abs() < tolerance.velocity
-          ? currentPage.roundToDouble()
-          : (velocity > 0 ? currentPage.ceilToDouble() : currentPage.floorToDouble());
-      final targetPixels = (targetPage * pageWidth).clamp(position.minScrollExtent, position.maxScrollExtent);
-      if ((targetPixels - position.pixels).abs() < tolerance.distance) return null;
-      return ScrollSpringSimulation(spring, position.pixels, targetPixels, velocity, tolerance: tolerance);
-    }
-    return ClampingScrollSimulation(
-      position: position.pixels,
-      velocity: velocity * 0.72,
-      friction: 0.065,
-      tolerance: tolerance,
-    );
-  }
+  double get minFlingVelocity => 60.0;
 }
