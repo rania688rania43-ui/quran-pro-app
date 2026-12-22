@@ -1208,11 +1208,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     }
 
     if (_isPageMode && !isCurrentPage) {
-      final microStroke = [Shadow(color: defaultArabicColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))];
       final baseStyle = _rasmType == 'uthmani'
-          ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
-          : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
-      final previewCount = pageVerses.length > 9 ? 9 : pageVerses.length;
+          ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor)
+          : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
+      final previewCount = pageVerses.length > 6 ? 6 : pageVerses.length;
       final previewSpans = <InlineSpan>[];
       for (int i = 0; i < previewCount; i++) {
         final v = pageVerses[i];
@@ -1481,11 +1480,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 controller: _pageController,
                 reverse: true,
                 pageSnapping: false,
-                allowImplicitScrolling: true,
+                allowImplicitScrolling: false,
                 dragStartBehavior: DragStartBehavior.down,
                 physics: widget.fromPlaylist
                     ? const NeverScrollableScrollPhysics()
-                    : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                    : const _CubeWheelPhysics(parent: BouncingScrollPhysics()),
                 itemCount: 114,
                 onPageChanged: (pageIdx) {
                   _rollingSurahNotifier.value = pageIdx + 1;
@@ -1778,20 +1777,61 @@ class _VerseEqualizerBarsState extends State<_VerseEqualizerBars> with SingleTic
     );
   }
 }
-class _SmoothCubePhysics extends ScrollPhysics {
-  const _SmoothCubePhysics({super.parent});
+class _CubeWheelPhysics extends ScrollPhysics {
+  const _CubeWheelPhysics({super.parent});
 
   @override
-  _SmoothCubePhysics applyTo(ScrollPhysics? ancestor) {
-    return _SmoothCubePhysics(parent: buildParent(ancestor));
+  _CubeWheelPhysics applyTo(ScrollPhysics? ancestor) {
+    return _CubeWheelPhysics(parent: buildParent(ancestor));
   }
 
   @override
-  double? get dragStartDistanceMotionThreshold => 1.0;
+  double? get dragStartDistanceMotionThreshold => 2.0;
 
   @override
-  double get minFlingDistance => 2.0;
+  double get minFlingDistance => 3.0;
 
   @override
-  double get minFlingVelocity => 25.0;
+  double get minFlingVelocity => 30.0;
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    if ((velocity <= 0.0 && position.pixels <= position.minScrollExtent) ||
+        (velocity >= 0.0 && position.pixels >= position.maxScrollExtent)) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+    final tolerance = toleranceFor(position);
+    final pageWidth = position.viewportDimension;
+    if (pageWidth <= 0) return super.createBallisticSimulation(position, velocity);
+
+    final currentPage = position.pixels / pageWidth;
+    final absV = velocity.abs();
+    double targetPage;
+    double launchVelocity = velocity;
+
+    if (absV < tolerance.velocity) {
+      targetPage = currentPage.roundToDouble();
+    } else if (absV < 850.0) {
+      targetPage = velocity > 0 ? currentPage.ceilToDouble() : currentPage.floorToDouble();
+    } else if (absV < 2200.0) {
+      final pages = ((absV - 850.0) / 140.0 + 2.0).clamp(2.0, 12.0);
+      targetPage = (currentPage + (velocity > 0 ? pages : -pages)).roundToDouble();
+      launchVelocity = velocity * 1.45;
+    } else {
+      final extra = math.pow((absV - 2000.0) / 380.0, 1.45).toDouble();
+      final pages = (12.0 + extra).clamp(12.0, 65.0);
+      targetPage = (currentPage + (velocity > 0 ? pages : -pages)).roundToDouble();
+      launchVelocity = velocity * 2.1;
+    }
+
+    final targetPixels = (targetPage * pageWidth).clamp(position.minScrollExtent, position.maxScrollExtent);
+    if ((targetPixels - position.pixels).abs() < tolerance.distance) return null;
+    return ScrollSpringSimulation(
+      const SpringDescription(mass: 0.55, stiffness: 88.0, damping: 17.5),
+      position.pixels,
+      targetPixels,
+      launchVelocity,
+      tolerance: tolerance,
+    );
+  }
 }
