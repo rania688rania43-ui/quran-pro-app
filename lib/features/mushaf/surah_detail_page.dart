@@ -59,11 +59,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
   Timer? _surahPillHideTimer;
-  Timer? _snapTimer;
-  double _lastHorizontalPage = 0.0;
-  double? _dragStartX;
-  bool _isAutoSnapping = false;
-  bool _isVerticalScrolling = false;
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
   final List<TapGestureRecognizer> _tapRecognizers = [];
@@ -251,7 +246,47 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     }
   }
 
+  int _loadRequest = 0;
+
+  // Dipanggil setelah geseran benar-benar berhenti di satu surah
+  void _commitSurah(int index) {
+    final id = index + 1;
+    if (id == _currentSurah.id || _allSurahs.isEmpty) return;
+
+    _loadRequest++; // batalkan load lama
+    _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
+
+    final surah = _allSurahs.firstWhere((s) => s.id == id, orElse: () => _currentSurah);
+    final cached = _versesCache[id];
+    final verse = _savedFocusedVerses[id] ?? 1;
+
+    _verseKeys.clear();
+    for (final v in cached ?? <Verse>[]) {
+      _verseKeys[v.verseNumber] = GlobalKey();
+    }
+    setState(() {
+      _currentSurah = surah;
+      _verses = cached ?? [];
+      _isLoading = cached == null;
+      _isJumping = false;
+    });
+    _focusedVerseNotifier.value = verse;
+
+    if (cached == null) {
+      _loadVerses(surah, targetVerse: verse, shouldJump: false, showLoader: false);
+    } else {
+      _prefetchSurah(id - 1);
+      _prefetchSurah(id + 1);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _currentSurah.id != id || !_scrollController.hasClients) return;
+        final maxExt = _scrollController.position.maxScrollExtent;
+        _scrollController.jumpTo((_savedScrollOffsets[id] ?? 0.0).clamp(0.0, maxExt));
+      });
+    }
+  }
+
   Future<void> _loadVerses(Surah targetSurah, {int targetVerse = 1, bool shouldJump = true, bool showLoader = true}) async {
+    final request = ++_loadRequest;
     final cached = _versesCache[targetSurah.id];
     if (showLoader && cached == null) {
       _isJumping = true;
@@ -263,11 +298,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     _prefetchSurah(targetSurah.id - 1);
     _prefetchSurah(targetSurah.id + 1);
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted || request != _loadRequest) return;
     _verseKeys.clear();
     for (final v in verses) {
       _verseKeys[v.verseNumber] = GlobalKey();
     }
-    if (!mounted) return;
 
     final audioPlayingSameSurah = QuranAudioService.instance.isPlayerVisible.value &&
         QuranAudioService.instance.currentSurahId.value == targetSurah.id;
@@ -843,7 +878,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     AppLang.currentCode.removeListener(_onAppLanguageChanged);
     _fastScrollHideTimer?.cancel();
     _surahPillHideTimer?.cancel();
-    _snapTimer?.cancel();
     _focusedVerseNotifier.dispose();
     _isFastScrollingNotifier.dispose();
     _rollingSurahNotifier.dispose();
@@ -1420,63 +1454,26 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             },
             child: NotificationListener<ScrollNotification>(
               onNotification: (sn) {
-                if (sn.metrics.axis != Axis.horizontal) return false;
-                if (sn is ScrollStartNotification) {
-                  _dragStartX = sn.dragDetails?.globalPosition.dx;
-                } else if (sn is ScrollUpdateNotification && _pageController.hasClients && _pageController.position.haveDimensions) {
-                  if (sn.dragDetails != null) {
-                    _dragStartX ??= sn.dragDetails!.globalPosition.dx;
-                    _lastHorizontalPage = sn.dragDetails!.globalPosition.dx;
-                  }
-                  final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
-                  final curSurahRoll = (p.round() + 1).clamp(1, 114);
-                  if (_rollingSurahNotifier.value != curSurahRoll) {
-                    _rollingSurahNotifier.value = curSurahRoll;
-                  }
-                  if (!_isSurahRollingNotifier.value) {
-                    _isSurahRollingNotifier.value = true;
-                  }
+                if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
+                if (sn is ScrollUpdateNotification) {
+                  _isSurahRollingNotifier.value = true;
                   _surahPillHideTimer?.cancel();
                   _surahPillHideTimer = Timer(const Duration(milliseconds: 450), () {
-                    if (mounted) {
-                      _isSurahRollingNotifier.value = false;
-                      if (_isPageMode) setState(() {});
-                    }
+                    if (!mounted) return;
+                    _isSurahRollingNotifier.value = false;
+                    if (_isPageMode) setState(() {});
                   });
-                } else if (sn is ScrollEndNotification && mounted && _pageController.hasClients && _pageController.position.haveDimensions) {
-                  final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
-                  final startPage = (_currentSurah.id - 1).toDouble();
-                  final movedPages = p - startPage;
-                  final screenW = MediaQuery.of(context).size.width;
-                  final dragDist = _dragStartX != null ? (_lastHorizontalPage - _dragStartX!).abs() : 0.0;
-                  _dragStartX = null;
-
-                  int targetPage = p.round().clamp(0, 113);
-                  if (movedPages.abs() > 0.04) {
-                    final dir = movedPages > 0 ? 1 : -1;
-                    final ratio = screenW > 0 ? (dragDist / screenW) : 0.0;
-                    int step = 1;
-                    if (ratio > 0.65) {
-                      step = 15;
-                    } else if (ratio >= 0.35) {
-                      step = 5;
-                    }
-                    targetPage = ((_currentSurah.id - 1) + (dir * step)).clamp(0, 113);
-                  }
-
-                  if ((p - targetPage).abs() > 0.005) {
-                    _pageController.jumpToPage(targetPage);
-                  }
-                  final landedId = targetPage + 1;
-                  _prefetchSurah(landedId - 1);
-                  _prefetchSurah(landedId + 1);
+                } else if (sn is ScrollEndNotification && _pageController.hasClients && _pageController.position.haveDimensions) {
+                  // Jangan panggil jumpToPage/animateToPage di sini (penyebab hang)
+                  final p = _pageController.page!;
+                  if ((p - p.round()).abs() < 0.01) _commitSurah(p.round());
                 }
                 return false;
               },
               child: PageView.builder(
                 controller: _pageController,
                 reverse: true,
-                pageSnapping: false,
+                pageSnapping: true,
                 allowImplicitScrolling: false,
                 dragStartBehavior: DragStartBehavior.down,
                 physics: widget.fromPlaylist
@@ -1486,40 +1483,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 onPageChanged: (pageIdx) {
                   final landedId = pageIdx + 1;
                   _rollingSurahNotifier.value = landedId;
-                  if (landedId != _currentSurah.id && _allSurahs.isNotEmpty) {
-                    final oldId = _currentSurah.id;
-                    if (_scrollController.hasClients) {
-                      _savedScrollOffsets[oldId] = _scrollController.offset;
-                    }
-                    _savedFocusedVerses[oldId] = _focusedVerseNotifier.value;
-
-                    final landedObj = _allSurahs.firstWhere((s) => s.id == landedId, orElse: () => _currentSurah);
-                    final instantVerses = _versesCache[landedId];
-                    final restoredVerse = _savedFocusedVerses[landedId] ?? 1;
-                    final restoredOffset = _savedScrollOffsets[landedId] ?? 0.0;
-
-                    setState(() {
-                      _currentSurah = landedObj;
-                      _isJumping = false;
-                      if (instantVerses != null) {
-                        _verses = instantVerses;
-                        _isLoading = false;
-                      }
-                    });
-                    _focusedVerseNotifier.value = restoredVerse;
-
-                    if (instantVerses != null) {
-                      _verseKeys.clear();
-                      for (final v in instantVerses) {
-                        _verseKeys[v.verseNumber] = GlobalKey();
-                      }
-                      if (_scrollController.hasClients && restoredOffset > 0.0) {
-                        final maxExt = _scrollController.position.maxScrollExtent;
-                        _scrollController.jumpTo(restoredOffset.clamp(0.0, maxExt));
-                      }
-                    } else {
-                      _loadVerses(landedObj, targetVerse: restoredVerse, shouldJump: false, showLoader: false);
-                    }
+                  // Simpan posisi baca surah lama selagi daftarnya masih terpasang
+                  if (landedId != _currentSurah.id && _scrollController.positions.length == 1) {
+                    _savedScrollOffsets[_currentSurah.id] = _scrollController.offset;
                   }
                 },
                 itemBuilder: (context, pageIdx) {
@@ -1541,7 +1507,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                         pageOffset = (_pageController.page ?? pageIdx.toDouble()) - pageIdx;
                       }
                       final clamped = pageOffset.clamp(-1.0, 1.0);
-                      if (clamped.abs() < 0.001) return child!;
                       final isLeavingLeft = clamped > 0;
                       final angle = -clamped * (math.pi / 2.0);
                       return Transform(
