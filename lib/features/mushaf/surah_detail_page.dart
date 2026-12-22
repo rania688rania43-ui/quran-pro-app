@@ -1199,6 +1199,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                         ),
                       );
                     },
+                  );
+                },
                   ),
                 ),
               ),
