@@ -33,6 +33,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   List<Surah> _allSurahs = [];
   List<Verse> _verses = [];
   final Map<int, List<Verse>> _versesCache = {};
+  final Map<String, List<InlineSpan>> _tajwidSpansCache = {};
   final Map<int, double> _savedScrollOffsets = {};
   final Map<int, int> _savedFocusedVerses = {};
   late PageController _pageController;
@@ -743,6 +744,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   }
   Future<void> _updateArabicFontSize(double newVal, void Function(void Function()) setModalState) async {
     final clamped = newVal.clamp(20.0, 42.0);
+    _tajwidSpansCache.clear();
     setModalState(() => _arabicFontSize = clamped);
     setState(() => _arabicFontSize = clamped);
     final prefs = await SharedPreferences.getInstance();
@@ -774,7 +776,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   value: _rasmType,
                   decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
                   items: const [DropdownMenuItem(value: 'indopak', child: Text('IndoPak')), DropdownMenuItem(value: 'uthmani', child: Text('Utsmani (Madinah)'))],
-                  onChanged: (v) async { if (v != null) { setModalState(() => _rasmType = v); setState(() => _rasmType = v); final prefs = await SharedPreferences.getInstance(); await prefs.setString('rasm_type', v); } },
+                  onChanged: (v) async { if (v != null) { _tajwidSpansCache.clear(); setModalState(() => _rasmType = v); setState(() => _rasmType = v); final prefs = await SharedPreferences.getInstance(); await prefs.setString('rasm_type', v); } },
                 ),
                 const SizedBox(height: 12),
                 Text(AppLang.t('reciter'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
@@ -792,7 +794,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   },
                 ),
                 const SizedBox(height: 6),
-                SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(AppLang.t('tajwid_color'), style: const TextStyle(fontSize: 13.5)), value: _tajwidEnabled, onChanged: (val) async { setModalState(() => _tajwidEnabled = val); setState(() => _tajwidEnabled = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('tajwid_enabled', val); }),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(AppLang.t('tajwid_color'), style: const TextStyle(fontSize: 13.5)), value: _tajwidEnabled, onChanged: (val) async { _tajwidSpansCache.clear(); setModalState(() => _tajwidEnabled = val); setState(() => _tajwidEnabled = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('tajwid_enabled', val); }),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.color_lens_outlined),
@@ -1076,24 +1078,28 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     );
   }
 
+  List<InlineSpan> _getCachedTajwidSpans(int surahId, Verse v, TextStyle baseStyle, bool isDark) {
+    final key = '$surahId:${v.verseNumber}:$_rasmType:$_tajwidEnabled:$isDark:${_arabicFontSize.round()}';
+    return _tajwidSpansCache.putIfAbsent(
+      key,
+      () => TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled),
+    );
+  }
+
   Widget _buildMushafPageView(Color primary, Color defaultArabicColor, int activeVerse, bool isDark) {
-    for (final r in _tapRecognizers) {
-      r.dispose();
-    }
-    _tapRecognizers.clear();
     final microStroke = [Shadow(color: defaultArabicColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))];
     final baseStyle = _rasmType == 'uthmani'
         ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
 
-    const chunkSize = 12;
+    const chunkSize = 5;
     final chunkCount = (_verses.length / chunkSize).ceil();
 
     return _buildLeftScrollbar(
       child: ListView.builder(
         controller: _scrollController,
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        cacheExtent: 800,
+        cacheExtent: 900,
         padding: const EdgeInsets.only(bottom: 120),
         itemCount: chunkCount + 2,
         itemBuilder: (context, index) {
@@ -1123,7 +1129,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
             ));
 
-            final rawSpans = TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled);
+            final rawSpans = _getCachedTajwidSpans(_currentSurah.id, v, baseStyle, isDark);
             for (final sp in rawSpans) {
               if (sp is TextSpan) {
                 spans.add(TextSpan(
@@ -1202,11 +1208,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       final baseStyle = _rasmType == 'uthmani'
           ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
           : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
-      final previewCount = pageVerses.length > 14 ? 14 : pageVerses.length;
+      final previewCount = pageVerses.length > 8 ? 8 : pageVerses.length;
       final previewSpans = <InlineSpan>[];
       for (int i = 0; i < previewCount; i++) {
         final v = pageVerses[i];
-        previewSpans.addAll(TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled));
+        previewSpans.addAll(_getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark));
         previewSpans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
       }
       return ListView(
