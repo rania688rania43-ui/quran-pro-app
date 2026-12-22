@@ -61,6 +61,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   Timer? _surahPillHideTimer;
   Timer? _snapTimer;
   double _lastHorizontalPage = 0.0;
+  double? _dragStartX;
   bool _isAutoSnapping = false;
   bool _isVerticalScrolling = false;
   final ScrollController _scrollController = ScrollController();
@@ -1114,25 +1115,29 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           final end = (start + chunkSize).clamp(0, _verses.length);
           final spans = <InlineSpan>[];
 
+          final isRollingNow = _isSurahRollingNotifier.value;
           for (int i = start; i < end; i++) {
             final v = _verses[i];
-            final isAudioThis = QuranAudioService.instance.isPlayerVisible.value &&
+            final isAudioThis = !isRollingNow &&
+                QuranAudioService.instance.isPlayerVisible.value &&
                 QuranAudioService.instance.currentSurahId.value == _currentSurah.id &&
                 activeVerse == v.verseNumber;
-            final isBlinking = _blinkVerseNumber == v.verseNumber && _blinkOn;
+            final isBlinking = !isRollingNow && _blinkVerseNumber == v.verseNumber && _blinkOn;
             final hlColor = isBlinking ? primary.withOpacity(0.28) : (isAudioThis ? primary.withOpacity(0.18) : null);
-            final tap = TapGestureRecognizer()..onTap = () {
-              _focusedVerseNotifier.value = v.verseNumber;
-              _showVerseActions(v);
-            };
-            _tapRecognizers.add(tap);
+            TapGestureRecognizer? tap;
+            if (!isRollingNow) {
+              tap = TapGestureRecognizer()..onTap = () {
+                _focusedVerseNotifier.value = v.verseNumber;
+                _showVerseActions(v);
+              };
+              _tapRecognizers.add(tap);
 
-            spans.add(WidgetSpan(
-              alignment: PlaceholderAlignment.baseline,
-              baseline: TextBaseline.alphabetic,
-              child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
-            ));
-
+              spans.add(WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
+              ));
+            }
             final rawSpans = _getCachedTajwidSpans(_currentSurah.id, v, baseStyle, isDark);
             for (final sp in rawSpans) {
               if (sp is TextSpan) {
@@ -1410,7 +1415,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             child: NotificationListener<ScrollNotification>(
               onNotification: (sn) {
                 if (sn.metrics.axis != Axis.horizontal) return false;
-                if (sn is ScrollUpdateNotification && _pageController.hasClients && _pageController.position.haveDimensions) {
+                if (sn is ScrollStartNotification) {
+                  _dragStartX = sn.dragDetails?.globalPosition.dx;
+                } else if (sn is ScrollUpdateNotification && _pageController.hasClients && _pageController.position.haveDimensions) {
+                  if (sn.dragDetails != null) {
+                    _dragStartX ??= sn.dragDetails!.globalPosition.dx;
+                    _lastHorizontalPage = sn.dragDetails!.globalPosition.dx;
+                  }
                   final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
                   final curSurahRoll = (p.round() + 1).clamp(1, 114);
                   if (_rollingSurahNotifier.value != curSurahRoll) {
@@ -1420,10 +1431,40 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     _isSurahRollingNotifier.value = true;
                   }
                   _surahPillHideTimer?.cancel();
-                  _surahPillHideTimer = Timer(const Duration(milliseconds: 500), () {
-                    if (mounted) _isSurahRollingNotifier.value = false;
+                  _surahPillHideTimer = Timer(const Duration(milliseconds: 450), () {
+                    if (mounted) {
+                      _isSurahRollingNotifier.value = false;
+                      if (_isPageMode) setState(() {});
+                    }
                   });
                 } else if (sn is ScrollEndNotification && mounted && _pageController.hasClients && _pageController.position.haveDimensions) {
+                  final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
+                  final startPage = (_currentSurah.id - 1).toDouble();
+                  final movedPages = p - startPage;
+                  final screenW = MediaQuery.of(context).size.width;
+                  final dragDist = _dragStartX != null ? (_lastHorizontalPage - _dragStartX!).abs() : 0.0;
+                  _dragStartX = null;
+
+                  int targetPage = p.round().clamp(0, 113);
+                  if (movedPages.abs() > 0.04) {
+                    final dir = movedPages > 0 ? 1 : -1;
+                    final ratio = screenW > 0 ? (dragDist / screenW) : 0.0;
+                    int step = 1;
+                    if (ratio > 0.65) {
+                      step = 15;
+                    } else if (ratio >= 0.35) {
+                      step = 5;
+                    }
+                    targetPage = ((_currentSurah.id - 1) + (dir * step)).clamp(0, 113);
+                  }
+
+                  if ((p - targetPage).abs() > 0.005) {
+                    _pageController.animateToPage(
+                      targetPage,
+                      duration: Duration(milliseconds: (targetPage - p).abs() > 2 ? 320 : 180),
+                      curve: Curves.easeOutCubic,
+                    );
+                  } else {
                   final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
                   final targetPage = p.round().clamp(0, 113);
                   if ((p - targetPage).abs() > 0.005) {
@@ -1484,7 +1525,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 dragStartBehavior: DragStartBehavior.down,
                 physics: widget.fromPlaylist
                     ? const NeverScrollableScrollPhysics()
-                    : const _CubeWheelPhysics(parent: BouncingScrollPhysics()),
+                    : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 itemCount: 114,
                 onPageChanged: (pageIdx) {
                   _rollingSurahNotifier.value = pageIdx + 1;
