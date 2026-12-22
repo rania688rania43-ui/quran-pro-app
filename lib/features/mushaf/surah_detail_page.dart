@@ -60,6 +60,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   Timer? _fastScrollHideTimer;
   Timer? _surahPillHideTimer;
   Timer? _snapTimer;
+  double _lastHorizontalPage = 0.0;
+  bool _isAutoSnapping = false;
   bool _isVerticalScrolling = false;
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
@@ -1407,12 +1409,21 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 } else if (sn.metrics.axis == Axis.horizontal) {
                   if (sn is ScrollStartNotification) {
                     _snapTimer?.cancel();
+                    _isAutoSnapping = false;
+                    if (_pageController.hasClients && _pageController.position.haveDimensions) {
+                      _lastHorizontalPage = _pageController.page ?? (_currentSurah.id - 1).toDouble();
+                    }
                   } else if (sn is ScrollUpdateNotification) {
                     if (sn.dragDetails != null) {
                       _snapTimer?.cancel();
+                      _isAutoSnapping = false;
                     }
                     if (_pageController.hasClients && _pageController.position.haveDimensions) {
-                      final curSurahRoll = ((_pageController.page ?? (_currentSurah.id - 1).toDouble()).round() + 1).clamp(1, 114);
+                      final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
+                      final speedPerFrame = (p - _lastHorizontalPage).abs();
+                      _lastHorizontalPage = p;
+
+                      final curSurahRoll = (p.round() + 1).clamp(1, 114);
                       if (_rollingSurahNotifier.value != curSurahRoll) {
                         _rollingSurahNotifier.value = curSurahRoll;
                       }
@@ -1420,33 +1431,45 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                         _isSurahRollingNotifier.value = true;
                       }
                       _surahPillHideTimer?.cancel();
-                      _surahPillHideTimer = Timer(const Duration(milliseconds: 650), () {
+                      _surahPillHideTimer = Timer(const Duration(milliseconds: 550), () {
                         if (mounted) _isSurahRollingNotifier.value = false;
                       });
+
+                      if (sn.dragDetails == null && !_isAutoSnapping && speedPerFrame > 0.0 && speedPerFrame < 0.028) {
+                        final targetPage = p.round().clamp(0, 113);
+                        if ((p - targetPage).abs() > 0.01) {
+                          _isAutoSnapping = true;
+                          _pageController.animateToPage(
+                            targetPage,
+                            duration: const Duration(milliseconds: 130),
+                            curve: Curves.easeOutCubic,
+                          ).whenComplete(() => _isAutoSnapping = false);
+                        }
+                      }
                     }
                   } else if (sn is ScrollEndNotification) {
                     _snapTimer?.cancel();
-                    _snapTimer = Timer(const Duration(milliseconds: 55), () {
-                      if (!mounted || !_pageController.hasClients || !_pageController.position.haveDimensions) return;
-                      final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
-                      final targetPage = p.round().clamp(0, 113);
-                      if ((p - targetPage).abs() > 0.005) {
-                        _pageController.animateToPage(
-                          targetPage,
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                        );
-                      } else {
-                        final landedId = targetPage + 1;
-                        _prefetchSurah(landedId - 1);
-                        _prefetchSurah(landedId + 1);
-                        if (!_versesCache.containsKey(landedId) && _allSurahs.isNotEmpty) {
-                          final landedObj = _allSurahs.firstWhere((s) => s.id == landedId, orElse: () => _currentSurah);
-                          final restoredV = _savedFocusedVerses[landedId] ?? 1;
-                          _loadVerses(landedObj, targetVerse: restoredV, shouldJump: false, showLoader: false);
-                        }
+                    _isAutoSnapping = false;
+                    if (!mounted || !_pageController.hasClients || !_pageController.position.haveDimensions) return false;
+                    final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
+                    final targetPage = p.round().clamp(0, 113);
+                    if ((p - targetPage).abs() > 0.005) {
+                      _isAutoSnapping = true;
+                      _pageController.animateToPage(
+                        targetPage,
+                        duration: const Duration(milliseconds: 130),
+                        curve: Curves.easeOutCubic,
+                      ).whenComplete(() => _isAutoSnapping = false);
+                    } else {
+                      final landedId = targetPage + 1;
+                      _prefetchSurah(landedId - 1);
+                      _prefetchSurah(landedId + 1);
+                      if (!_versesCache.containsKey(landedId) && _allSurahs.isNotEmpty) {
+                        final landedObj = _allSurahs.firstWhere((s) => s.id == landedId, orElse: () => _currentSurah);
+                        final restoredV = _savedFocusedVerses[landedId] ?? 1;
+                        _loadVerses(landedObj, targetVerse: restoredV, shouldJump: false, showLoader: false);
                       }
-                    });
+                    }
                   }
                 }
                 return false;
@@ -1485,12 +1508,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     _focusedVerseNotifier.value = restoredVerse;
 
                     if (instantVerses != null) {
-                      _verseKeys.clear();
-                      for (final v in instantVerses) {
-                        _verseKeys[v.verseNumber] = GlobalKey();
-                      }
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted && _currentSurah.id == nextId && _scrollController.hasClients) {
+                      Future.delayed(const Duration(milliseconds: 140), () {
+                        if (!mounted || _currentSurah.id != nextId) return;
+                        _verseKeys.clear();
+                        for (final v in instantVerses) {
+                          _verseKeys[v.verseNumber] = GlobalKey();
+                        }
+                        if (_scrollController.hasClients && restoredOffset > 0.0) {
                           final maxExt = _scrollController.position.maxScrollExtent;
                           _scrollController.jumpTo(restoredOffset.clamp(0.0, maxExt));
                         }
