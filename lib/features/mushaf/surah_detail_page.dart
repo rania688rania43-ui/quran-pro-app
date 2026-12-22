@@ -276,15 +276,15 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     _focusedVerseNotifier.value = verse;
 
     if (cached == null) {
-      _loadVerses(surah, targetVerse: verse, shouldJump: false, showLoader: false);
+      _loadVerses(surah, targetVerse: verse, shouldJump: verse > 1, showLoader: false);
     } else {
       _prefetchSurah(id - 1);
       _prefetchSurah(id + 1);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _currentSurah.id != id || !_scrollController.hasClients) return;
-        final maxExt = _scrollController.position.maxScrollExtent;
-        _scrollController.jumpTo((_savedScrollOffsets[id] ?? 0.0).clamp(0.0, maxExt));
-      });
+      if (verse > 1) {
+        _jumpToFocusedVerse(withBlink: false);
+      } else if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0.0);
+      }
     }
   }
 
@@ -976,9 +976,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 textDirection: TextDirection.rtl,
                 text: TextSpan(
                   children: [
-                    ...(isCurrentPage
-                        ? _getCachedTajwidSpans(pageSurahObj.id, verse, baseStyle, isDark)
-                        : [TextSpan(text: _verseArabicSource(verse), style: baseStyle)]),
+                    ..._getCachedTajwidSpans(pageSurahObj.id, verse, baseStyle, isDark),
                     _buildAyahEndOrnament(verse.verseNumber, defaultArabicColor, _arabicFontSize),
                   ],
                 ),
