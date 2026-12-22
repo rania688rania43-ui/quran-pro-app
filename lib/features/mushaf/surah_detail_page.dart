@@ -1380,16 +1380,23 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 final nextId = pageIdx + 1;
                 if (nextId != _currentSurah.id && _allSurahs.isNotEmpty) {
                   final nextObj = _allSurahs.firstWhere((s) => s.id == nextId, orElse: () => _currentSurah);
+                  final instantVerses = _versesCache[nextId];
                   setState(() {
                     _currentSurah = nextObj;
                     _isJumping = false;
-                  });
-                  _focusedVerseNotifier.value = 1;
-                  Future.delayed(const Duration(milliseconds: 220), () {
-                    if (mounted && _currentSurah.id == nextId) {
-                      _loadVerses(nextObj, targetVerse: 1, shouldJump: false, showLoader: false);
+                    if (instantVerses != null) {
+                      _verses = instantVerses;
+                      _isLoading = false;
                     }
                   });
+                  _focusedVerseNotifier.value = 1;
+                  _prefetchSurah(nextId - 1);
+                  _prefetchSurah(nextId + 1);
+                  _prefetchSurah(nextId - 2);
+                  _prefetchSurah(nextId + 2);
+                  if (instantVerses == null) {
+                    _loadVerses(nextObj, targetVerse: 1, shouldJump: false, showLoader: false);
+                  }
                 }
               },
               itemBuilder: (context, pageIdx) {
