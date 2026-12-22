@@ -121,14 +121,9 @@ jobs:
         run: |
           flutter create --platforms=android .
           flutter pub get
-          rm -rf android/app/src/main/res/mipmap-anydpi-v26
           if [ -f assets/app_icon.png ]; then
             dart run flutter_launcher_icons
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
-            for d in android/app/src/main/res/mipmap-*; do
-              cp -f assets/app_icon.png "$d/ic_launcher.png"
-              [ -f "$d/ic_launcher_foreground.png" ] && cp -f assets/app_icon.png "$d/ic_launcher_foreground.png" || true
-            done
           fi
           mkdir -p android/app/src/main/res/raw
           [ -f assets/audio/adzan_reguler.mp3 ] && cp -f assets/audio/adzan_reguler.mp3 android/app/src/main/res/raw/adzan_reguler.mp3 || true
