@@ -1208,31 +1208,37 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         children: [isCurrentPage ? _buildSurahHeader() : buildOtherHeader()],
       );
     }
-    if (_isPageMode && isCurrentPage) {
-      return _buildMushafPageView(primary, defaultArabicColor, activeVerse, isDark);
-    }
-
-    if (_isPageMode && !isCurrentPage) {
-      final baseStyle = _rasmType == 'uthmani'
-          ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor)
-          : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
-      final previewCount = pageVerses.length > 6 ? 6 : pageVerses.length;
-      final previewSpans = <InlineSpan>[];
-      for (int i = 0; i < previewCount; i++) {
-        final v = pageVerses[i];
-        previewSpans.addAll(_getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark));
-        previewSpans.add(TextSpan(text: ' ﴿${_toArabicDigits(v.verseNumber)}﴾ ', style: baseStyle));
+    if (_isPageMode) {
+      if (isCurrentPage) {
+        return _buildMushafPageView(primary, defaultArabicColor, activeVerse, isDark);
       }
-      return ListView(
-        physics: const NeverScrollableScrollPhysics(),
+      final microStroke = [Shadow(color: defaultArabicColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))];
+      final baseStyle = _rasmType == 'uthmani'
+          ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
+          : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
+      const chunkSize = 5;
+      final chunkCount = (pageVerses.length / chunkSize).ceil();
+      return ListView.builder(
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        cacheExtent: 900,
         padding: const EdgeInsets.only(bottom: 120),
-        children: [
-          buildOtherHeader(),
-          Padding(
+        itemCount: chunkCount + 2,
+        itemBuilder: (context, index) {
+          if (index == 0) return buildOtherHeader();
+          if (index == chunkCount + 1) return _buildNextSurahFooter(primary);
+          final start = (index - 1) * chunkSize;
+          final end = (start + chunkSize).clamp(0, pageVerses.length);
+          final spans = <InlineSpan>[];
+          for (int i = start; i < end; i++) {
+            final v = pageVerses[i];
+            spans.addAll(_getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark));
+            spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
+          }
+          return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Text.rich(TextSpan(children: previewSpans), textAlign: TextAlign.right, textDirection: TextDirection.rtl),
-          ),
-        ],
+            child: Text.rich(TextSpan(children: spans), textAlign: TextAlign.right, textDirection: TextDirection.rtl),
+          );
+        },
       );
     }
 
@@ -1466,42 +1472,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     );
                   } else {
                     final landedId = targetPage + 1;
-                    _rollingSurahNotifier.value = landedId;
-                    if (landedId != _currentSurah.id && _allSurahs.isNotEmpty) {
-                      final oldId = _currentSurah.id;
-                      if (_scrollController.hasClients) {
-                        _savedScrollOffsets[oldId] = _scrollController.offset;
-                      }
-                      _savedFocusedVerses[oldId] = _focusedVerseNotifier.value;
-
-                      final landedObj = _allSurahs.firstWhere((s) => s.id == landedId, orElse: () => _currentSurah);
-                      final instantVerses = _versesCache[landedId];
-                      final restoredVerse = _savedFocusedVerses[landedId] ?? 1;
-                      final restoredOffset = _savedScrollOffsets[landedId] ?? 0.0;
-
-                      setState(() {
-                        _currentSurah = landedObj;
-                        _isJumping = false;
-                        if (instantVerses != null) {
-                          _verses = instantVerses;
-                          _isLoading = false;
-                        }
-                      });
-                      _focusedVerseNotifier.value = restoredVerse;
-
-                      if (instantVerses != null) {
-                        _verseKeys.clear();
-                        for (final v in instantVerses) {
-                          _verseKeys[v.verseNumber] = GlobalKey();
-                        }
-                        if (_scrollController.hasClients && restoredOffset > 0.0) {
-                          final maxExt = _scrollController.position.maxScrollExtent;
-                          _scrollController.jumpTo(restoredOffset.clamp(0.0, maxExt));
-                        }
-                      } else {
-                        _loadVerses(landedObj, targetVerse: restoredVerse, shouldJump: false, showLoader: false);
-                      }
-                    }
                     _prefetchSurah(landedId - 1);
                     _prefetchSurah(landedId + 1);
                   }
@@ -1519,7 +1489,43 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 itemCount: 114,
                 onPageChanged: (pageIdx) {
-                  _rollingSurahNotifier.value = pageIdx + 1;
+                  final landedId = pageIdx + 1;
+                  _rollingSurahNotifier.value = landedId;
+                  if (landedId != _currentSurah.id && _allSurahs.isNotEmpty) {
+                    final oldId = _currentSurah.id;
+                    if (_scrollController.hasClients) {
+                      _savedScrollOffsets[oldId] = _scrollController.offset;
+                    }
+                    _savedFocusedVerses[oldId] = _focusedVerseNotifier.value;
+
+                    final landedObj = _allSurahs.firstWhere((s) => s.id == landedId, orElse: () => _currentSurah);
+                    final instantVerses = _versesCache[landedId];
+                    final restoredVerse = _savedFocusedVerses[landedId] ?? 1;
+                    final restoredOffset = _savedScrollOffsets[landedId] ?? 0.0;
+
+                    setState(() {
+                      _currentSurah = landedObj;
+                      _isJumping = false;
+                      if (instantVerses != null) {
+                        _verses = instantVerses;
+                        _isLoading = false;
+                      }
+                    });
+                    _focusedVerseNotifier.value = restoredVerse;
+
+                    if (instantVerses != null) {
+                      _verseKeys.clear();
+                      for (final v in instantVerses) {
+                        _verseKeys[v.verseNumber] = GlobalKey();
+                      }
+                      if (_scrollController.hasClients && restoredOffset > 0.0) {
+                        final maxExt = _scrollController.position.maxScrollExtent;
+                        _scrollController.jumpTo(restoredOffset.clamp(0.0, maxExt));
+                      }
+                    } else {
+                      _loadVerses(landedObj, targetVerse: restoredVerse, shouldJump: false, showLoader: false);
+                    }
+                  }
                 },
                 itemBuilder: (context, pageIdx) {
                   final pageSurahId = pageIdx + 1;
