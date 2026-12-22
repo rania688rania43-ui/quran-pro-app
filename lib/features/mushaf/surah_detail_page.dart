@@ -1426,7 +1426,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     }
                   } else if (sn is ScrollEndNotification) {
                     _snapTimer?.cancel();
-                    if (!mounted || !_pageController.hasClients || !_pageController.position.haveDimensions) return;
+                    if (!mounted || !_pageController.hasClients || !_pageController.position.haveDimensions) return false;
                     final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
                     final targetPage = p.round().clamp(0, 113);
                     if ((p - targetPage).abs() > 0.004) {
