@@ -1158,14 +1158,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 activeVerse == v.verseNumber;
             final isBlinking = !isRollingNow && _blinkVerseNumber == v.verseNumber && _blinkOn;
             final hlColor = isBlinking ? primary.withOpacity(0.28) : (isAudioThis ? primary.withOpacity(0.18) : null);
-            TapGestureRecognizer? tap;
-            if (!isRollingNow) {
-              tap = TapGestureRecognizer()..onTap = () {
-                _focusedVerseNotifier.value = v.verseNumber;
-                _showVerseActions(v);
-              };
-              _tapRecognizers.add(tap);
 
+            if (!isRollingNow) {
               spans.add(WidgetSpan(
                 alignment: PlaceholderAlignment.baseline,
                 baseline: TextBaseline.alphabetic,
@@ -1173,20 +1167,32 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               ));
             }
             final rawSpans = _getCachedTajwidSpans(_currentSurah.id, v, baseStyle, isDark);
-            for (final sp in rawSpans) {
-              if (sp is TextSpan) {
-                spans.add(TextSpan(
-                  text: sp.text,
-                  style: hlColor != null ? (sp.style ?? baseStyle).copyWith(backgroundColor: hlColor) : sp.style,
-                  recognizer: tap,
-                ));
-              } else {
-                spans.add(sp);
+            if (hlColor == null) {
+              spans.addAll(rawSpans);
+            } else {
+              for (final sp in rawSpans) {
+                if (sp is TextSpan) {
+                  spans.add(TextSpan(
+                    text: sp.text,
+                    style: (sp.style ?? baseStyle).copyWith(backgroundColor: hlColor),
+                  ));
+                } else {
+                  spans.add(sp);
+                }
               }
             }
-            spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
+            spans.add(WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: GestureDetector(
+                onTap: () {
+                  _focusedVerseNotifier.value = v.verseNumber;
+                  _showVerseActions(v);
+                },
+                child: (_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize) as WidgetSpan).child,
+              ),
+            ));
           }
-
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Text.rich(
@@ -1507,12 +1513,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                         pageOffset = (_pageController.page ?? pageIdx.toDouble()) - pageIdx;
                       }
                       final clamped = pageOffset.clamp(-1.0, 1.0);
+                      if (clamped.abs() < 0.001) return child!;
                       final isLeavingLeft = clamped > 0;
-                      final angle = -clamped * (math.pi / 2.0);
+                      final angle = -clamped * (math.pi / 2.05);
                       return Transform(
                         alignment: isLeavingLeft ? Alignment.centerLeft : Alignment.centerRight,
                         transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0016)
+                          ..setEntry(3, 2, 0.0014)
                           ..rotateY(angle),
                         child: child,
                       );
