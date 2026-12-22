@@ -1372,7 +1372,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 text: TextSpan(
                   children: [
                     ...(isCurrentPage
-                        ? _getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark)
+                        ? _getCachedTajwidSpans(pageSurahObj.id, verse, baseStyle, isDark)
                         : [TextSpan(text: _verseArabicSource(verse), style: baseStyle)]),
                     _buildAyahEndOrnament(verse.verseNumber, defaultArabicColor, _arabicFontSize),
                   ],
