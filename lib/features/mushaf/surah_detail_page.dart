@@ -1206,16 +1206,15 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     }
 
     if (_isPageMode && !isCurrentPage) {
-      final microStroke = [Shadow(color: defaultArabicColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))];
       final baseStyle = _rasmType == 'uthmani'
-          ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
-          : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
-      final previewCount = pageVerses.length > 8 ? 8 : pageVerses.length;
+          ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor)
+          : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
+      final previewCount = pageVerses.length > 3 ? 3 : pageVerses.length;
       final previewSpans = <InlineSpan>[];
       for (int i = 0; i < previewCount; i++) {
         final v = pageVerses[i];
         previewSpans.addAll(_getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark));
-        previewSpans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
+        previewSpans.add(TextSpan(text: ' ﴿${_toArabicDigits(v.verseNumber)}﴾ ', style: baseStyle));
       }
       return ListView(
         physics: const NeverScrollableScrollPhysics(),
@@ -1819,11 +1818,11 @@ class _SmoothCubePhysics extends ScrollPhysics {
   }
 
   @override
-  double? get dragStartDistanceMotionThreshold => 8.0;
+  double? get dragStartDistanceMotionThreshold => 2.0;
 
   @override
-  double get minFlingDistance => 10.0;
+  double get minFlingDistance => 3.0;
 
   @override
-  double get minFlingVelocity => 60.0;
+  double get minFlingVelocity => 25.0;
 }
