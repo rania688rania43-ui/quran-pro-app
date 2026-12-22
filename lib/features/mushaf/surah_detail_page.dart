@@ -11,6 +11,7 @@ import '../../core/utils/tajwid_helper.dart';
 import '../audio_player/audio_service.dart';
 import 'tajwid_settings_page.dart';
 import 'widgets/surah_header_card.dart';
+import 'widgets/verse_equalizer_bars.dart';
 
 class SurahDetailPage extends StatefulWidget {
   final Surah surah;
@@ -1237,7 +1238,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     ),
                     alignment: Alignment.center,
                     child: isThisVerseActive
-                        ? _VerseEqualizerBars(isPlaying: isThisVersePlaying, color: Colors.white)
+                        ? VerseEqualizerBars(isPlaying: isThisVersePlaying, color: Colors.white)
                         : Icon(Icons.play_arrow_rounded, color: isDark ? const Color(0xFFE0E0E0) : primary, size: 21),
                   ),
                 ),
@@ -1620,67 +1621,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           );
         },
       ),
-    );
-  }
-}
-class _VerseEqualizerBars extends StatefulWidget {
-  final bool isPlaying;
-  final Color color;
-  const _VerseEqualizerBars({required this.isPlaying, required this.color});
-
-  @override
-  State<_VerseEqualizerBars> createState() => _VerseEqualizerBarsState();
-}
-
-class _VerseEqualizerBarsState extends State<_VerseEqualizerBars> with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
-    if (widget.isPlaying) _ctrl.repeat();
-  }
-
-  @override
-  void didUpdateWidget(covariant _VerseEqualizerBars oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isPlaying && !_ctrl.isAnimating) {
-      _ctrl.repeat();
-    } else if (!widget.isPlaying && _ctrl.isAnimating) {
-      _ctrl.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _ctrl,
-      builder: (_, __) {
-        final t = _ctrl.value * 2 * math.pi;
-        final h1 = widget.isPlaying ? 5.5 + 8.0 * ((math.sin(t) + 1) / 2) : 6.5;
-        final h2 = widget.isPlaying ? 5.5 + 8.0 * ((math.sin(t + 2.1) + 1) / 2) : 11.0;
-        final h3 = widget.isPlaying ? 5.5 + 8.0 * ((math.sin(t + 4.2) + 1) / 2) : 8.5;
-        return SizedBox(
-          width: 16,
-          height: 16,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Container(width: 2.8, height: h1, decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2))),
-              Container(width: 2.8, height: h2, decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2))),
-              Container(width: 2.8, height: h3, decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2))),
-            ],
-          ),
-        );
-      },
     );
   }
 }
