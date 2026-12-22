@@ -176,7 +176,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     });
   }
 
-  void _jumpToFocusedVerse({bool withBlink = true}) {
+  void _jumpToFocusedVerse({bool withBlink = true, bool instant = false}) {
     final targetVerse = _focusedVerseNotifier.value;
     if (targetVerse <= 1) {
       _jumpToTopOfSurah();
@@ -184,7 +184,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     }
     _isJumping = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await Future.delayed(const Duration(milliseconds: 100));
+      if (!instant) await Future.delayed(const Duration(milliseconds: 100));
       if (!mounted) return;
 
       for (int attempt = 0; attempt < 7; attempt++) {
@@ -193,7 +193,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         if (ctx != null) {
           await Scrollable.ensureVisible(
             ctx,
-            duration: const Duration(milliseconds: 220),
+            duration: instant ? Duration.zero : const Duration(milliseconds: 220),
             alignment: 0.18,
           );
           break;
@@ -281,7 +281,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       _prefetchSurah(id - 1);
       _prefetchSurah(id + 1);
       if (verse > 1) {
-        _jumpToFocusedVerse(withBlink: false);
+        final savedPx = _savedScrollOffsets[id];
+        if (savedPx != null && _scrollController.hasClients) {
+          _scrollController.jumpTo(savedPx.clamp(0.0, _scrollController.position.maxScrollExtent));
+        }
+        _jumpToFocusedVerse(withBlink: false, instant: true);
       } else if (_scrollController.hasClients) {
         _scrollController.jumpTo(0.0);
       }
@@ -1095,10 +1099,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 reverse: true,
                 pageSnapping: true,
                 allowImplicitScrolling: false,
-                dragStartBehavior: DragStartBehavior.down,
+                dragStartBehavior: DragStartBehavior.start,
                 physics: widget.fromPlaylist
                     ? const NeverScrollableScrollPhysics()
-                    : const PageScrollPhysics(),
+                    : const PageScrollPhysics(parent: ClampingScrollPhysics()),
                 itemCount: 114,
                 onPageChanged: (pageIdx) {
                   final landedId = pageIdx + 1;
