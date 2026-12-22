@@ -33,6 +33,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   List<Surah> _allSurahs = [];
   List<Verse> _verses = [];
   final Map<int, List<Verse>> _versesCache = {};
+  final Map<int, double> _savedScrollOffsets = {};
+  final Map<int, int> _savedFocusedVerses = {};
   late PageController _pageController;
   List<String> _bookmarks = [];
   bool _isLoading = true;
@@ -1418,16 +1420,25 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     }
                   } else if (sn is ScrollEndNotification) {
                     _snapTimer?.cancel();
-                    _snapTimer = Timer(const Duration(milliseconds: 60), () {
+                    _snapTimer = Timer(const Duration(milliseconds: 55), () {
                       if (!mounted || !_pageController.hasClients || !_pageController.position.haveDimensions) return;
                       final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
                       final targetPage = p.round().clamp(0, 113);
                       if ((p - targetPage).abs() > 0.005) {
                         _pageController.animateToPage(
                           targetPage,
-                          duration: const Duration(milliseconds: 240),
+                          duration: const Duration(milliseconds: 220),
                           curve: Curves.easeOutCubic,
                         );
+                      } else {
+                        final landedId = targetPage + 1;
+                        _prefetchSurah(landedId - 1);
+                        _prefetchSurah(landedId + 1);
+                        if (!_versesCache.containsKey(landedId) && _allSurahs.isNotEmpty) {
+                          final landedObj = _allSurahs.firstWhere((s) => s.id == landedId, orElse: () => _currentSurah);
+                          final restoredV = _savedFocusedVerses[landedId] ?? 1;
+                          _loadVerses(landedObj, targetVerse: restoredV, shouldJump: false, showLoader: false);
+                        }
                       }
                     });
                   }
@@ -1440,14 +1451,23 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 pageSnapping: false,
                 physics: (widget.fromPlaylist || _isVerticalScrolling)
                     ? const NeverScrollableScrollPhysics()
-                    : const BouncingScrollPhysics(),
+                    : const _SmoothCubePhysics(parent: BouncingScrollPhysics()),
                 itemCount: 114,
                 onPageChanged: (pageIdx) {
                   final nextId = pageIdx + 1;
                   _rollingSurahNotifier.value = nextId;
                   if (nextId != _currentSurah.id && _allSurahs.isNotEmpty) {
+                    final oldId = _currentSurah.id;
+                    if (_scrollController.hasClients) {
+                      _savedScrollOffsets[oldId] = _scrollController.offset;
+                    }
+                    _savedFocusedVerses[oldId] = _focusedVerseNotifier.value;
+
                     final nextObj = _allSurahs.firstWhere((s) => s.id == nextId, orElse: () => _currentSurah);
                     final instantVerses = _versesCache[nextId];
+                    final restoredVerse = _savedFocusedVerses[nextId] ?? 1;
+                    final restoredOffset = _savedScrollOffsets[nextId] ?? 0.0;
+
                     setState(() {
                       _currentSurah = nextObj;
                       _isJumping = false;
@@ -1456,13 +1476,19 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                         _isLoading = false;
                       }
                     });
-                    _focusedVerseNotifier.value = 1;
-                    _prefetchSurah(nextId - 1);
-                    _prefetchSurah(nextId + 1);
-                    _prefetchSurah(nextId - 2);
-                    _prefetchSurah(nextId + 2);
-                    if (instantVerses == null) {
-                      _loadVerses(nextObj, targetVerse: 1, shouldJump: false, showLoader: false);
+                    _focusedVerseNotifier.value = restoredVerse;
+
+                    if (instantVerses != null) {
+                      _verseKeys.clear();
+                      for (final v in instantVerses) {
+                        _verseKeys[v.verseNumber] = GlobalKey();
+                      }
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted && _currentSurah.id == nextId && _scrollController.hasClients) {
+                          final maxExt = _scrollController.position.maxScrollExtent;
+                          _scrollController.jumpTo(restoredOffset.clamp(0.0, maxExt));
+                        }
+                      });
                     }
                   }
                 },
@@ -1685,17 +1711,20 @@ class _VerseEqualizerBarsState extends State<_VerseEqualizerBars> with SingleTic
     );
   }
 }
-class _StrongHorizontalPagePhysics extends PageScrollPhysics {
-  const _StrongHorizontalPagePhysics({super.parent});
+class _SmoothCubePhysics extends ScrollPhysics {
+  const _SmoothCubePhysics({super.parent});
 
   @override
-  _StrongHorizontalPagePhysics applyTo(ScrollPhysics? ancestor) {
-    return _StrongHorizontalPagePhysics(parent: buildParent(ancestor));
+  _SmoothCubePhysics applyTo(ScrollPhysics? ancestor) {
+    return _SmoothCubePhysics(parent: buildParent(ancestor));
   }
 
   @override
-  double? get dragStartDistanceMotionThreshold => 22.0;
+  double? get dragStartDistanceMotionThreshold => 8.0;
 
   @override
-  double get minFlingDistance => 24.0;
+  double get minFlingDistance => 10.0;
+
+  @override
+  double get minFlingVelocity => 60.0;
 }
