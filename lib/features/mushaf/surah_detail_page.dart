@@ -1607,6 +1607,75 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               ),
             ),
           ),
+          Positioned(
+            top: 8,
+            left: 14,
+            right: 14,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: QuranAudioService.instance.isPlayerVisible,
+              builder: (_, visible, __) => ValueListenableBuilder<int>(
+                valueListenable: QuranAudioService.instance.currentSurahId,
+                builder: (_, playingSurahId, __) {
+                  if (!visible || playingSurahId == _currentSurah.id) {
+                    return const SizedBox.shrink();
+                  }
+                  final playingSurahObj = _allSurahs.firstWhere(
+                    (s) => s.id == playingSurahId,
+                    orElse: () => Surah(id: playingSurahId, nameArabic: '', nameLatin: 'Surah $playingSurahId', translationId: '', revelationPlace: 'Mekah', totalVerses: 286),
+                  );
+                  return Material(
+                    elevation: 5,
+                    borderRadius: BorderRadius.circular(14),
+                    color: isDark ? const Color(0xFF222222) : primary,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        final activeV = QuranAudioService.instance.currentVerse.value;
+                        _loadVerses(playingSurahObj, targetVerse: activeV);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: ValueListenableBuilder<int>(
+                                valueListenable: QuranAudioService.instance.currentVerse,
+                                builder: (_, vNum, __) => Text(
+                                  'QS. ${playingSurahObj.nameLatin} : $vNum • ${QuranAudioService.instance.selectedReciter.value.name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                ),
+                              ),
+                            ),
+                            ValueListenableBuilder<bool>(
+                              valueListenable: QuranAudioService.instance.isPlaying,
+                              builder: (_, playing, __) => IconButton(
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                                onPressed: QuranAudioService.instance.togglePlayPause,
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              icon: const Icon(Icons.stop_rounded, color: Colors.white, size: 20),
+                              onPressed: QuranAudioService.instance.stop,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: ValueListenableBuilder<bool>(
