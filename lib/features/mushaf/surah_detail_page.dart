@@ -1366,7 +1366,18 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 if (isBookmarked) IconButton(icon: const Icon(Icons.bookmark, color: Colors.orange), onPressed: () => _toggleBookmark(verse.verseNumber)),
               ]),
               const SizedBox(height: 8),
-              RichText(textAlign: TextAlign.right, textDirection: TextDirection.rtl, text: TextSpan(children: [...TajwidHelper.buildTajwidSpans(_verseArabicSource(verse), baseStyle, _tajwidEnabled), _buildAyahEndOrnament(verse.verseNumber, defaultArabicColor, _arabicFontSize)])),
+              RichText(
+                textAlign: TextAlign.right,
+                textDirection: TextDirection.rtl,
+                text: TextSpan(
+                  children: [
+                    ...(isCurrentPage
+                        ? _getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark)
+                        : [TextSpan(text: _verseArabicSource(verse), style: baseStyle)]),
+                    _buildAyahEndOrnament(verse.verseNumber, defaultArabicColor, _arabicFontSize),
+                  ],
+                ),
+              ),
               Builder(builder: (_) {
                 final langCode = AppLang.currentCode.value;
                 final latinSrc = (langCode == 'id' || langCode == 'ms') ? verse.transliterationId : verse.transliteration;
@@ -1484,12 +1495,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 dragStartBehavior: DragStartBehavior.down,
                 physics: widget.fromPlaylist
                     ? const NeverScrollableScrollPhysics()
-                    : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                    : const PageScrollPhysics(),
                 itemCount: 114,
                 onPageChanged: (pageIdx) {
                   final landedId = pageIdx + 1;
                   _rollingSurahNotifier.value = landedId;
-                  // Simpan posisi baca surah lama selagi daftarnya masih terpasang
                   if (landedId != _currentSurah.id && _scrollController.positions.length == 1) {
                     _savedScrollOffsets[_currentSurah.id] = _scrollController.offset;
                   }
@@ -1515,13 +1525,25 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                       final clamped = pageOffset.clamp(-1.0, 1.0);
                       if (clamped.abs() < 0.001) return child!;
                       final isLeavingLeft = clamped > 0;
-                      final angle = -clamped * (math.pi / 2.05);
+                      final angle = -clamped * (math.pi / 2.35);
+                      final shadowOpacity = (clamped.abs() * 0.28).clamp(0.0, 0.28);
                       return Transform(
                         alignment: isLeavingLeft ? Alignment.centerLeft : Alignment.centerRight,
                         transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0014)
+                          ..setEntry(3, 2, 0.001)
                           ..rotateY(angle),
-                        child: child,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            child!,
+                            if (shadowOpacity > 0.01)
+                              IgnorePointer(
+                                child: ColoredBox(
+                                  color: Colors.black.withOpacity(shadowOpacity),
+                                ),
+                              ),
+                          ],
+                        ),
                       );
                     },
                   );
@@ -1779,64 +1801,6 @@ class _VerseEqualizerBarsState extends State<_VerseEqualizerBars> with SingleTic
           ),
         );
       },
-    );
-  }
-}
-class _CubeWheelPhysics extends ScrollPhysics {
-  const _CubeWheelPhysics({super.parent});
-
-  @override
-  _CubeWheelPhysics applyTo(ScrollPhysics? ancestor) {
-    return _CubeWheelPhysics(parent: buildParent(ancestor));
-  }
-
-  @override
-  double? get dragStartDistanceMotionThreshold => 2.0;
-
-  @override
-  double get minFlingDistance => 3.0;
-
-  @override
-  double get minFlingVelocity => 30.0;
-
-  @override
-  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
-    if ((velocity <= 0.0 && position.pixels <= position.minScrollExtent) ||
-        (velocity >= 0.0 && position.pixels >= position.maxScrollExtent)) {
-      return super.createBallisticSimulation(position, velocity);
-    }
-    final tolerance = toleranceFor(position);
-    final pageWidth = position.viewportDimension;
-    if (pageWidth <= 0) return super.createBallisticSimulation(position, velocity);
-
-    final currentPage = position.pixels / pageWidth;
-    final absV = velocity.abs();
-    double targetPage;
-    double launchVelocity = velocity;
-
-    if (absV < tolerance.velocity) {
-      targetPage = currentPage.roundToDouble();
-    } else if (absV < 850.0) {
-      targetPage = velocity > 0 ? currentPage.ceilToDouble() : currentPage.floorToDouble();
-    } else if (absV < 2200.0) {
-      final pages = ((absV - 850.0) / 140.0 + 2.0).clamp(2.0, 12.0);
-      targetPage = (currentPage + (velocity > 0 ? pages : -pages)).roundToDouble();
-      launchVelocity = velocity * 1.45;
-    } else {
-      final extra = math.pow((absV - 2000.0) / 380.0, 1.45).toDouble();
-      final pages = (12.0 + extra).clamp(12.0, 65.0);
-      targetPage = (currentPage + (velocity > 0 ? pages : -pages)).roundToDouble();
-      launchVelocity = velocity * 2.1;
-    }
-
-    final targetPixels = (targetPage * pageWidth).clamp(position.minScrollExtent, position.maxScrollExtent);
-    if ((targetPixels - position.pixels).abs() < tolerance.distance) return null;
-    return ScrollSpringSimulation(
-      const SpringDescription(mass: 0.55, stiffness: 88.0, damping: 17.5),
-      position.pixels,
-      targetPixels,
-      launchVelocity,
-      tolerance: tolerance,
     );
   }
 }
