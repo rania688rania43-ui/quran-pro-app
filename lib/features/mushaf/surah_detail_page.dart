@@ -47,12 +47,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   int _lastReadVerseNum = 1;
   final ValueNotifier<int> _focusedVerseNotifier = ValueNotifier<int>(1);
   final ValueNotifier<bool> _isFastScrollingNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<int> _rollingSurahNotifier = ValueNotifier<int>(1);
+  final ValueNotifier<bool> _isSurahRollingNotifier = ValueNotifier<bool>(false);
   int? _blinkVerseNumber;
   bool _blinkOn = false;
   bool _isJumping = false;
   double _lastScrollPixels = 0.0;
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
+  Timer? _surahPillHideTimer;
+  Timer? _snapTimer;
   bool _isVerticalScrolling = false;
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
@@ -829,8 +833,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     QuranAudioService.instance.currentVerse.removeListener(_onAudioVerseChanged);
     AppLang.currentCode.removeListener(_onAppLanguageChanged);
     _fastScrollHideTimer?.cancel();
+    _surahPillHideTimer?.cancel();
+    _snapTimer?.cancel();
     _focusedVerseNotifier.dispose();
     _isFastScrollingNotifier.dispose();
+    _rollingSurahNotifier.dispose();
+    _isSurahRollingNotifier.dispose();
     _pageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -937,6 +945,34 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       ),
     );
   }
+  BoxDecoration _surahHeaderDecoration(int surahId, Color primary, bool isDark) {
+    final variant = surahId % 4;
+    if (isDark) {
+      const darkTints = [
+        Color(0xFF1A1D19),
+        Color(0xFF1E1D19),
+        Color(0xFF181C1C),
+        Color(0xFF211E1A),
+      ];
+      return BoxDecoration(
+        color: darkTints[variant],
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white12, width: 1),
+      );
+    }
+    final lightTints = [
+      primary.withOpacity(0.11),
+      const Color(0xFFE7DFC9).withOpacity(0.65),
+      const Color(0xFFDCE5DB).withOpacity(0.75),
+      const Color(0xFFEDE2D2).withOpacity(0.70),
+    ];
+    return BoxDecoration(
+      color: lightTints[variant],
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: primary.withOpacity(0.18), width: 1),
+    );
+  }
+
   Widget _buildSurahHeader() {
     final primary = Theme.of(context).primaryColor;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -949,11 +985,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1A1A1A) : primary.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white12 : primary.withOpacity(0.16), width: 1),
-      ),
+      decoration: _surahHeaderDecoration(_currentSurah.id, primary, isDark),
       child: Column(children: [
         Text(
           vocalizedTitle,
@@ -1122,16 +1154,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     final pageSurahObj = isCurrentPage
         ? _currentSurah
         : (_allSurahs.isNotEmpty
-            ? _allSurahs.firstWhere((s) => s.id == pageSurahId, orElse: () => _currentSurah)
-            : _currentSurah);
+            ? _allSurahs.firstWhere((s) => s.id == pageSurahId, orElse: () => Surah(id: pageSurahId, nameArabic: '', nameLatin: 'Surah $pageSurahId', translationId: '', revelationPlace: 'Mekah', totalVerses: QuranAudioService.surahVerseCounts[(pageSurahId - 1).clamp(0, 113)]))
+            : Surah(id: pageSurahId, nameArabic: '', nameLatin: 'Surah $pageSurahId', translationId: '', revelationPlace: 'Mekah', totalVerses: QuranAudioService.surahVerseCounts[(pageSurahId - 1).clamp(0, 113)]));
     final pageVerses = isCurrentPage ? _verses : (_versesCache[pageSurahId] ?? <Verse>[]);
-
-    if ((_isLoading && isCurrentPage) || pageVerses.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_isPageMode && isCurrentPage) {
-      return _buildMushafPageView(primary, defaultArabicColor, activeVerse, isDark);
-    }
 
     Widget buildOtherHeader() {
       final showBasmalah = pageSurahObj.id != 1 && pageSurahObj.id != 9;
@@ -1142,11 +1167,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       return Container(
         margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1A1A1A) : primary.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: isDark ? Colors.white12 : primary.withOpacity(0.16), width: 1),
-        ),
+        decoration: _surahHeaderDecoration(pageSurahObj.id, primary, isDark),
         child: Column(children: [
           Text(vocalizedTitle, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'LPMQ', fontSize: headerBaseSize + 8, color: titleColor, fontWeight: FontWeight.w500)),
           const SizedBox(height: 2),
@@ -1159,6 +1180,19 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           ],
         ]),
       );
+    }
+
+    if ((_isLoading && isCurrentPage) || pageVerses.isEmpty) {
+      if (!isCurrentPage) {
+        _prefetchSurah(pageSurahId);
+      }
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        children: [isCurrentPage ? _buildSurahHeader() : buildOtherHeader()],
+      );
+    }
+    if (_isPageMode && isCurrentPage) {
+      return _buildMushafPageView(primary, defaultArabicColor, activeVerse, isDark);
     }
 
     if (_isPageMode && !isCurrentPage) {
@@ -1208,11 +1242,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           return Container(
             margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1A1A1A) : primary.withOpacity(0.08),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: isDark ? Colors.white12 : primary.withOpacity(0.16), width: 1),
-            ),
+            decoration: _surahHeaderDecoration(pageSurahObj.id, primary, isDark),
             child: Column(children: [
               Text(vocalizedTitle, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'LPMQ', fontSize: headerBaseSize + 8, color: titleColor, fontWeight: FontWeight.w500)),
               const SizedBox(height: 2),
@@ -1366,70 +1396,107 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   } else if (sn is ScrollEndNotification && _isVerticalScrolling) {
                     setState(() => _isVerticalScrolling = false);
                   }
+                } else if (sn.metrics.axis == Axis.horizontal) {
+                  if (sn is ScrollStartNotification) {
+                    _snapTimer?.cancel();
+                  } else if (sn is ScrollUpdateNotification) {
+                    if (sn.dragDetails != null) {
+                      _snapTimer?.cancel();
+                    }
+                    if (_pageController.hasClients && _pageController.position.haveDimensions) {
+                      final curSurahRoll = ((_pageController.page ?? (_currentSurah.id - 1).toDouble()).round() + 1).clamp(1, 114);
+                      if (_rollingSurahNotifier.value != curSurahRoll) {
+                        _rollingSurahNotifier.value = curSurahRoll;
+                      }
+                      if (!_isSurahRollingNotifier.value) {
+                        _isSurahRollingNotifier.value = true;
+                      }
+                      _surahPillHideTimer?.cancel();
+                      _surahPillHideTimer = Timer(const Duration(milliseconds: 650), () {
+                        if (mounted) _isSurahRollingNotifier.value = false;
+                      });
+                    }
+                  } else if (sn is ScrollEndNotification) {
+                    _snapTimer?.cancel();
+                    _snapTimer = Timer(const Duration(milliseconds: 60), () {
+                      if (!mounted || !_pageController.hasClients || !_pageController.position.haveDimensions) return;
+                      final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
+                      final targetPage = p.round().clamp(0, 113);
+                      if ((p - targetPage).abs() > 0.005) {
+                        _pageController.animateToPage(
+                          targetPage,
+                          duration: const Duration(milliseconds: 240),
+                          curve: Curves.easeOutCubic,
+                        );
+                      }
+                    });
+                  }
                 }
                 return false;
               },
               child: PageView.builder(
                 controller: _pageController,
                 reverse: true,
+                pageSnapping: false,
                 physics: (widget.fromPlaylist || _isVerticalScrolling)
                     ? const NeverScrollableScrollPhysics()
-                    : const _StrongHorizontalPagePhysics(parent: BouncingScrollPhysics()),
+                    : const BouncingScrollPhysics(),
                 itemCount: 114,
-              onPageChanged: (pageIdx) {
-                final nextId = pageIdx + 1;
-                if (nextId != _currentSurah.id && _allSurahs.isNotEmpty) {
-                  final nextObj = _allSurahs.firstWhere((s) => s.id == nextId, orElse: () => _currentSurah);
-                  final instantVerses = _versesCache[nextId];
-                  setState(() {
-                    _currentSurah = nextObj;
-                    _isJumping = false;
-                    if (instantVerses != null) {
-                      _verses = instantVerses;
-                      _isLoading = false;
+                onPageChanged: (pageIdx) {
+                  final nextId = pageIdx + 1;
+                  _rollingSurahNotifier.value = nextId;
+                  if (nextId != _currentSurah.id && _allSurahs.isNotEmpty) {
+                    final nextObj = _allSurahs.firstWhere((s) => s.id == nextId, orElse: () => _currentSurah);
+                    final instantVerses = _versesCache[nextId];
+                    setState(() {
+                      _currentSurah = nextObj;
+                      _isJumping = false;
+                      if (instantVerses != null) {
+                        _verses = instantVerses;
+                        _isLoading = false;
+                      }
+                    });
+                    _focusedVerseNotifier.value = 1;
+                    _prefetchSurah(nextId - 1);
+                    _prefetchSurah(nextId + 1);
+                    _prefetchSurah(nextId - 2);
+                    _prefetchSurah(nextId + 2);
+                    if (instantVerses == null) {
+                      _loadVerses(nextObj, targetVerse: 1, shouldJump: false, showLoader: false);
                     }
-                  });
-                  _focusedVerseNotifier.value = 1;
-                  _prefetchSurah(nextId - 1);
-                  _prefetchSurah(nextId + 1);
-                  _prefetchSurah(nextId - 2);
-                  _prefetchSurah(nextId + 2);
-                  if (instantVerses == null) {
-                    _loadVerses(nextObj, targetVerse: 1, shouldJump: false, showLoader: false);
                   }
-                }
-              },
-              itemBuilder: (context, pageIdx) {
-                final pageSurahId = pageIdx + 1;
-                return AnimatedBuilder(
-                  animation: _pageController,
-                  child: RepaintBoundary(
-                    child: ValueListenableBuilder<int>(
-                      valueListenable: QuranAudioService.instance.currentVerse,
-                      builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
-                        valueListenable: QuranAudioService.instance.isPlaying,
-                        builder: (_, playing, __) => _buildSurahPageBody(pageSurahId, primary, defaultArabicColor, activeVerse, playing, isDark),
+                },
+                itemBuilder: (context, pageIdx) {
+                  final pageSurahId = pageIdx + 1;
+                  return AnimatedBuilder(
+                    animation: _pageController,
+                    child: RepaintBoundary(
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: QuranAudioService.instance.currentVerse,
+                        builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
+                          valueListenable: QuranAudioService.instance.isPlaying,
+                          builder: (_, playing, __) => _buildSurahPageBody(pageSurahId, primary, defaultArabicColor, activeVerse, playing, isDark),
+                        ),
                       ),
                     ),
-                  ),
-                  builder: (context, child) {
-                    double pageOffset = 0.0;
-                    if (_pageController.hasClients && _pageController.position.haveDimensions) {
-                      pageOffset = (_pageController.page ?? pageIdx.toDouble()) - pageIdx;
-                    }
-                    final clamped = pageOffset.clamp(-1.0, 1.0);
-                    if (clamped.abs() < 0.001) return child!;
-                    final isLeavingLeft = clamped > 0;
-                    final angle = -clamped * (math.pi / 2.0);
-                    return Transform(
-                      alignment: isLeavingLeft ? Alignment.centerLeft : Alignment.centerRight,
-                      transform: Matrix4.identity()
-                        ..setEntry(3, 2, 0.0016)
-                        ..rotateY(angle),
-                      child: child,
-                    );
-                  },
-                );
+                    builder: (context, child) {
+                      double pageOffset = 0.0;
+                      if (_pageController.hasClients && _pageController.position.haveDimensions) {
+                        pageOffset = (_pageController.page ?? pageIdx.toDouble()) - pageIdx;
+                      }
+                      final clamped = pageOffset.clamp(-1.0, 1.0);
+                      if (clamped.abs() < 0.001) return child!;
+                      final isLeavingLeft = clamped > 0;
+                      final angle = -clamped * (math.pi / 2.0);
+                      return Transform(
+                        alignment: isLeavingLeft ? Alignment.centerLeft : Alignment.centerRight,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0016)
+                          ..rotateY(angle),
+                        child: child,
+                      );
+                    },
+                  );
                 },
               ),
             ),
@@ -1438,33 +1505,73 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             left: 18,
             top: 16,
             child: ValueListenableBuilder<bool>(
-              valueListenable: _isFastScrollingNotifier,
-              builder: (_, isFast, __) => IgnorePointer(
-                ignoring: !isFast,
+              valueListenable: _isSurahRollingNotifier,
+              builder: (_, isRolling, __) => IgnorePointer(
+                ignoring: !isRolling,
                 child: AnimatedOpacity(
-                  opacity: isFast ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 180),
+                  opacity: isRolling ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 160),
                   child: ValueListenableBuilder<int>(
-                    valueListenable: _focusedVerseNotifier,
-                    builder: (_, focusedNum, __) => Container(
-                      width: 30,
+                    valueListenable: _rollingSurahNotifier,
+                    builder: (_, rollSurahNum, __) => Container(
                       height: 30,
+                      padding: const EdgeInsets.symmetric(horizontal: 13),
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
+                        borderRadius: BorderRadius.circular(20),
                         color: isDark ? const Color(0xFF2C2C2C) : primary,
                         border: isDark ? Border.all(color: Colors.white24, width: 1) : null,
                         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.28), blurRadius: 6, offset: const Offset(0, 2))],
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        '$focusedNum',
+                        '${AppLang.t('surah')} $rollSurahNum',
                         maxLines: 1,
                         softWrap: false,
-                        style: TextStyle(fontSize: focusedNum >= 100 ? 10.5 : 12, fontWeight: FontWeight.bold, color: Colors.white),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
                     ),
                   ),
                 ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 18,
+            top: 16,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _isSurahRollingNotifier,
+              builder: (_, isRolling, __) => ValueListenableBuilder<bool>(
+                valueListenable: _isFastScrollingNotifier,
+                builder: (_, isFast, __) {
+                  final showVersePill = isFast && !isRolling;
+                  return IgnorePointer(
+                    ignoring: !showVersePill,
+                    child: AnimatedOpacity(
+                      opacity: showVersePill ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 180),
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: _focusedVerseNotifier,
+                        builder: (_, focusedNum, __) => Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isDark ? const Color(0xFF2C2C2C) : primary,
+                            border: isDark ? Border.all(color: Colors.white24, width: 1) : null,
+                            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.28), blurRadius: 6, offset: const Offset(0, 2))],
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '$focusedNum',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(fontSize: focusedNum >= 100 ? 10.5 : 12, fontWeight: FontWeight.bold, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),
