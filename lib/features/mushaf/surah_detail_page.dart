@@ -1477,6 +1477,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 controller: _pageController,
                 reverse: true,
                 pageSnapping: false,
+                dragStartBehavior: DragStartBehavior.down,
                 physics: (widget.fromPlaylist || _isVerticalScrolling)
                     ? const NeverScrollableScrollPhysics()
                     : const _SmoothCubePhysics(parent: BouncingScrollPhysics()),
@@ -1818,10 +1819,10 @@ class _SmoothCubePhysics extends ScrollPhysics {
   }
 
   @override
-  double? get dragStartDistanceMotionThreshold => 2.0;
+  double? get dragStartDistanceMotionThreshold => 1.0;
 
   @override
-  double get minFlingDistance => 3.0;
+  double get minFlingDistance => 2.0;
 
   @override
   double get minFlingVelocity => 25.0;
