@@ -1465,15 +1465,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                       curve: Curves.easeOutCubic,
                     );
                   } else {
-                  final p = _pageController.page ?? (_currentSurah.id - 1).toDouble();
-                  final targetPage = p.round().clamp(0, 113);
-                  if ((p - targetPage).abs() > 0.005) {
-                    _pageController.animateToPage(
-                      targetPage,
-                      duration: const Duration(milliseconds: 140),
-                      curve: Curves.easeOutCubic,
-                    );
-                  } else {
                     final landedId = targetPage + 1;
                     _rollingSurahNotifier.value = landedId;
                     if (landedId != _currentSurah.id && _allSurahs.isNotEmpty) {
