@@ -1203,7 +1203,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 ),
               ),
             ),
-            ),
           ),
           Positioned(
             left: 18,
