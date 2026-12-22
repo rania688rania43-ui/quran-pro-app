@@ -62,14 +62,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
   Timer? _surahPillHideTimer;
-  Timer? _unlockSwipeTimer;
-  bool _lockHorizontalSwipe = false;
   Offset? _pointerDownPos;
+  final ValueNotifier<bool> _lockVerticalNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _lockHorizontalNotifier = ValueNotifier<bool>(false);
   final Map<int, ScrollController> _pageScrollControllers = {};
   ScrollController get _scrollController => _controllerForSurah(_currentSurah.id);
   ScrollController _controllerForSurah(int sId) {
     return _pageScrollControllers.putIfAbsent(sId, () {
-      final ctrl = ScrollController();
+      final ctrl = ScrollController(initialScrollOffset: _savedScrollOffsets[sId] ?? 0.0);
       ctrl.addListener(_trackVisibleVerse);
       return ctrl;
     });
@@ -610,11 +610,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     AppLang.currentCode.removeListener(_onAppLanguageChanged);
     _fastScrollHideTimer?.cancel();
     _surahPillHideTimer?.cancel();
-    _unlockSwipeTimer?.cancel();
     _focusedVerseNotifier.dispose();
     _isFastScrollingNotifier.dispose();
     _rollingSurahNotifier.dispose();
     _isSurahRollingNotifier.dispose();
+    _lockVerticalNotifier.dispose();
+    _lockHorizontalNotifier.dispose();
     _pageController.dispose();
     for (final ctrl in _pageScrollControllers.values) {
       ctrl.dispose();
@@ -922,12 +923,17 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
 
-    final listWidget = ListView.builder(
-      controller: _controllerForSurah(pageSurahId),
-      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-      cacheExtent: 900,
-      padding: const EdgeInsets.only(bottom: 120),
-      itemCount: pageVerses.length + 2,
+    final listWidget = ValueListenableBuilder<bool>(
+      valueListenable: _lockVerticalNotifier,
+      builder: (_, lockVert, __) => ListView.builder(
+        key: PageStorageKey('surah_list_$pageSurahId'),
+        controller: _controllerForSurah(pageSurahId),
+        physics: lockVert
+            ? const NeverScrollableScrollPhysics()
+            : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        cacheExtent: 900,
+        padding: const EdgeInsets.only(bottom: 120),
+        itemCount: pageVerses.length + 2,
       itemBuilder: (context, index) {
         if (index == 0) {
           if (isCurrentPage) return _buildSurahHeader();
@@ -1002,6 +1008,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           ),
         );
       },
+      ),
     );
 
     return isCurrentPage ? _buildLeftScrollbar(child: listWidget) : listWidget;
@@ -1085,53 +1092,37 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             child: Listener(
               onPointerDown: (e) {
                 _pointerDownPos = e.position;
+                _lockVerticalNotifier.value = false;
+                _lockHorizontalNotifier.value = false;
               },
               onPointerMove: (e) {
                 final start = _pointerDownPos;
                 if (start == null) return;
                 final dx = (e.position.dx - start.dx).abs();
                 final dy = (e.position.dy - start.dy).abs();
-                if (dx + dy < 10) return;
-                final isStrictHorizontal = dx > (dy * 2.4);
-                if (!isStrictHorizontal) {
-                  if (!_lockHorizontalSwipe) {
-                    setState(() => _lockHorizontalSwipe = true);
-                  }
-                  _unlockSwipeTimer?.cancel();
-                  _unlockSwipeTimer = Timer(const Duration(milliseconds: 380), () {
-                    if (mounted && _lockHorizontalSwipe) {
-                      setState(() => _lockHorizontalSwipe = false);
-                    }
-                  });
+                if (dx + dy < 8) return;
+                final angleFromHorizontal = math.atan2(dy, dx) * 180 / math.pi;
+                if (angleFromHorizontal <= 20.0) {
+                  if (!_lockVerticalNotifier.value) _lockVerticalNotifier.value = true;
+                  if (_lockHorizontalNotifier.value) _lockHorizontalNotifier.value = false;
+                } else {
+                  if (!_lockHorizontalNotifier.value) _lockHorizontalNotifier.value = true;
+                  if (_lockVerticalNotifier.value) _lockVerticalNotifier.value = false;
                 }
+                _pointerDownPos = null;
               },
               onPointerUp: (_) {
                 _pointerDownPos = null;
-                if (_lockHorizontalSwipe) {
-                  _unlockSwipeTimer?.cancel();
-                  _unlockSwipeTimer = Timer(const Duration(milliseconds: 320), () {
-                    if (mounted && _lockHorizontalSwipe) {
-                      setState(() => _lockHorizontalSwipe = false);
-                    }
-                  });
-                }
+                _lockVerticalNotifier.value = false;
+                _lockHorizontalNotifier.value = false;
+              },
+              onPointerCancel: (_) {
+                _pointerDownPos = null;
+                _lockVerticalNotifier.value = false;
+                _lockHorizontalNotifier.value = false;
               },
               child: NotificationListener<ScrollNotification>(
                 onNotification: (sn) {
-                  if (sn.metrics.axis == Axis.vertical) {
-                    if (sn is ScrollUpdateNotification) {
-                      if (!_lockHorizontalSwipe) {
-                        setState(() => _lockHorizontalSwipe = true);
-                      }
-                      _unlockSwipeTimer?.cancel();
-                      _unlockSwipeTimer = Timer(const Duration(milliseconds: 380), () {
-                        if (mounted && _lockHorizontalSwipe) {
-                          setState(() => _lockHorizontalSwipe = false);
-                        }
-                      });
-                    }
-                    return false;
-                  }
                   if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
                   if (sn is ScrollUpdateNotification) {
                     _isSurahRollingNotifier.value = true;
@@ -1147,16 +1138,18 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   }
                   return false;
                 },
-                child: PageView.builder(
-                  controller: _pageController,
-                  reverse: true,
-                  pageSnapping: true,
-                  allowImplicitScrolling: false,
-                  dragStartBehavior: DragStartBehavior.start,
-                  physics: (widget.fromPlaylist || _lockHorizontalSwipe)
-                      ? const NeverScrollableScrollPhysics()
-                      : const PageScrollPhysics(parent: ClampingScrollPhysics()),
-                  itemCount: 114,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _lockHorizontalNotifier,
+                  builder: (_, lockHoriz, __) => PageView.builder(
+                    controller: _pageController,
+                    reverse: true,
+                    pageSnapping: true,
+                    allowImplicitScrolling: false,
+                    dragStartBehavior: DragStartBehavior.start,
+                    physics: (widget.fromPlaylist || lockHoriz)
+                        ? const NeverScrollableScrollPhysics()
+                        : const PageScrollPhysics(parent: ClampingScrollPhysics()),
+                    itemCount: 114,
                 onPageChanged: (pageIdx) {
                   final landedId = pageIdx + 1;
                   _rollingSurahNotifier.value = landedId;
@@ -1206,8 +1199,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                         ),
                       );
                     },
-                  );
-                },
+                  ),
+                ),
               ),
             ),
             ),
