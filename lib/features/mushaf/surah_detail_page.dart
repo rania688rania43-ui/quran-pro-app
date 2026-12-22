@@ -2,15 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/localization/app_lang.dart';
 import '../../core/models/quran_models.dart';
 import '../../core/utils/tajwid_helper.dart';
 import '../audio_player/audio_service.dart';
-import 'tajwid_settings_page.dart';
 import 'widgets/mushaf_audio_bar.dart';
+import 'widgets/surah_dialogs.dart';
 import 'widgets/surah_header_card.dart';
 import 'widgets/verse_equalizer_bars.dart';
 
@@ -546,326 +545,49 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     );
   }
   void _showJumpToDialog() {
-    int selectedSurahId = _currentSurah.id;
-    int selectedVerse = 1;
-    int selectedPage = 1;
-    showDialog(
+    SurahDialogs.showJumpTo(
       context: context,
-      builder: (ctx) => DefaultTabController(
-        length: 3,
-        child: StatefulBuilder(
-          builder: (ctx, setDlgState) {
-            final maxV = QuranAudioService.surahVerseCounts[selectedSurahId - 1];
-            return AlertDialog(
-              title: Text(AppLang.t('jump_to')),
-              content: SizedBox(
-                width: 300,
-                height: 180,
-                child: Column(children: [
-                  TabBar(labelColor: _darkGreen, tabs: [Tab(text: AppLang.t('surah').toUpperCase()), Tab(text: AppLang.t('juz').toUpperCase()), Tab(text: AppLang.t('page').toUpperCase())]),
-                  Expanded(
-                    child: TabBarView(children: [
-                      Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        DropdownButton<int>(isExpanded: true, value: selectedSurahId, items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}'))).toList(), onChanged: (val) => setDlgState(() { selectedSurahId = val ?? 1; selectedVerse = 1; })),
-                        DropdownButton<int>(isExpanded: true, value: selectedVerse.clamp(1, maxV), items: List.generate(maxV, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('${AppLang.t('verses')} $v'))).toList(), onChanged: (val) => setDlgState(() => selectedVerse = val ?? 1)),
-                      ]),
-                      Center(
-                        child: DropdownButton<int>(
-                          value: 1,
-                          items: List.generate(30, (i) => i + 1).map((j) => DropdownMenuItem(value: j, child: Text('${AppLang.t('juz')} $j'))).toList(),
-                          onChanged: (juz) { Navigator.pop(ctx); final sId = ((juz ?? 1) * 3).clamp(1, 114); _loadVerses(_allSurahs.firstWhere((s) => s.id == sId, orElse: () => _currentSurah), targetVerse: 1); },
-                        ),
-                      ),
-                      Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        DropdownButton<int>(isExpanded: true, value: selectedPage, items: List.generate(604, (i) => i + 1).map((p) => DropdownMenuItem(value: p, child: Text('${AppLang.t('page')} $p'))).toList(), onChanged: (p) => setDlgState(() => selectedPage = p ?? 1)),
-                        ElevatedButton(onPressed: () { Navigator.pop(ctx); final sId = ((selectedPage / 604) * 114).ceil().clamp(1, 114); _loadVerses(_allSurahs.firstWhere((s) => s.id == sId, orElse: () => _currentSurah), targetVerse: 1); }, child: const Text('OK')),
-                      ]),
-                    ]),
-                  ),
-                ]),
-              ),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppLang.t('cancel'))),
-                ElevatedButton(onPressed: () { Navigator.pop(ctx); _loadVerses(_allSurahs.firstWhere((s) => s.id == selectedSurahId, orElse: () => _currentSurah), targetVerse: selectedVerse); }, child: const Text('OK')),
-              ],
-            );
-          },
-        ),
-      ),
+      currentSurah: _currentSurah,
+      allSurahs: _allSurahs,
+      onJump: (surah, verse) => _loadVerses(surah, targetVerse: verse),
     );
   }
 
   void _showAudioGearPopup() {
-    final audio = QuranAudioService.instance;
-    final brand = Theme.of(context).primaryColor;
-    final bool isFromPlaylist = widget.fromPlaylist || audio.activePlaylistTitle.value != null;
-    int fromSurah = audio.rangeStartSurah.value;
-    int fromVerse = audio.rangeStartVerse.value.clamp(1, QuranAudioService.surahVerseCounts[fromSurah - 1]);
-    int toSurah = audio.rangeEndSurah.value;
-    int toVerse = audio.rangeEndVerse.value.clamp(1, QuranAudioService.surahVerseCounts[toSurah - 1]);
-    int perAyah = audio.repeatTarget.value;
-    int overallRep = isFromPlaylist ? audio.playlistRepeatTarget.value : audio.overallRepeatTarget.value;
-    double speed = audio.playbackSpeed.value;
-    final double initialSpeed = speed;
-
-    const repItems = [
-      {'label': '1 x', 'val': 1},
-      {'label': '2 x', 'val': 2},
-      {'label': '3 x', 'val': 3},
-      {'label': '4 x', 'val': 4},
-      {'label': '5 x', 'val': 5},
-      {'label': '∞', 'val': 0},
-    ];
-    const speedItems = [
-      {'label': 'Lambat', 'val': 0.75},
-      {'label': 'Agak Lambat', 'val': 0.9},
-      {'label': 'Normal', 'val': 1.0},
-      {'label': 'Agak Cepat', 'val': 1.25},
-      {'label': 'Cepat', 'val': 1.5},
-    ];
-
-    showDialog(
+    SurahDialogs.showAudioGear(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) {
-          final maxFrom = QuranAudioService.surahVerseCounts[fromSurah - 1];
-          final maxTo = QuranAudioService.surahVerseCounts[toSurah - 1];
-          return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-            title: const Text('Atur Pengulangan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            content: SizedBox(
-              width: 320,
-              child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (!isFromPlaylist) ...[
-                    const Text('Dari', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
-                    Row(children: [
-                      Expanded(
-                        flex: 3,
-                        child: DropdownButton<int>(
-                          isExpanded: true,
-                          underline: const SizedBox.shrink(),
-                          value: fromSurah,
-                          style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                          items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}', overflow: TextOverflow.ellipsis))).toList(),
-                          onChanged: (v) => setDlgState(() { fromSurah = v ?? 1; fromVerse = 1; }),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      DropdownButton<int>(
-                        underline: const SizedBox.shrink(),
-                        value: fromVerse.clamp(1, maxFrom),
-                        style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                        items: List.generate(maxFrom, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
-                        onChanged: (v) => setDlgState(() => fromVerse = v ?? 1),
-                      ),
-                    ]),
-                    const SizedBox(height: 6),
-                    const Text('Sampai', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
-                    Row(children: [
-                      Expanded(
-                        flex: 3,
-                        child: DropdownButton<int>(
-                          isExpanded: true,
-                          underline: const SizedBox.shrink(),
-                          value: toSurah,
-                          style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                          items: _allSurahs.map((s) => DropdownMenuItem(value: s.id, child: Text('${s.id}. ${s.nameLatin}', overflow: TextOverflow.ellipsis))).toList(),
-                          onChanged: (v) => setDlgState(() { toSurah = v ?? 114; toVerse = QuranAudioService.surahVerseCounts[toSurah - 1]; }),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      DropdownButton<int>(
-                        underline: const SizedBox.shrink(),
-                        value: toVerse.clamp(1, maxTo),
-                        style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                        items: List.generate(maxTo, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
-                        onChanged: (v) => setDlgState(() => toVerse = v ?? maxTo),
-                      ),
-                    ]),
-                    const SizedBox(height: 8),
-                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      const Text('Ulangi Per-ayat', style: TextStyle(fontSize: 13.5)),
-                      DropdownButton<int>(
-                        underline: const SizedBox.shrink(),
-                        value: perAyah,
-                        style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                        items: repItems.map((e) => DropdownMenuItem(value: e['val'] as int, child: Text(e['label'] as String))).toList(),
-                        onChanged: (v) => setDlgState(() => perAyah = v ?? 1),
-                      ),
-                    ]),
-                  ],
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    const Text('Ulangi Keseluruhan', style: TextStyle(fontSize: 13.5)),
-                    DropdownButton<int>(
-                      underline: const SizedBox.shrink(),
-                      value: overallRep,
-                      style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                      items: repItems.map((e) => DropdownMenuItem(value: e['val'] as int, child: Text(e['label'] as String))).toList(),
-                      onChanged: (v) => setDlgState(() => overallRep = v ?? 0),
-                    ),
-                  ]),
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    const Text('Kecepatan Suara', style: TextStyle(fontSize: 13.5)),
-                    DropdownButton<double>(
-                      underline: const SizedBox.shrink(),
-                      value: speedItems.any((e) => e['val'] == speed) ? speed : 1.0,
-                      style: TextStyle(color: brand, fontWeight: FontWeight.w600, fontSize: 13.5),
-                      items: speedItems.map((e) => DropdownMenuItem(value: e['val'] as double, child: Text(e['label'] as String))).toList(),
-                      onChanged: (v) async {
-                        final nextSpeed = v ?? 1.0;
-                        setDlgState(() => speed = nextSpeed);
-                        await audio.setSpeed(nextSpeed);
-                      },
-                    ),
-                  ]),
-                ]),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () async {
-                  await audio.setSpeed(initialSpeed);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
-                child: Text(AppLang.t('cancel'), style: TextStyle(color: brand, fontWeight: FontWeight.bold)),
-              ),
-              TextButton(
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  if (isFromPlaylist) {
-                    audio.playlistRepeatTarget.value = overallRep;
-                    await audio.setSpeed(speed);
-                  } else {
-                    await audio.applyRepeatSettings(
-                      startSurah: fromSurah,
-                      startVerse: fromVerse,
-                      endSurah: toSurah,
-                      endVerse: toVerse,
-                      perAyahRepeat: perAyah,
-                      overallRepeat: overallRep,
-                      speed: speed,
-                    );
-                  }
-                },
-                child: Text('OK', style: TextStyle(color: brand, fontWeight: FontWeight.bold)),
-              ),
-            ],
-          );
-        },
-      ),
+      fromPlaylist: widget.fromPlaylist,
+      allSurahs: _allSurahs,
     );
   }
 
   void _showVerseActions(Verse verse) {
     final isBookmarked = _bookmarks.contains('${_currentSurah.id}:${verse.verseNumber}');
-    showModalBottomSheet(
+    SurahDialogs.showVerseActions(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(padding: const EdgeInsets.all(16), child: Text('QS. ${_currentSurah.nameLatin} : ${verse.verseNumber}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
-          const Divider(height: 1),
-          ListTile(leading: const Icon(Icons.play_arrow_rounded), title: const Text('Play Audio'), onTap: () { Navigator.pop(context); QuranAudioService.instance.playSurahFromVerse(_currentSurah.id, verse.verseNumber); }),
-          ListTile(
-            leading: const Icon(Icons.copy_rounded),
-            title: const Text('Copy'),
-            onTap: () {
-              Navigator.pop(context);
-              Clipboard.setData(ClipboardData(text: '${verse.textUthmani}\n${verse.translationId} (QS. ${_currentSurah.nameLatin}: ${verse.verseNumber})'));
-              final code = AppLang.currentCode.value;
-              final msg = (code == 'id' || code == 'ms')
-                  ? 'Ayat berhasil disalin • ${_currentSurah.nameLatin} : ${verse.verseNumber}'
-                  : (code == 'ar' ? 'تم نسخ الآية • ${_currentSurah.nameLatin} : ${verse.verseNumber}' : 'Verse copied • ${_currentSurah.nameLatin} : ${verse.verseNumber}');
-              _showSavedFeedback(msg);
-            },
-          ),
-          ListTile(leading: Icon(isBookmarked ? Icons.bookmark_remove : Icons.bookmark_add_outlined), title: Text(AppLang.t('tab_bookmark')), onTap: () { Navigator.pop(context); _toggleBookmark(verse.verseNumber); }),
-          ListTile(leading: const Icon(Icons.push_pin_outlined), title: Text(AppLang.t('last_read')), onTap: () { Navigator.pop(context); _saveLastRead(verse.verseNumber, notify: true); }),
-        ]),
-      ),
+      currentSurah: _currentSurah,
+      verse: verse,
+      isBookmarked: isBookmarked,
+      onFeedback: _showSavedFeedback,
+      onToggleBookmark: () => _toggleBookmark(verse.verseNumber),
+      onSaveLastRead: () => _saveLastRead(verse.verseNumber, notify: true),
     );
   }
-  Future<void> _updateArabicFontSize(double newVal, void Function(void Function()) setModalState) async {
-    final clamped = newVal.clamp(20.0, 42.0);
-    _tajwidSpansCache.clear();
-    setModalState(() => _arabicFontSize = clamped);
-    setState(() => _arabicFontSize = clamped);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble('arabic_font_size', clamped);
-  }
-
   void _showReadingSettings() {
-    showDialog(
+    SurahDialogs.showReadingSettings(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text(AppLang.t('reading_settings'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-          content: SizedBox(
-            width: 320,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(AppLang.t('arabic_size'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
-                Row(children: [
-                  IconButton(icon: const Icon(Icons.chevron_left_rounded), onPressed: () => _updateArabicFontSize(_arabicFontSize - 2, setModalState)),
-                  Expanded(child: Slider(value: _arabicFontSize, min: 20, max: 42, divisions: 11, onChanged: (val) => _updateArabicFontSize(val, setModalState))),
-                  Text('${_arabicFontSize.round()}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  IconButton(icon: const Icon(Icons.chevron_right_rounded), onPressed: () => _updateArabicFontSize(_arabicFontSize + 2, setModalState)),
-                ]),
-                const SizedBox(height: 8),
-                Text(AppLang.t('rasm_type'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
-                const SizedBox(height: 4),
-                DropdownButtonFormField<String>(
-                  value: _rasmType,
-                  decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-                  items: const [DropdownMenuItem(value: 'indopak', child: Text('IndoPak')), DropdownMenuItem(value: 'uthmani', child: Text('Utsmani (Madinah)'))],
-                  onChanged: (v) async { if (v != null) { _tajwidSpansCache.clear(); setModalState(() => _rasmType = v); setState(() => _rasmType = v); final prefs = await SharedPreferences.getInstance(); await prefs.setString('rasm_type', v); } },
-                ),
-                const SizedBox(height: 12),
-                Text(AppLang.t('reciter'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
-                const SizedBox(height: 4),
-                DropdownButtonFormField<String>(
-                  value: QuranAudioService.instance.selectedReciter.value.id,
-                  isExpanded: true,
-                  decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-                  items: QuranAudioService.reciters.map((r) => DropdownMenuItem(value: r.id, child: Text(r.name, overflow: TextOverflow.ellipsis))).toList(),
-                  onChanged: (id) async {
-                    final rec = QuranAudioService.reciters.firstWhere((r) => r.id == id);
-                    await QuranAudioService.instance.setReciter(rec);
-                    setModalState(() {});
-                    setState(() {});
-                  },
-                ),
-                const SizedBox(height: 6),
-                SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(AppLang.t('tajwid_color'), style: const TextStyle(fontSize: 13.5)), value: _tajwidEnabled, onChanged: (val) async { _tajwidSpansCache.clear(); setModalState(() => _tajwidEnabled = val); setState(() => _tajwidEnabled = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('tajwid_enabled', val); }),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.color_lens_outlined),
-                  title: Text(AppLang.t('tajwid_guide'), style: const TextStyle(fontSize: 13)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const TajwidSettingsPage())).then((_) => setState(() {})); },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(AppLang.t('show_latin'), style: TextStyle(fontSize: 13.5, color: _isPageMode ? Colors.grey : null)),
-                  subtitle: _isPageMode ? const Text('Nonaktif saat di Mode Mushaf', style: TextStyle(fontSize: 11, color: Colors.grey)) : null,
-                  value: _showLatin,
-                  onChanged: _isPageMode ? null : (val) async { setModalState(() => _showLatin = val); setState(() => _showLatin = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('show_latin', val); },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(AppLang.t('show_translation'), style: TextStyle(fontSize: 13.5, color: _isPageMode ? Colors.grey : null)),
-                  subtitle: _isPageMode ? const Text('Nonaktif saat di Mode Mushaf', style: TextStyle(fontSize: 11, color: Colors.grey)) : null,
-                  value: _showTranslation,
-                  onChanged: _isPageMode ? null : (val) async { setModalState(() => _showTranslation = val); setState(() => _showTranslation = val); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('show_translation', val); },
-                ),
-              ]),
-            ),
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(AppLang.t('close')))],
-        ),
-      ),
+      arabicFontSize: _arabicFontSize,
+      rasmType: _rasmType,
+      tajwidEnabled: _tajwidEnabled,
+      showLatin: _showLatin,
+      showTranslation: _showTranslation,
+      isPageMode: _isPageMode,
+      onFontSizeChanged: (val) => setState(() { _tajwidSpansCache.clear(); _arabicFontSize = val; }),
+      onRasmChanged: (val) => setState(() { _tajwidSpansCache.clear(); _rasmType = val; }),
+      onTajwidChanged: (val) => setState(() { _tajwidSpansCache.clear(); _tajwidEnabled = val; }),
+      onLatinChanged: (val) => setState(() => _showLatin = val),
+      onTranslationChanged: (val) => setState(() => _showTranslation = val),
+      onReciterOrGuideUpdated: () => setState(() {}),
     );
   }
   @override
