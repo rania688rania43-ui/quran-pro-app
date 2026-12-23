@@ -670,47 +670,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
   InlineSpan _buildAyahEndOrnament(int verseNum, Color inkColor, double fontSize) {
     final arNum = _toArabicDigits(verseNum);
-    final isThreeDigits = verseNum >= 100;
-    final boxW = fontSize * 1.38;
-    final boxH = fontSize * 1.38;
-    final numSize = isThreeDigits ? fontSize * 0.38 : fontSize * 0.48;
-    return WidgetSpan(
-      alignment: PlaceholderAlignment.baseline,
-      baseline: TextBaseline.alphabetic,
-      child: Transform.translate(
-        offset: Offset(0, -fontSize * 0.16),
-        child: Container(
-          width: boxW,
-          height: boxH,
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Text(
-                '۝',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'LPMQ', fontSize: fontSize * 1.34, color: inkColor, height: 1.0),
-              ),
-              Align(
-                alignment: const Alignment(0.0, 0.24),
-                child: Text(
-                  arNum,
-                  maxLines: 1,
-                  softWrap: false,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'LPMQ',
-                    fontSize: numSize,
-                    fontWeight: FontWeight.w900,
-                    shadows: [Shadow(color: inkColor, blurRadius: 0.4)],
-                    color: inkColor,
-                    height: 1.0,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+    return TextSpan(
+      text: ' \u06DD$arNum ',
+      style: TextStyle(
+        fontFamily: 'LPMQ',
+        fontSize: fontSize * 0.96,
+        color: inkColor,
+        fontWeight: FontWeight.w500,
       ),
     );
   }
@@ -785,10 +751,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   }
 
   Widget _buildMushafPageView(Surah pageSurahObj, List<Verse> pageVerses, bool isCurrentPage, Color primary, Color defaultArabicColor, int activeVerse, bool isDark) {
-    final microStroke = [Shadow(color: defaultArabicColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))];
     final baseStyle = _rasmType == 'uthmani'
-        ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
-        : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
+        ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor)
+        : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
 
     const chunkSize = 8;
     final chunkCount = (pageVerses.length / chunkSize).ceil();
