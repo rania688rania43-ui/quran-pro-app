@@ -1074,19 +1074,21 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     _lastDragRatioNotifier.value = ((e.position.dx - _dragStartX!).abs() / screenW).clamp(0.0, 1.0);
                   }
                 }
-                final start = _pointerDownPos;
-                if (start == null) return;
-                final dx = (e.position.dx - start.dx).abs();
-                final dy = (e.position.dy - start.dy).abs();
-                if (dx + dy < 1.5) return;
-                final angleFromHorizontal = math.atan2(dy, dx) * 180 / math.pi;
-                if (angleFromHorizontal <= 20.0) {
+                final prev = _pointerDownPos;
+                if (prev == null) return;
+                final stepDx = (e.position.dx - prev.dx).abs();
+                final stepDy = (e.position.dy - prev.dy).abs();
+                if (stepDx + stepDy < 1.5) return;
+                _pointerDownPos = e.position;
+
+                final angleFromHorizontal = math.atan2(stepDy, stepDx) * 180 / math.pi;
+                if (angleFromHorizontal <= 20.0 && !_lockHorizontalNotifier.value) {
                   if (!_lockVerticalNotifier.value) _lockVerticalNotifier.value = true;
-                  if (_lockHorizontalNotifier.value) _lockHorizontalNotifier.value = false;
-                } else {
+                } else if (angleFromHorizontal > 20.0) {
+                  final wasHorizontal = _lockVerticalNotifier.value;
                   if (!_lockHorizontalNotifier.value) _lockHorizontalNotifier.value = true;
                   if (_lockVerticalNotifier.value) _lockVerticalNotifier.value = false;
-                  if (_pageController.hasClients && _pageController.position.haveDimensions) {
+                  if (wasHorizontal && _pageController.hasClients && _pageController.position.haveDimensions) {
                     final curPage = _pageController.page ?? _pageController.initialPage.toDouble();
                     final settledIdx = curPage.round().clamp(0, 113);
                     if ((curPage - settledIdx).abs() > 0.005) {
@@ -1094,8 +1096,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     }
                     _commitSurah(settledIdx);
                   }
+                  if (wasHorizontal && _scrollController.hasClients) {
+                    final deltaY = prev.dy - e.position.dy;
+                    final nextOffset = (_scrollController.offset + deltaY).clamp(0.0, _scrollController.position.maxScrollExtent);
+                    _scrollController.jumpTo(nextOffset);
+                  }
                 }
-                _pointerDownPos = null;
               },
               onPointerUp: (_) {
                 _pointerDownPos = null;
