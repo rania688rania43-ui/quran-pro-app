@@ -536,6 +536,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     if (mounted) Navigator.of(context, rootNavigator: true).pop();
                   }
                   if (mounted) {
+                    _versesCache.clear();
                     await _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false, showLoader: false);
                   }
                 },
@@ -1011,7 +1012,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 if (_pageController.hasClients && _pageController.position.haveDimensions) {
                   final p = _pageController.page ?? _pageController.initialPage.toDouble();
                   final settled = p.round().clamp(0, 113);
-                  if ((p - settled).abs() > 0.001 && (p - settled).abs() < 0.25) {
+                  if ((p - settled).abs() > 0.001) {
                     _pageController.jumpToPage(settled);
                     _commitSurah(settled);
                   }
