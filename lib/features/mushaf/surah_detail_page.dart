@@ -62,11 +62,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
   Timer? _surahPillHideTimer;
-  Offset? _pointerDownPos;
-  double? _dragStartX;
-  final ValueNotifier<double> _lastDragRatioNotifier = ValueNotifier<double>(0.0);
-  final ValueNotifier<bool> _lockVerticalNotifier = ValueNotifier<bool>(false);
-  final ValueNotifier<bool> _lockHorizontalNotifier = ValueNotifier<bool>(false);
   final Map<int, ScrollController> _pageScrollControllers = {};
   ScrollController get _scrollController => _controllerForSurah(_currentSurah.id);
   ScrollController _controllerForSurah(int sId) {
@@ -616,9 +611,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     _isFastScrollingNotifier.dispose();
     _rollingSurahNotifier.dispose();
     _isSurahRollingNotifier.dispose();
-    _lastDragRatioNotifier.dispose();
-    _lockVerticalNotifier.dispose();
-    _lockHorizontalNotifier.dispose();
     _pageController.dispose();
     for (final ctrl in _pageScrollControllers.values) {
       ctrl.dispose();
@@ -758,17 +750,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     const chunkSize = 8;
     final chunkCount = (pageVerses.length / chunkSize).ceil();
 
-    final listWidget = ValueListenableBuilder<bool>(
-      valueListenable: _lockVerticalNotifier,
-      builder: (_, lockVert, __) => ListView.builder(
-        key: PageStorageKey('surah_mushaf_${pageSurahObj.id}'),
-        controller: _controllerForSurah(pageSurahObj.id),
-        physics: lockVert
-            ? const NeverScrollableScrollPhysics()
-            : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        cacheExtent: 900,
-        padding: const EdgeInsets.only(bottom: 120),
-        itemCount: chunkCount + 2,
+    final listWidget = ListView.builder(
+      key: PageStorageKey('surah_mushaf_${pageSurahObj.id}'),
+      controller: _controllerForSurah(pageSurahObj.id),
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      cacheExtent: 900,
+      padding: const EdgeInsets.only(bottom: 120),
+      itemCount: chunkCount + 2,
         itemBuilder: (context, index) {
           if (index == 0) return SurahHeaderCard(surah: pageSurahObj, arabicFontSize: _arabicFontSize);
           if (index == chunkCount + 1) return _buildNextSurahFooter(primary);
@@ -823,7 +811,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             ),
           );
         },
-      ),
     );
 
     return isCurrentPage ? _buildLeftScrollbar(child: listWidget) : listWidget;
@@ -858,17 +845,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
 
-    final listWidget = ValueListenableBuilder<bool>(
-      valueListenable: _lockVerticalNotifier,
-      builder: (_, lockVert, __) => ListView.builder(
-        key: PageStorageKey('surah_list_$pageSurahId'),
-        controller: _controllerForSurah(pageSurahId),
-        physics: lockVert
-            ? const NeverScrollableScrollPhysics()
-            : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        cacheExtent: 900,
-        padding: const EdgeInsets.only(bottom: 120),
-        itemCount: pageVerses.length + 2,
+    final listWidget = ListView.builder(
+      key: PageStorageKey('surah_list_$pageSurahId'),
+      controller: _controllerForSurah(pageSurahId),
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      cacheExtent: 900,
+      padding: const EdgeInsets.only(bottom: 120),
+      itemCount: pageVerses.length + 2,
       itemBuilder: (context, index) {
         if (index == 0) {
           if (isCurrentPage) return _buildSurahHeader();
@@ -943,7 +926,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           ),
         );
       },
-      ),
     );
 
     return isCurrentPage ? _buildLeftScrollbar(child: listWidget) : listWidget;
@@ -1024,89 +1006,33 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               if (notif.overscroll > 45 && notif.metrics.pixels >= notif.metrics.maxScrollExtent - 10) _goToNextSurah();
               return false;
             },
-            child: Listener(
-              onPointerDown: (e) {
-                _pointerDownPos = e.position;
-                _dragStartX = e.position.dx;
-                _lastDragRatioNotifier.value = 0.0;
-                _lockVerticalNotifier.value = false;
-                _lockHorizontalNotifier.value = false;
-              },
-              onPointerMove: (e) {
-                if (_dragStartX != null) {
-                  final screenW = MediaQuery.of(context).size.width;
-                  if (screenW > 0) {
-                    _lastDragRatioNotifier.value = ((e.position.dx - _dragStartX!).abs() / screenW).clamp(0.0, 1.0);
-                  }
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (sn) {
+                if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
+                if (sn is ScrollUpdateNotification) {
+                  _isSurahRollingNotifier.value = true;
+                  _surahPillHideTimer?.cancel();
+                  _surahPillHideTimer = Timer(const Duration(milliseconds: 450), () {
+                    if (!mounted) return;
+                    _isSurahRollingNotifier.value = false;
+                    if (_isPageMode) setState(() {});
+                  });
+                } else if (sn is ScrollEndNotification && _pageController.hasClients && _pageController.position.haveDimensions) {
+                  final p = _pageController.page!;
+                  if ((p - p.round()).abs() < 0.01) _commitSurah(p.round());
                 }
-                final prev = _pointerDownPos;
-                if (prev == null) return;
-                final stepDx = (e.position.dx - prev.dx).abs();
-                final stepDy = (e.position.dy - prev.dy).abs();
-                if (stepDx + stepDy < 1.5) return;
-                _pointerDownPos = e.position;
-
-                final angleFromHorizontal = math.atan2(stepDy, stepDx) * 180 / math.pi;
-                if (angleFromHorizontal <= 20.0 && !_lockHorizontalNotifier.value) {
-                  if (!_lockVerticalNotifier.value) _lockVerticalNotifier.value = true;
-                } else if (angleFromHorizontal > 20.0) {
-                  final wasHorizontal = _lockVerticalNotifier.value;
-                  if (!_lockHorizontalNotifier.value) _lockHorizontalNotifier.value = true;
-                  if (_lockVerticalNotifier.value) _lockVerticalNotifier.value = false;
-                  if (wasHorizontal && _pageController.hasClients && _pageController.position.haveDimensions) {
-                    final curPage = _pageController.page ?? _pageController.initialPage.toDouble();
-                    final settledIdx = curPage.round().clamp(0, 113);
-                    if ((curPage - settledIdx).abs() > 0.005) {
-                      _pageController.jumpToPage(settledIdx);
-                    }
-                    _commitSurah(settledIdx);
-                  }
-                  if (wasHorizontal && _scrollController.hasClients) {
-                    final deltaY = prev.dy - e.position.dy;
-                    final nextOffset = (_scrollController.offset + deltaY).clamp(0.0, _scrollController.position.maxScrollExtent);
-                    _scrollController.jumpTo(nextOffset);
-                  }
-                }
+                return false;
               },
-              onPointerUp: (_) {
-                _pointerDownPos = null;
-                _dragStartX = null;
-                _lockVerticalNotifier.value = false;
-                _lockHorizontalNotifier.value = false;
-              },
-              onPointerCancel: (_) {
-                _pointerDownPos = null;
-                _dragStartX = null;
-                _lockVerticalNotifier.value = false;
-                _lockHorizontalNotifier.value = false;
-              },
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (sn) {
-                  if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
-                  if (sn is ScrollUpdateNotification) {
-                    _isSurahRollingNotifier.value = true;
-                    _surahPillHideTimer?.cancel();
-                    _surahPillHideTimer = Timer(const Duration(milliseconds: 450), () {
-                      if (!mounted) return;
-                      _isSurahRollingNotifier.value = false;
-                      if (_isPageMode) setState(() {});
-                    });
-                  } else if (sn is ScrollEndNotification && _pageController.hasClients && _pageController.position.haveDimensions) {
-                    final p = _pageController.page!;
-                    if ((p - p.round()).abs() < 0.01) _commitSurah(p.round());
-                  }
-                  return false;
-                },
-                child: PageView.builder(
-                  controller: _pageController,
-                  reverse: true,
-                  pageSnapping: false,
-                  allowImplicitScrolling: false,
-                  dragStartBehavior: DragStartBehavior.down,
-                  physics: widget.fromPlaylist
-                      ? const NeverScrollableScrollPhysics()
-                      : _RealCubeScrollPhysics(dragRatioNotifier: _lastDragRatioNotifier),
-                  itemCount: 114,
+              child: PageView.builder(
+                controller: _pageController,
+                reverse: true,
+                pageSnapping: true,
+                allowImplicitScrolling: false,
+                dragStartBehavior: DragStartBehavior.start,
+                physics: widget.fromPlaylist
+                    ? const NeverScrollableScrollPhysics()
+                    : const PageScrollPhysics(),
+                itemCount: 114,
                 onPageChanged: (pageIdx) {
                   final landedId = pageIdx + 1;
                   _rollingSurahNotifier.value = landedId;
@@ -1159,7 +1085,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   );
                 },
               ),
-            ),
             ),
           ),
           Positioned(
@@ -1264,49 +1189,3 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   }
 }
 
-class _RealCubeScrollPhysics extends ScrollPhysics {
-  final ValueNotifier<double>? dragRatioNotifier;
-  const _RealCubeScrollPhysics({super.parent, this.dragRatioNotifier});
-
-  @override
-  _RealCubeScrollPhysics applyTo(ScrollPhysics? ancestor) {
-    return _RealCubeScrollPhysics(parent: buildParent(ancestor), dragRatioNotifier: dragRatioNotifier);
-  }
-
-  @override
-  double? get dragStartDistanceMotionThreshold => 1.0;
-
-  @override
-  double get minFlingDistance => 2.0;
-
-  @override
-  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
-    if ((velocity <= 0.0 && position.pixels <= position.minScrollExtent) ||
-        (velocity >= 0.0 && position.pixels >= position.maxScrollExtent)) {
-      return super.createBallisticSimulation(position, velocity);
-    }
-    final tolerance = toleranceFor(position);
-    final pageWidth = position.viewportDimension;
-    if (pageWidth <= 0) return super.createBallisticSimulation(position, velocity);
-
-    final currentPage = position.pixels / pageWidth;
-    final absV = velocity.abs();
-    double targetPage;
-
-    if (absV < tolerance.velocity) {
-      targetPage = currentPage.roundToDouble();
-    } else {
-      targetPage = velocity > 0 ? currentPage.ceilToDouble() : currentPage.floorToDouble();
-    }
-
-    final targetPixels = (targetPage * pageWidth).clamp(position.minScrollExtent, position.maxScrollExtent);
-    if ((targetPixels - position.pixels).abs() < tolerance.distance) return null;
-    return ScrollSpringSimulation(
-      const SpringDescription(mass: 0.5, stiffness: 190.0, damping: 24.0),
-      position.pixels,
-      targetPixels,
-      velocity,
-      tolerance: tolerance,
-    );
-  }
-}
