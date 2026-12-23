@@ -784,20 +784,20 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     );
   }
 
-  Widget _buildMushafPageView(Color primary, Color defaultArabicColor, int activeVerse, bool isDark) {
+  Widget _buildMushafPageView(Surah pageSurahObj, List<Verse> pageVerses, bool isCurrentPage, Color primary, Color defaultArabicColor, int activeVerse, bool isDark) {
     final microStroke = [Shadow(color: defaultArabicColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))];
     final baseStyle = _rasmType == 'uthmani'
         ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
 
     const chunkSize = 8;
-    final chunkCount = (_verses.length / chunkSize).ceil();
+    final chunkCount = (pageVerses.length / chunkSize).ceil();
 
     final listWidget = ValueListenableBuilder<bool>(
       valueListenable: _lockVerticalNotifier,
       builder: (_, lockVert, __) => ListView.builder(
-        key: PageStorageKey('surah_mushaf_${_currentSurah.id}'),
-        controller: _controllerForSurah(_currentSurah.id),
+        key: PageStorageKey('surah_mushaf_${pageSurahObj.id}'),
+        controller: _controllerForSurah(pageSurahObj.id),
         physics: lockVert
             ? const NeverScrollableScrollPhysics()
             : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -805,31 +805,23 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         padding: const EdgeInsets.only(bottom: 120),
         itemCount: chunkCount + 2,
         itemBuilder: (context, index) {
-          if (index == 0) return _buildSurahHeader();
+          if (index == 0) return SurahHeaderCard(surah: pageSurahObj, arabicFontSize: _arabicFontSize);
           if (index == chunkCount + 1) return _buildNextSurahFooter(primary);
 
           final start = (index - 1) * chunkSize;
-          final end = (start + chunkSize).clamp(0, _verses.length);
+          final end = (start + chunkSize).clamp(0, pageVerses.length);
           final spans = <InlineSpan>[];
 
-          final isRollingNow = _isSurahRollingNotifier.value;
           for (int i = start; i < end; i++) {
-            final v = _verses[i];
-            final isAudioThis = !isRollingNow &&
+            final v = pageVerses[i];
+            final isAudioThis = isCurrentPage &&
                 QuranAudioService.instance.isPlayerVisible.value &&
-                QuranAudioService.instance.currentSurahId.value == _currentSurah.id &&
+                QuranAudioService.instance.currentSurahId.value == pageSurahObj.id &&
                 activeVerse == v.verseNumber;
-            final isBlinking = !isRollingNow && _blinkVerseNumber == v.verseNumber && _blinkOn;
+            final isBlinking = isCurrentPage && _blinkVerseNumber == v.verseNumber && _blinkOn;
             final hlColor = isBlinking ? primary.withOpacity(0.28) : (isAudioThis ? primary.withOpacity(0.18) : null);
 
-            if (!isRollingNow && _verseKeys[v.verseNumber] != null) {
-              spans.add(WidgetSpan(
-                alignment: PlaceholderAlignment.baseline,
-                baseline: TextBaseline.alphabetic,
-                child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
-              ));
-            }
-            final rawSpans = _getCachedTajwidSpans(_currentSurah.id, v, baseStyle, isDark);
+            final rawSpans = _getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark);
             if (hlColor == null) {
               spans.addAll(rawSpans);
             } else {
@@ -847,12 +839,15 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
           }
           return GestureDetector(
-            onTap: () {
-              if (start < _verses.length) {
-                _focusedVerseNotifier.value = _verses[start].verseNumber;
-                _showVerseActions(_verses[start]);
-              }
-            },
+            key: (isCurrentPage && start < pageVerses.length) ? _verseKeys[pageVerses[start].verseNumber] : null,
+            onTap: isCurrentPage
+                ? () {
+                    if (start < pageVerses.length) {
+                      _focusedVerseNotifier.value = pageVerses[start].verseNumber;
+                      _showVerseActions(pageVerses[start]);
+                    }
+                  }
+                : null,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Text.rich(
@@ -866,7 +861,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       ),
     );
 
-    return _buildLeftScrollbar(child: listWidget);
+    return isCurrentPage ? _buildLeftScrollbar(child: listWidget) : listWidget;
   }
   Widget _buildSurahPageBody(int pageSurahId, Color primary, Color defaultArabicColor, int activeVerse, bool playing, bool isDark) {
     final isCurrentPage = pageSurahId == _currentSurah.id;
@@ -891,39 +886,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       );
     }
     if (_isPageMode) {
-      if (isCurrentPage) {
-        return _buildMushafPageView(primary, defaultArabicColor, activeVerse, isDark);
-      }
-      final microStroke = [Shadow(color: defaultArabicColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))];
-      final baseStyle = _rasmType == 'uthmani'
-          ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
-          : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
-      const chunkSize = 5;
-      final chunkCount = (pageVerses.length / chunkSize).ceil();
-      return ListView.builder(
-        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        cacheExtent: 900,
-        padding: const EdgeInsets.only(bottom: 120),
-        itemCount: chunkCount + 2,
-        itemBuilder: (context, index) {
-          if (index == 0) return buildOtherHeader();
-          if (index == chunkCount + 1) return _buildNextSurahFooter(primary);
-          final start = (index - 1) * chunkSize;
-          final end = (start + chunkSize).clamp(0, pageVerses.length);
-          final spans = <InlineSpan>[];
-          for (int i = start; i < end; i++) {
-            final v = pageVerses[i];
-            spans.addAll(_getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark));
-            spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
-          }
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Text.rich(TextSpan(children: spans), textAlign: TextAlign.right, textDirection: TextDirection.rtl),
-          );
-        },
-      );
+      return _buildMushafPageView(pageSurahObj, pageVerses, isCurrentPage, primary, defaultArabicColor, activeVerse, isDark);
     }
-
     final microStroke = [Shadow(color: defaultArabicColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))];
     final baseStyle = _rasmType == 'uthmani'
         ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
