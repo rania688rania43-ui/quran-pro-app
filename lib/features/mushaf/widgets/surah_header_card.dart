@@ -63,22 +63,27 @@ class SurahHeaderCard extends StatelessWidget {
     final vocalizedTitle = (surah.id >= 1 && surah.id <= 114)
         ? vocalizedSurahNames[surah.id - 1]
         : surah.nameArabic;
-    final headerBaseSize = arabicFontSize > 28.0 ? 28.0 : arabicFontSize;
+    final headerBaseSize = arabicFontSize > 24.0 ? 24.0 : arabicFontSize;
     final titleColor = isDark ? const Color(0xFFF2EFE9) : primary;
     final subColor = isDark ? Colors.white70 : const Color(0xFF4A5550);
 
     return Container(
+      width: double.infinity,
+      height: 158,
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       decoration: _decoration(surah.id, primary, isDark),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             vocalizedTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'LPMQ',
-              fontSize: headerBaseSize + 8,
+              fontSize: headerBaseSize + 6,
               color: titleColor,
               fontWeight: FontWeight.w500,
             ),
