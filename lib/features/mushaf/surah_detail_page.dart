@@ -1114,7 +1114,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 if (start == null) return;
                 final dx = (e.position.dx - start.dx).abs();
                 final dy = (e.position.dy - start.dy).abs();
-                if (dx + dy < 6) return;
+                if (dx + dy < 1.5) return;
                 final angleFromHorizontal = math.atan2(dy, dx) * 180 / math.pi;
                 if (angleFromHorizontal <= 20.0) {
                   if (!_lockVerticalNotifier.value) _lockVerticalNotifier.value = true;
@@ -1124,11 +1124,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   if (_lockVerticalNotifier.value) _lockVerticalNotifier.value = false;
                   if (_pageController.hasClients && _pageController.position.haveDimensions) {
                     final curPage = _pageController.page ?? _pageController.initialPage.toDouble();
-                    if ((curPage - curPage.round()).abs() > 0.005) {
-                      final settledIdx = curPage.round().clamp(0, 113);
+                    final settledIdx = curPage.round().clamp(0, 113);
+                    if ((curPage - settledIdx).abs() > 0.005) {
                       _pageController.jumpToPage(settledIdx);
-                      _commitSurah(settledIdx);
                     }
+                    _commitSurah(settledIdx);
                   }
                 }
                 _pointerDownPos = null;
@@ -1339,10 +1339,10 @@ class _RealCubeScrollPhysics extends ScrollPhysics {
   }
 
   @override
-  double? get dragStartDistanceMotionThreshold => 3.0;
+  double? get dragStartDistanceMotionThreshold => 1.0;
 
   @override
-  double get minFlingDistance => 4.0;
+  double get minFlingDistance => 2.0;
 
   @override
   Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
@@ -1377,7 +1377,7 @@ class _RealCubeScrollPhysics extends ScrollPhysics {
     final targetPixels = (targetPage * pageWidth).clamp(position.minScrollExtent, position.maxScrollExtent);
     if ((targetPixels - position.pixels).abs() < tolerance.distance) return null;
     return ScrollSpringSimulation(
-      const SpringDescription(mass: 0.7, stiffness: 95.0, damping: 18.5),
+      const SpringDescription(mass: 0.55, stiffness: 145.0, damping: 23.0),
       position.pixels,
       targetPixels,
       velocity,
