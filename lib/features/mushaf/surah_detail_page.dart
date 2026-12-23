@@ -1320,28 +1320,18 @@ class _RealCubeScrollPhysics extends ScrollPhysics {
 
     final currentPage = position.pixels / pageWidth;
     final absV = velocity.abs();
-    final dir = velocity >= 0 ? 1.0 : -1.0;
-    final ratio = dragRatioNotifier?.value ?? 0.0;
     double targetPage;
 
     if (absV < tolerance.velocity) {
       targetPage = currentPage.roundToDouble();
-    } else if (absV < 1100.0 || ratio <= 0.25) {
-      // Geseran pelan (semua jarak) atau geseran pendek (<= 25% layar) -> tetap 1 halaman
-      targetPage = velocity > 0 ? currentPage.ceilToDouble() : currentPage.floorToDouble();
-    } else if (ratio <= 0.55) {
-      // Geseran sedang (25% - 55% layar) + cepat -> 5 halaman
-      targetPage = (currentPage + dir * 5.0).roundToDouble();
     } else {
-      // Geseran panjang (> 55% layar) + cepat -> 5 sampai 20 halaman
-      final extra = ((absV - 1100.0) / 140.0).clamp(0.0, 15.0);
-      targetPage = (currentPage + dir * (5.0 + extra)).roundToDouble();
+      targetPage = velocity > 0 ? currentPage.ceilToDouble() : currentPage.floorToDouble();
     }
 
     final targetPixels = (targetPage * pageWidth).clamp(position.minScrollExtent, position.maxScrollExtent);
     if ((targetPixels - position.pixels).abs() < tolerance.distance) return null;
     return ScrollSpringSimulation(
-      const SpringDescription(mass: 0.55, stiffness: 145.0, damping: 23.0),
+      const SpringDescription(mass: 0.5, stiffness: 190.0, damping: 24.0),
       position.pixels,
       targetPixels,
       velocity,
