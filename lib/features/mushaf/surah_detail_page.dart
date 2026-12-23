@@ -1100,7 +1100,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 if (start == null) return;
                 final dx = (e.position.dx - start.dx).abs();
                 final dy = (e.position.dy - start.dy).abs();
-                if (dx + dy < 8) return;
+                if (dx + dy < 6) return;
                 final angleFromHorizontal = math.atan2(dy, dx) * 180 / math.pi;
                 if (angleFromHorizontal <= 20.0) {
                   if (!_lockVerticalNotifier.value) _lockVerticalNotifier.value = true;
@@ -1108,6 +1108,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 } else {
                   if (!_lockHorizontalNotifier.value) _lockHorizontalNotifier.value = true;
                   if (_lockVerticalNotifier.value) _lockVerticalNotifier.value = false;
+                  if (_pageController.hasClients && _pageController.position.haveDimensions) {
+                    final curPage = _pageController.page ?? _pageController.initialPage.toDouble();
+                    if ((curPage - curPage.round()).abs() > 0.005) {
+                      final settledIdx = curPage.round().clamp(0, 113);
+                      _pageController.jumpToPage(settledIdx);
+                      _commitSurah(settledIdx);
+                    }
+                  }
                 }
                 _pointerDownPos = null;
               },
@@ -1143,12 +1151,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   builder: (_, lockHoriz, __) => PageView.builder(
                     controller: _pageController,
                     reverse: true,
-                    pageSnapping: true,
+                    pageSnapping: false,
                     allowImplicitScrolling: false,
                     dragStartBehavior: DragStartBehavior.start,
                     physics: (widget.fromPlaylist || lockHoriz)
                         ? const NeverScrollableScrollPhysics()
-                        : const PageScrollPhysics(parent: ClampingScrollPhysics()),
+                        : const _RealCubeScrollPhysics(),
                     itemCount: 114,
                 onPageChanged: (pageIdx) {
                   final landedId = pageIdx + 1;
@@ -1304,6 +1312,52 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         },
       ),
 
+    );
+  }
+}
+
+class _RealCubeScrollPhysics extends ScrollPhysics {
+  const _RealCubeScrollPhysics({super.parent});
+
+  @override
+  _RealCubeScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return _RealCubeScrollPhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    if ((velocity <= 0.0 && position.pixels <= position.minScrollExtent) ||
+        (velocity >= 0.0 && position.pixels >= position.maxScrollExtent)) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+    final tolerance = toleranceFor(position);
+    final pageWidth = position.viewportDimension;
+    if (pageWidth <= 0) return super.createBallisticSimulation(position, velocity);
+
+    final currentPage = position.pixels / pageWidth;
+    final absV = velocity.abs();
+    final dir = velocity >= 0 ? 1.0 : -1.0;
+    double targetPage;
+
+    if (absV < tolerance.velocity) {
+      targetPage = currentPage.roundToDouble();
+    } else if (absV < 1100.0) {
+      targetPage = velocity > 0 ? currentPage.ceilToDouble() : currentPage.floorToDouble();
+    } else if (absV < 2400.0) {
+      targetPage = (currentPage + dir * 5.0).roundToDouble();
+    } else {
+      final extra = ((absV - 2400.0) / 160.0).clamp(0.0, 15.0);
+      targetPage = (currentPage + dir * (5.0 + extra)).roundToDouble();
+    }
+
+    final targetPixels = (targetPage * pageWidth).clamp(position.minScrollExtent, position.maxScrollExtent);
+    if ((targetPixels - position.pixels).abs() < tolerance.distance) return null;
+    return ScrollSpringSimulation(
+      const SpringDescription(mass: 0.7, stiffness: 95.0, damping: 18.5),
+      position.pixels,
+      targetPixels,
+      velocity,
+      tolerance: tolerance,
     );
   }
 }
