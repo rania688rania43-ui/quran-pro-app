@@ -791,9 +791,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             }
             spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
           }
-          return GestureDetector(
+          return InkWell(
             key: (isCurrentPage && start < pageVerses.length) ? _verseKeys[pageVerses[start].verseNumber] : null,
-            onTap: isCurrentPage
+            onLongPress: isCurrentPage
                 ? () {
                     if (start < pageVerses.length) {
                       _focusedVerseNotifier.value = pageVerses[start].verseNumber;
@@ -1006,33 +1006,44 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               if (notif.overscroll > 45 && notif.metrics.pixels >= notif.metrics.maxScrollExtent - 10) _goToNextSurah();
               return false;
             },
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (sn) {
-                if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
-                if (sn is ScrollUpdateNotification) {
-                  _isSurahRollingNotifier.value = true;
-                  _surahPillHideTimer?.cancel();
-                  _surahPillHideTimer = Timer(const Duration(milliseconds: 450), () {
-                    if (!mounted) return;
-                    _isSurahRollingNotifier.value = false;
-                    if (_isPageMode) setState(() {});
-                  });
-                } else if (sn is ScrollEndNotification && _pageController.hasClients && _pageController.position.haveDimensions) {
-                  final p = _pageController.page!;
-                  if ((p - p.round()).abs() < 0.01) _commitSurah(p.round());
+            child: Listener(
+              onPointerDown: (_) {
+                if (_pageController.hasClients && _pageController.position.haveDimensions) {
+                  final p = _pageController.page ?? _pageController.initialPage.toDouble();
+                  final settled = p.round().clamp(0, 113);
+                  if ((p - settled).abs() > 0.001 && (p - settled).abs() < 0.25) {
+                    _pageController.jumpToPage(settled);
+                    _commitSurah(settled);
+                  }
                 }
-                return false;
               },
-              child: PageView.builder(
-                controller: _pageController,
-                reverse: true,
-                pageSnapping: true,
-                allowImplicitScrolling: false,
-                dragStartBehavior: DragStartBehavior.start,
-                physics: widget.fromPlaylist
-                    ? const NeverScrollableScrollPhysics()
-                    : const PageScrollPhysics(),
-                itemCount: 114,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (sn) {
+                  if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
+                  if (sn is ScrollUpdateNotification) {
+                    _isSurahRollingNotifier.value = true;
+                    _surahPillHideTimer?.cancel();
+                    _surahPillHideTimer = Timer(const Duration(milliseconds: 300), () {
+                      if (!mounted) return;
+                      _isSurahRollingNotifier.value = false;
+                      if (_isPageMode) setState(() {});
+                    });
+                  } else if (sn is ScrollEndNotification && _pageController.hasClients && _pageController.position.haveDimensions) {
+                    final p = _pageController.page!;
+                    if ((p - p.round()).abs() < 0.01) _commitSurah(p.round());
+                  }
+                  return false;
+                },
+                child: PageView.builder(
+                  controller: _pageController,
+                  reverse: true,
+                  pageSnapping: true,
+                  allowImplicitScrolling: false,
+                  dragStartBehavior: DragStartBehavior.start,
+                  physics: widget.fromPlaylist
+                      ? const NeverScrollableScrollPhysics()
+                      : const _SnappyCubePhysics(),
+                  itemCount: 114,
                 onPageChanged: (pageIdx) {
                   final landedId = pageIdx + 1;
                   _rollingSurahNotifier.value = landedId;
@@ -1085,6 +1096,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   );
                 },
               ),
+            ),
             ),
           ),
           Positioned(
@@ -1187,5 +1199,20 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
     );
   }
+}
+
+class _SnappyCubePhysics extends PageScrollPhysics {
+  const _SnappyCubePhysics({super.parent});
+
+  @override
+  _SnappyCubePhysics applyTo(ScrollPhysics? ancestor) {
+    return _SnappyCubePhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  double? get dragStartDistanceMotionThreshold => 3.0;
+
+  @override
+  SpringDescription get spring => const SpringDescription(mass: 0.45, stiffness: 240.0, damping: 28.0);
 }
 
