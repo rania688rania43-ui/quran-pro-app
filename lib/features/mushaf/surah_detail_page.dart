@@ -790,13 +790,17 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
 
-    const chunkSize = 5;
+    const chunkSize = 8;
     final chunkCount = (_verses.length / chunkSize).ceil();
 
-    return _buildLeftScrollbar(
-      child: ListView.builder(
-        controller: _scrollController,
-        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+    final listWidget = ValueListenableBuilder<bool>(
+      valueListenable: _lockVerticalNotifier,
+      builder: (_, lockVert, __) => ListView.builder(
+        key: PageStorageKey('surah_mushaf_${_currentSurah.id}'),
+        controller: _controllerForSurah(_currentSurah.id),
+        physics: lockVert
+            ? const NeverScrollableScrollPhysics()
+            : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         cacheExtent: 900,
         padding: const EdgeInsets.only(bottom: 120),
         itemCount: chunkCount + 2,
@@ -818,7 +822,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             final isBlinking = !isRollingNow && _blinkVerseNumber == v.verseNumber && _blinkOn;
             final hlColor = isBlinking ? primary.withOpacity(0.28) : (isAudioThis ? primary.withOpacity(0.18) : null);
 
-            if (!isRollingNow) {
+            if (!isRollingNow && _verseKeys[v.verseNumber] != null) {
               spans.add(WidgetSpan(
                 alignment: PlaceholderAlignment.baseline,
                 baseline: TextBaseline.alphabetic,
@@ -840,31 +844,30 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 }
               }
             }
-            spans.add(WidgetSpan(
-              alignment: PlaceholderAlignment.baseline,
-              baseline: TextBaseline.alphabetic,
-              child: GestureDetector(
-                onTap: () {
-                  _focusedVerseNotifier.value = v.verseNumber;
-                  _showVerseActions(v);
-                },
-                child: (_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize) as WidgetSpan).child,
-              ),
-            ));
+            spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
           }
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Text.rich(
-              TextSpan(children: spans),
-              textAlign: TextAlign.right,
-              textDirection: TextDirection.rtl,
+          return GestureDetector(
+            onTap: () {
+              if (start < _verses.length) {
+                _focusedVerseNotifier.value = _verses[start].verseNumber;
+                _showVerseActions(_verses[start]);
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Text.rich(
+                TextSpan(children: spans),
+                textAlign: TextAlign.right,
+                textDirection: TextDirection.rtl,
+              ),
             ),
           );
         },
       ),
     );
-  }
 
+    return _buildLeftScrollbar(child: listWidget);
+  }
   Widget _buildSurahPageBody(int pageSurahId, Color primary, Color defaultArabicColor, int activeVerse, bool playing, bool isDark) {
     final isCurrentPage = pageSurahId == _currentSurah.id;
     final pageSurahObj = isCurrentPage
@@ -1159,18 +1162,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   }
                   return false;
                 },
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: _lockHorizontalNotifier,
-                  builder: (_, lockHoriz, __) => PageView.builder(
-                    controller: _pageController,
-                    reverse: true,
-                    pageSnapping: false,
-                    allowImplicitScrolling: false,
-                    dragStartBehavior: DragStartBehavior.start,
-                    physics: (widget.fromPlaylist || lockHoriz)
-                        ? const NeverScrollableScrollPhysics()
-                        : _RealCubeScrollPhysics(dragRatioNotifier: _lastDragRatioNotifier),
-                    itemCount: 114,
+                child: PageView.builder(
+                  controller: _pageController,
+                  reverse: true,
+                  pageSnapping: false,
+                  allowImplicitScrolling: false,
+                  dragStartBehavior: DragStartBehavior.down,
+                  physics: widget.fromPlaylist
+                      ? const NeverScrollableScrollPhysics()
+                      : _RealCubeScrollPhysics(dragRatioNotifier: _lastDragRatioNotifier),
+                  itemCount: 114,
                 onPageChanged: (pageIdx) {
                   final landedId = pageIdx + 1;
                   _rollingSurahNotifier.value = landedId;
@@ -1222,9 +1223,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     },
                   );
                 },
-                  ),
-                ),
               ),
+            ),
             ),
           ),
           Positioned(
@@ -1337,6 +1337,12 @@ class _RealCubeScrollPhysics extends ScrollPhysics {
   _RealCubeScrollPhysics applyTo(ScrollPhysics? ancestor) {
     return _RealCubeScrollPhysics(parent: buildParent(ancestor), dragRatioNotifier: dragRatioNotifier);
   }
+
+  @override
+  double? get dragStartDistanceMotionThreshold => 3.0;
+
+  @override
+  double get minFlingDistance => 4.0;
 
   @override
   Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
