@@ -89,20 +89,25 @@ class SurahHeaderCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            AppLang.currentCode.value == 'id'
-                ? '${surah.nameLatin} • ${surah.translationId}'
-                : surah.nameLatin,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: titleColor,
-              fontSize: 15.5,
-              fontWeight: FontWeight.bold,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              AppLang.currentCode.value == 'id'
+                  ? '${surah.nameLatin} • ${surah.translationId}'
+                  : surah.nameLatin,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: titleColor,
+                fontSize: 15.5,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           const SizedBox(height: 2),
           Text(
             '${surah.revelationPlace.toUpperCase()} • ${surah.totalVerses} ${AppLang.t('verses').toUpperCase()}',
+            maxLines: 1,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: subColor,
@@ -111,9 +116,10 @@ class SurahHeaderCard extends StatelessWidget {
             ),
           ),
           if (showBasmalah) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 5),
             Text(
               'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ',
+              maxLines: 1,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'LPMQ',
