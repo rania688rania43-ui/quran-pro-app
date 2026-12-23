@@ -63,6 +63,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   Timer? _fastScrollHideTimer;
   Timer? _surahPillHideTimer;
   Offset? _pointerDownPos;
+  double? _dragStartX;
+  final ValueNotifier<double> _lastDragRatioNotifier = ValueNotifier<double>(0.0);
   final ValueNotifier<bool> _lockVerticalNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _lockHorizontalNotifier = ValueNotifier<bool>(false);
   final Map<int, ScrollController> _pageScrollControllers = {};
@@ -614,6 +616,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     _isFastScrollingNotifier.dispose();
     _rollingSurahNotifier.dispose();
     _isSurahRollingNotifier.dispose();
+    _lastDragRatioNotifier.dispose();
     _lockVerticalNotifier.dispose();
     _lockHorizontalNotifier.dispose();
     _pageController.dispose();
@@ -1092,10 +1095,18 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             child: Listener(
               onPointerDown: (e) {
                 _pointerDownPos = e.position;
+                _dragStartX = e.position.dx;
+                _lastDragRatioNotifier.value = 0.0;
                 _lockVerticalNotifier.value = false;
                 _lockHorizontalNotifier.value = false;
               },
               onPointerMove: (e) {
+                if (_dragStartX != null) {
+                  final screenW = MediaQuery.of(context).size.width;
+                  if (screenW > 0) {
+                    _lastDragRatioNotifier.value = ((e.position.dx - _dragStartX!).abs() / screenW).clamp(0.0, 1.0);
+                  }
+                }
                 final start = _pointerDownPos;
                 if (start == null) return;
                 final dx = (e.position.dx - start.dx).abs();
@@ -1121,11 +1132,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               },
               onPointerUp: (_) {
                 _pointerDownPos = null;
+                _dragStartX = null;
                 _lockVerticalNotifier.value = false;
                 _lockHorizontalNotifier.value = false;
               },
               onPointerCancel: (_) {
                 _pointerDownPos = null;
+                _dragStartX = null;
                 _lockVerticalNotifier.value = false;
                 _lockHorizontalNotifier.value = false;
               },
@@ -1156,7 +1169,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     dragStartBehavior: DragStartBehavior.start,
                     physics: (widget.fromPlaylist || lockHoriz)
                         ? const NeverScrollableScrollPhysics()
-                        : const _RealCubeScrollPhysics(),
+                        : _RealCubeScrollPhysics(dragRatioNotifier: _lastDragRatioNotifier),
                     itemCount: 114,
                 onPageChanged: (pageIdx) {
                   final landedId = pageIdx + 1;
@@ -1317,11 +1330,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 }
 
 class _RealCubeScrollPhysics extends ScrollPhysics {
-  const _RealCubeScrollPhysics({super.parent});
+  final ValueNotifier<double>? dragRatioNotifier;
+  const _RealCubeScrollPhysics({super.parent, this.dragRatioNotifier});
 
   @override
   _RealCubeScrollPhysics applyTo(ScrollPhysics? ancestor) {
-    return _RealCubeScrollPhysics(parent: buildParent(ancestor));
+    return _RealCubeScrollPhysics(parent: buildParent(ancestor), dragRatioNotifier: dragRatioNotifier);
   }
 
   @override
@@ -1337,16 +1351,20 @@ class _RealCubeScrollPhysics extends ScrollPhysics {
     final currentPage = position.pixels / pageWidth;
     final absV = velocity.abs();
     final dir = velocity >= 0 ? 1.0 : -1.0;
+    final ratio = dragRatioNotifier?.value ?? 0.0;
     double targetPage;
 
     if (absV < tolerance.velocity) {
       targetPage = currentPage.roundToDouble();
-    } else if (absV < 1100.0) {
+    } else if (absV < 1100.0 || ratio <= 0.25) {
+      // Geseran pelan (semua jarak) atau geseran pendek (<= 25% layar) -> tetap 1 halaman
       targetPage = velocity > 0 ? currentPage.ceilToDouble() : currentPage.floorToDouble();
-    } else if (absV < 2400.0) {
+    } else if (ratio <= 0.55) {
+      // Geseran sedang (25% - 55% layar) + cepat -> 5 halaman
       targetPage = (currentPage + dir * 5.0).roundToDouble();
     } else {
-      final extra = ((absV - 2400.0) / 160.0).clamp(0.0, 15.0);
+      // Geseran panjang (> 55% layar) + cepat -> 5 sampai 20 halaman
+      final extra = ((absV - 1100.0) / 140.0).clamp(0.0, 15.0);
       targetPage = (currentPage + dir * (5.0 + extra)).roundToDouble();
     }
 
