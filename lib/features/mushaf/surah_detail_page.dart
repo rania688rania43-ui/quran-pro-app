@@ -72,7 +72,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     });
   }
   final Map<int, GlobalKey> _verseKeys = {};
-  final List<TapGestureRecognizer> _tapRecognizers = [];
   OverlayEntry? _topBannerEntry;
   static const Color _darkGreen = Color(0xFF1E5641);
 
@@ -524,6 +523,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 onTap: () async {
                   Navigator.pop(ctx);
                   if (!mounted) return;
+                  final rootNav = Navigator.of(context, rootNavigator: true);
                   _isDownloadingLang = true;
                   String statusMsg = nativeName;
                   StateSetter? setProgressState;
@@ -553,7 +553,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   } catch (_) {
                   } finally {
                     _isDownloadingLang = false;
-                    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+                    if (rootNav.mounted && rootNav.canPop()) rootNav.pop();
                   }
                   if (mounted) {
                     _versesCache.clear();
@@ -619,10 +619,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     WidgetsBinding.instance.removeObserver(this);
     _topBannerEntry?.remove();
     _topBannerEntry = null;
-    for (final r in _tapRecognizers) {
-      r.dispose();
-    }
-    _tapRecognizers.clear();
     QuranAudioService.instance.currentSurahId.removeListener(_onAudioSurahChanged);
     QuranAudioService.instance.currentVerse.removeListener(_onAudioVerseChanged);
     AppLang.currentCode.removeListener(_onAppLanguageChanged);
@@ -851,8 +847,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     final isCurrentPage = pageSurahId == _currentSurah.id;
     final pageSurahObj = isCurrentPage
         ? _currentSurah
-        : (_allSurahs.isNotEmpty
-            ? _allSurahs.firstWhere((s) => s.id == pageSurahId, orElse: () => Surah(id: pageSurahId, nameArabic: '', nameLatin: 'Surah $pageSurahId', translationId: '', revelationPlace: 'Mekah', totalVerses: QuranAudioService.surahVerseCounts[(pageSurahId - 1).clamp(0, 113)]))
+        : (_allSurahs.length >= pageSurahId && pageSurahId >= 1
+            ? _allSurahs[pageSurahId - 1]
             : Surah(id: pageSurahId, nameArabic: '', nameLatin: 'Surah $pageSurahId', translationId: '', revelationPlace: 'Mekah', totalVerses: QuranAudioService.surahVerseCounts[(pageSurahId - 1).clamp(0, 113)]));
     final pageVerses = isCurrentPage ? _verses : (_versesCache[pageSurahId] ?? <Verse>[]);
 
@@ -980,8 +976,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           child: ValueListenableBuilder<int>(
             valueListenable: _rollingSurahNotifier,
             builder: (_, rollId, __) {
-              final activeSurahObj = _allSurahs.isNotEmpty
-                  ? _allSurahs.firstWhere((s) => s.id == rollId, orElse: () => _currentSurah)
+              final activeSurahObj = (_allSurahs.length >= rollId && rollId >= 1)
+                  ? _allSurahs[rollId - 1]
                   : _currentSurah;
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(activeSurahObj.nameLatin, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5, color: Colors.white)),
