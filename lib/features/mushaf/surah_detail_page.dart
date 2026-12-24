@@ -641,11 +641,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     _pageController.animateToPage(_currentSurah.id, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
   }
 
-  void _goToPreviousSurah() {
-    if (_currentSurah.id <= 1 || !_pageController.hasClients) return;
-    _pageController.animateToPage(_currentSurah.id - 2, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
-  }
-
   String _cleanTranslation(String text) {
     return text
         .replaceAll(RegExp(r'(?<=[a-zA-Z\)\!\?\.,”"])\s*\d+\)'), '')
@@ -674,7 +669,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   }
   String _toArabicDigits(int n) {
     const ar = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    return n.toString().split('').map((c) => ar[int.parse(c)]).join();
+    return n.abs().toString().split('').map((c) => ar[int.parse(c)]).join();
   }
 
   InlineSpan _buildAyahEndOrnament(int verseNum, Color inkColor, double fontSize) {
