@@ -185,6 +185,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   }
 
   void _jumpToFocusedVerse({bool withBlink = true, bool instant = false}) {
+    final targetSurahId = _currentSurah.id;
     final targetVerse = _focusedVerseNotifier.value;
     if (targetVerse <= 1) {
       _jumpToTopOfSurah();
@@ -192,36 +193,65 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     }
     _isJumping = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      if (_scrollController.hasClients && _verses.isNotEmpty && _verseKeys[targetVerse]?.currentContext == null) {
-        final maxExt = _scrollController.position.maxScrollExtent;
-        if (maxExt > 0) {
-          final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
-          _scrollController.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
-          await Future.delayed(const Duration(milliseconds: 45));
-          if (!mounted) return;
-        }
+      if (!mounted || _currentSurah.id != targetSurahId) {
+        _isJumping = false;
+        return;
       }
-      for (int attempt = 0; attempt < 10; attempt++) {
-        if (!mounted) break;
+      final ctrl = _controllerForSurah(targetSurahId);
+      final topTarget = MediaQuery.of(context).padding.top + kToolbarHeight + 10.0;
+
+      for (int attempt = 0; attempt < 14; attempt++) {
+        if (!mounted || _currentSurah.id != targetSurahId) break;
         final ctx = _verseKeys[targetVerse]?.currentContext;
         if (ctx != null) {
-          await Scrollable.ensureVisible(
-            ctx,
-            duration: (instant || widget.fromPlaylist) ? Duration.zero : const Duration(milliseconds: 160),
-            alignment: 0.02,
-          );
-          break;
+          final box = ctx.findRenderObject() as RenderBox?;
+          if (box != null && box.hasSize && ctrl.hasClients) {
+            final dy = box.localToGlobal(Offset.zero).dy;
+            final diff = dy - topTarget;
+            if (diff.abs() <= 4.0) break;
+            final nextPx = (ctrl.offset + diff).clamp(0.0, ctrl.position.maxScrollExtent);
+            if ((nextPx - ctrl.offset).abs() <= 1.0) break;
+            ctrl.jumpTo(nextPx);
+            await Future.delayed(const Duration(milliseconds: 24));
+            continue;
+          }
         }
-        if (_scrollController.hasClients && _verses.isNotEmpty) {
-          final maxExt = _scrollController.position.maxScrollExtent;
-          final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
-          _scrollController.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
+        if (ctrl.hasClients && _verses.isNotEmpty) {
+          final maxExt = ctrl.position.maxScrollExtent;
+          if (maxExt > 0) {
+            int? nearestVerse;
+            double? nearestDy;
+            int minDiff = 999999;
+            for (final entry in _verseKeys.entries) {
+              final eCtx = entry.value.currentContext;
+              if (eCtx != null) {
+                final eBox = eCtx.findRenderObject() as RenderBox?;
+                if (eBox != null && eBox.hasSize) {
+                  final d = (entry.key - targetVerse).abs();
+                  if (d < minDiff) {
+                    minDiff = d;
+                    nearestVerse = entry.key;
+                    nearestDy = eBox.localToGlobal(Offset.zero).dy;
+                  }
+                }
+              }
+            }
+            if (nearestVerse != null && nearestDy != null) {
+              final avgPx = (maxExt / _verses.length).clamp(24.0, 260.0);
+              final step = (nearestDy - topTarget) + ((targetVerse - nearestVerse) * avgPx);
+              ctrl.jumpTo((ctrl.offset + step).clamp(0.0, maxExt));
+            } else {
+              final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
+              ctrl.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
+            }
+          }
         }
-        await Future.delayed(const Duration(milliseconds: 45));
+        await Future.delayed(const Duration(milliseconds: 35));
       }
       _isJumping = false;
-      if (withBlink) _triggerVerseBlink(targetVerse);
+      if (withBlink && mounted && _currentSurah.id == targetSurahId) {
+        _triggerVerseBlink(targetVerse);
+      }
     });
   }
   Future<void> _triggerVerseBlink(int verseNum) async {
@@ -751,80 +781,78 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor)
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
 
-    final chunkSize = widget.fromPlaylist ? 3 : 8;
+    final chunkSize = widget.fromPlaylist ? 1 : 8;
     final chunkCount = (pageVerses.length / chunkSize).ceil();
 
     final listWidget = ListView.builder(
-      key: PageStorageKey('surah_mushaf_${pageSurahObj.id}'),
+      key: widget.fromPlaylist ? ValueKey('pl_mushaf_${pageSurahObj.id}') : PageStorageKey('surah_mushaf_${pageSurahObj.id}'),
       controller: _controllerForSurah(pageSurahObj.id),
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       cacheExtent: 900,
       padding: const EdgeInsets.only(bottom: 120),
       itemCount: chunkCount + 2,
-        itemBuilder: (context, index) {
-          if (index == 0) return SurahHeaderCard(surah: pageSurahObj, arabicFontSize: _arabicFontSize);
-          if (index == chunkCount + 1) return _buildNextSurahFooter(primary);
+      itemBuilder: (context, index) {
+        if (index == 0) return SurahHeaderCard(surah: pageSurahObj, arabicFontSize: _arabicFontSize);
+        if (index == chunkCount + 1) return _buildNextSurahFooter(primary);
 
-          final start = (index - 1) * chunkSize;
-          final end = (start + chunkSize).clamp(0, pageVerses.length);
-          final spans = <InlineSpan>[];
+        final start = (index - 1) * chunkSize;
+        final end = (start + chunkSize).clamp(0, pageVerses.length);
+        final spans = <InlineSpan>[];
 
-          for (int i = start; i < end; i++) {
-            final v = pageVerses[i];
-            if (isCurrentPage) {
-              spans.add(WidgetSpan(
-                child: SizedBox(
-                  key: _verseKeys[v.verseNumber],
-                  width: 0,
-                  height: 0,
-                ),
-              ));
-            }
-            final isAudioThis = isCurrentPage &&
-                QuranAudioService.instance.isPlayerVisible.value &&
-                QuranAudioService.instance.currentSurahId.value == pageSurahObj.id &&
-                activeVerse == v.verseNumber;
-            final isBlinking = isCurrentPage && _blinkVerseNumber == v.verseNumber && _blinkOn;
-            final hlColor = isBlinking ? primary.withOpacity(0.28) : (isAudioThis ? primary.withOpacity(0.18) : null);
+        for (int i = start; i < end; i++) {
+          final v = pageVerses[i];
+          if (isCurrentPage && chunkSize > 1) {
+            spans.add(WidgetSpan(
+              child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
+            ));
+          }
+          final isAudioThis = isCurrentPage &&
+              QuranAudioService.instance.isPlayerVisible.value &&
+              QuranAudioService.instance.currentSurahId.value == pageSurahObj.id &&
+              activeVerse == v.verseNumber;
+          final isBlinking = isCurrentPage && _blinkVerseNumber == v.verseNumber && _blinkOn;
+          final hlColor = isBlinking ? primary.withOpacity(0.28) : (isAudioThis ? primary.withOpacity(0.18) : null);
 
-            final rawSpans = _getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark);
-            if (hlColor == null) {
-              spans.addAll(rawSpans);
-            } else {
-              for (final sp in rawSpans) {
-                if (sp is TextSpan) {
-                  spans.add(TextSpan(
-                    text: sp.text,
-                    style: (sp.style ?? baseStyle).copyWith(backgroundColor: hlColor),
-                  ));
-                } else {
-                  spans.add(sp);
-                }
+          final rawSpans = _getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark);
+          if (hlColor == null) {
+            spans.addAll(rawSpans);
+          } else {
+            for (final sp in rawSpans) {
+              if (sp is TextSpan) {
+                spans.add(TextSpan(
+                  text: sp.text,
+                  style: (sp.style ?? baseStyle).copyWith(backgroundColor: hlColor),
+                ));
+              } else {
+                spans.add(sp);
               }
             }
-            spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
           }
-          return InkWell(
-            onLongPress: isCurrentPage
-                ? () {
-                    if (start < pageVerses.length) {
-                      _focusedVerseNotifier.value = pageVerses[start].verseNumber;
-                      _showVerseActions(pageVerses[start]);
-                    }
+          spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
+        }
+        return InkWell(
+          key: (isCurrentPage && chunkSize == 1 && start < pageVerses.length)
+              ? _verseKeys[pageVerses[start].verseNumber]
+              : null,
+          onLongPress: isCurrentPage
+              ? () {
+                  if (start < pageVerses.length) {
+                    _focusedVerseNotifier.value = pageVerses[start].verseNumber;
+                    _showVerseActions(pageVerses[start]);
                   }
-                : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Text.rich(
-                TextSpan(children: spans),
-                textAlign: TextAlign.right,
-                textDirection: TextDirection.rtl,
-              ),
+                }
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Text.rich(
+              TextSpan(children: spans),
+              textAlign: TextAlign.right,
+              textDirection: TextDirection.rtl,
             ),
-          );
-        },
+          ),
+        );
+      },
     );
-
     return isCurrentPage ? _buildLeftScrollbar(child: listWidget) : listWidget;
   }
   Widget _buildSurahPageBody(int pageSurahId, Color primary, Color defaultArabicColor, int activeVerse, bool playing, bool isDark) {
