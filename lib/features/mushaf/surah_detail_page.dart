@@ -837,8 +837,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       );
     }
 
-    final anchorIdx = (widget.fromPlaylist && isCurrentPage)
-        ? (_focusedVerseNotifier.value - 1).clamp(0, math.max(0, pageVerses.length - 1))
+    final int anchorIdx = (widget.fromPlaylist && isCurrentPage)
+        ? (_focusedVerseNotifier.value - 1).clamp(0, math.max(0, pageVerses.length - 1)).toInt()
         : 0;
 
     final Widget listWidget;
