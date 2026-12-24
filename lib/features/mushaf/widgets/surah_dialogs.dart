@@ -71,10 +71,18 @@ class SurahDialogs {
     final audio = QuranAudioService.instance;
     final brand = Theme.of(context).primaryColor;
     final bool isFromPlaylist = fromPlaylist || audio.activePlaylistTitle.value != null;
-    int fromSurah = audio.rangeStartSurah.value;
-    int fromVerse = audio.rangeStartVerse.value.clamp(1, QuranAudioService.surahVerseCounts[fromSurah - 1]);
-    int toSurah = audio.rangeEndSurah.value;
+    final int activeSurah = audio.currentSurahId.value.clamp(1, 114);
+    final int activeVerse = audio.currentVerse.value.clamp(1, QuranAudioService.surahVerseCounts[activeSurah - 1]);
+    int fromSurah = audio.isPlayerVisible.value ? activeSurah : audio.rangeStartSurah.value;
+    int fromVerse = audio.isPlayerVisible.value
+        ? activeVerse
+        : audio.rangeStartVerse.value.clamp(1, QuranAudioService.surahVerseCounts[fromSurah - 1]);
+    int toSurah = (audio.isPlayerVisible.value && audio.rangeEndSurah.value < fromSurah)
+        ? fromSurah
+        : audio.rangeEndSurah.value;
     int toVerse = audio.rangeEndVerse.value.clamp(1, QuranAudioService.surahVerseCounts[toSurah - 1]);
+    final int initialFromSurah = fromSurah;
+    final int initialFromVerse = fromVerse;
     int perAyah = audio.repeatTarget.value;
     int overallRep = isFromPlaylist ? audio.playlistRepeatTarget.value : audio.overallRepeatTarget.value;
     double speed = audio.playbackSpeed.value;
@@ -141,7 +149,8 @@ class SurahDialogs {
                   audio.playlistRepeatTarget.value = overallRep;
                   await audio.setSpeed(speed);
                 } else {
-                  await audio.applyRepeatSettings(startSurah: fromSurah, startVerse: fromVerse, endSurah: toSurah, endVerse: toVerse, perAyahRepeat: perAyah, overallRepeat: overallRep, speed: speed);
+                  final bool rangeChanged = (fromSurah != initialFromSurah) || (fromVerse != initialFromVerse);
+                  await audio.applyRepeatSettings(startSurah: fromSurah, startVerse: fromVerse, endSurah: toSurah, endVerse: toVerse, perAyahRepeat: perAyah, overallRepeat: overallRep, speed: speed, startPlaying: !audio.isPlayerVisible.value || rangeChanged);
                 }
               }, child: Text('OK', style: TextStyle(color: brand, fontWeight: FontWeight.bold))),
             ],
