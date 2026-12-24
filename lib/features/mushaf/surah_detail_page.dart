@@ -59,6 +59,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   bool _blinkOn = false;
   bool _isJumping = false;
   bool _isProgrammaticPageJump = false;
+  int _playlistAnchorVerse = 1;
   double _lastScrollPixels = 0.0;
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
@@ -117,7 +118,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   void _trackVisibleVerse() {
     if (_isJumping || _verses.isEmpty || !_scrollController.hasClients) return;
     final pos = _scrollController.position;
-    if (pos.maxScrollExtent <= 0) return;
+    final totalSpan = pos.maxScrollExtent - pos.minScrollExtent;
+    if (totalSpan <= 0) return;
 
     final now = DateTime.now();
     final dtMs = now.difference(_lastScrollTime).inMilliseconds;
@@ -144,26 +146,26 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       return;
     }
 
-    final ratio = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
-    final estIdx = (ratio * (_verses.length - 1)).round().clamp(0, _verses.length - 1);
-    int visibleVerse = _verses[estIdx].verseNumber;
-
+    int? visibleVerse;
     double bestTop = double.infinity;
-    final startScan = (estIdx - 12).clamp(0, _verses.length - 1);
-    final endScan = (estIdx + 12).clamp(0, _verses.length - 1);
-    for (int i = startScan; i <= endScan; i++) {
-      final vNum = _verses[i].verseNumber;
-      final ctx = _verseKeys[vNum]?.currentContext;
+    for (final entry in _verseKeys.entries) {
+      final ctx = entry.value.currentContext;
       if (ctx != null) {
         final box = ctx.findRenderObject() as RenderBox?;
         if (box != null && box.hasSize) {
           final dy = box.localToGlobal(Offset.zero).dy;
           if (dy >= 40 && dy < bestTop) {
             bestTop = dy;
-            visibleVerse = vNum;
+            visibleVerse = entry.key;
           }
         }
       }
+    }
+
+    if (visibleVerse == null) {
+      final ratio = ((pos.pixels - pos.minScrollExtent) / totalSpan).clamp(0.0, 1.0);
+      final estIdx = (ratio * (_verses.length - 1)).round().clamp(0, _verses.length - 1);
+      visibleVerse = _verses[estIdx].verseNumber;
     }
 
     if (_focusedVerseNotifier.value != visibleVerse) {
@@ -177,7 +179,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       await Future.delayed(const Duration(milliseconds: 50));
       if (!mounted) return;
       if (_scrollController.hasClients) {
-        _scrollController.jumpTo(0.0);
+        _scrollController.jumpTo(_scrollController.position.minScrollExtent);
       }
       _focusedVerseNotifier.value = 1;
       _isJumping = false;
@@ -200,7 +202,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       final ctrl = _controllerForSurah(targetSurahId);
       final topTarget = MediaQuery.of(context).padding.top + kToolbarHeight + 10.0;
 
-      for (int attempt = 0; attempt < 14; attempt++) {
+      for (int attempt = 0; attempt < 12; attempt++) {
         if (!mounted || _currentSurah.id != targetSurahId) break;
         final ctx = _verseKeys[targetVerse]?.currentContext;
         if (ctx != null) {
@@ -209,44 +211,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             final dy = box.localToGlobal(Offset.zero).dy;
             final diff = dy - topTarget;
             if (diff.abs() <= 4.0) break;
-            final nextPx = (ctrl.offset + diff).clamp(0.0, ctrl.position.maxScrollExtent);
+            final minExt = ctrl.position.minScrollExtent;
+            final maxExt = ctrl.position.maxScrollExtent;
+            final nextPx = (ctrl.offset + diff).clamp(minExt, maxExt);
             if ((nextPx - ctrl.offset).abs() <= 1.0) break;
             ctrl.jumpTo(nextPx);
             await Future.delayed(const Duration(milliseconds: 24));
             continue;
           }
         }
-        if (ctrl.hasClients && _verses.isNotEmpty) {
-          final maxExt = ctrl.position.maxScrollExtent;
-          if (maxExt > 0) {
-            int? nearestVerse;
-            double? nearestDy;
-            int minDiff = 999999;
-            for (final entry in _verseKeys.entries) {
-              final eCtx = entry.value.currentContext;
-              if (eCtx != null) {
-                final eBox = eCtx.findRenderObject() as RenderBox?;
-                if (eBox != null && eBox.hasSize) {
-                  final d = (entry.key - targetVerse).abs();
-                  if (d < minDiff) {
-                    minDiff = d;
-                    nearestVerse = entry.key;
-                    nearestDy = eBox.localToGlobal(Offset.zero).dy;
-                  }
-                }
-              }
-            }
-            if (nearestVerse != null && nearestDy != null) {
-              final avgPx = (maxExt / _verses.length).clamp(24.0, 260.0);
-              final step = (nearestDy - topTarget) + ((targetVerse - nearestVerse) * avgPx);
-              ctrl.jumpTo((ctrl.offset + step).clamp(0.0, maxExt));
-            } else {
-              final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
-              ctrl.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
-            }
-          }
-        }
-        await Future.delayed(const Duration(milliseconds: 35));
+        await Future.delayed(const Duration(milliseconds: 30));
       }
       _isJumping = false;
       if (withBlink && mounted && _currentSurah.id == targetSurahId) {
@@ -338,6 +312,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
     _rollingSurahNotifier.value = targetSurah.id;
     _focusedVerseNotifier.value = effectiveTarget;
+    _playlistAnchorVerse = effectiveTarget;
     setState(() {
       _currentSurah = targetSurah;
       _verses = verses;
@@ -838,7 +813,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     }
 
     final int anchorIdx = (widget.fromPlaylist && isCurrentPage)
-        ? (_focusedVerseNotifier.value - 1).clamp(0, math.max(0, pageVerses.length - 1)).toInt()
+        ? (_playlistAnchorVerse - 1).clamp(0, math.max(0, pageVerses.length - 1)).toInt()
         : 0;
 
     final Widget listWidget;
