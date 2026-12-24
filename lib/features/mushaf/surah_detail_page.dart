@@ -371,7 +371,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       if (_pageController.hasClients && _pageController.position.haveDimensions) {
         _pageController.jumpToPage((newSurahId - 1).clamp(0, 113));
       }
-      _focusedVerseNotifier.value = targetV;
+      setState(() => _focusedVerseNotifier.value = targetV);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (targetV > 1) {
@@ -768,7 +768,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor)
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
 
-    const chunkSize = 8;
+    final chunkSize = widget.fromPlaylist ? 3 : 8;
     final chunkCount = (pageVerses.length / chunkSize).ceil();
 
     final listWidget = ListView.builder(
