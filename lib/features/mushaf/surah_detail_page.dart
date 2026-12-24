@@ -191,23 +191,29 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       return;
     }
     _isJumping = true;
+    if (_scrollController.hasClients && _verses.isNotEmpty && _verseKeys[targetVerse]?.currentContext == null) {
+      final maxExt = _scrollController.position.maxScrollExtent;
+      if (maxExt > 0) {
+        final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
+        _scrollController.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
+      }
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!instant) await Future.delayed(const Duration(milliseconds: 100));
       if (!mounted) return;
-
-      for (int attempt = 0; attempt < 7; attempt++) {
+      for (int attempt = 0; attempt < 12; attempt++) {
         if (!mounted) break;
         final ctx = _verseKeys[targetVerse]?.currentContext;
         if (ctx != null) {
           await Scrollable.ensureVisible(
             ctx,
-            duration: instant ? Duration.zero : const Duration(milliseconds: 220),
+            duration: (instant || widget.fromPlaylist) ? Duration.zero : const Duration(milliseconds: 180),
             alignment: 0.02,
           );
           break;
         }
         if (_scrollController.hasClients && _verses.isNotEmpty) {
           final maxExt = _scrollController.position.maxScrollExtent;
+          final avgPerVerse = maxExt / _verses.length;
           int? nearestRendered;
           int minDiff = 999999;
           for (final entry in _verseKeys.entries) {
@@ -219,8 +225,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               }
             }
           }
-          if (nearestRendered != null && minDiff <= 25) {
-            final step = ((targetVerse - nearestRendered) * 145.0);
+          if (nearestRendered != null && avgPerVerse > 0) {
+            final step = (targetVerse - nearestRendered) * avgPerVerse * 0.9;
             final nextPx = (_scrollController.offset + step).clamp(0.0, maxExt);
             _scrollController.jumpTo(nextPx);
           } else {
@@ -228,7 +234,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             _scrollController.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
           }
         }
-        await Future.delayed(const Duration(milliseconds: 75));
+        await Future.delayed(const Duration(milliseconds: 45));
       }
 
       _isJumping = false;
