@@ -755,9 +755,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           final end = (start + chunkSize).clamp(0, pageVerses.length);
           final spans = <InlineSpan>[];
 
-          final firstVerseKey = (isCurrentPage && start < pageVerses.length)
-              ? _verseKeys[pageVerses[start].verseNumber]
-              : null;
+          GlobalKey? blockKey;
+          if (isCurrentPage && start < pageVerses.length) {
+            final startV = pageVerses[start].verseNumber;
+            final endV = pageVerses[end - 1].verseNumber;
+            final focusV = _focusedVerseNotifier.value;
+            final targetKeyV = (activeVerse >= startV && activeVerse <= endV)
+                ? activeVerse
+                : ((focusV >= startV && focusV <= endV) ? focusV : startV);
+            blockKey = _verseKeys[targetKeyV];
+          }
           for (int i = start; i < end; i++) {
             final v = pageVerses[i];
             final isAudioThis = isCurrentPage &&
@@ -785,7 +792,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
           }
           return InkWell(
-            key: firstVerseKey,
+            key: blockKey,
             onLongPress: isCurrentPage
                 ? () {
                     if (start < pageVerses.length) {
