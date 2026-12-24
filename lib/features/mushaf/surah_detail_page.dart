@@ -1078,9 +1078,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     _isSurahRollingNotifier.value = true;
                     _surahPillHideTimer?.cancel();
                     _surahPillHideTimer = Timer(const Duration(milliseconds: 80), () {
-                      if (!mounted) return;
-                      _isSurahRollingNotifier.value = false;
-                      if (_isPageMode) setState(() {});
+                      if (mounted) _isSurahRollingNotifier.value = false;
                     });
                   } else if (sn is ScrollEndNotification &&
                       !_isProgrammaticPageJump &&
@@ -1100,62 +1098,28 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   dragStartBehavior: DragStartBehavior.down,
                   physics: widget.fromPlaylist
                       ? const NeverScrollableScrollPhysics()
-                      : const _SnappyCubePhysics(),
+                      : const PageScrollPhysics(),
                   itemCount: 114,
-                onPageChanged: (pageIdx) {
-                  final landedId = pageIdx + 1;
-                  _rollingSurahNotifier.value = landedId;
-                  if (landedId != _currentSurah.id && _scrollController.positions.length == 1) {
-                    _savedScrollOffsets[_currentSurah.id] = _scrollController.offset;
-                  }
-                },
-                itemBuilder: (context, pageIdx) {
-                  final pageSurahId = pageIdx + 1;
-                  final pageContent = RepaintBoundary(
-                    child: ValueListenableBuilder<int>(
-                      valueListenable: QuranAudioService.instance.currentVerse,
-                      builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
-                        valueListenable: QuranAudioService.instance.isPlaying,
-                        builder: (_, playing, __) => _buildSurahPageBody(pageSurahId, primary, defaultArabicColor, activeVerse, playing, isDark),
-                      ),
-                    ),
-                  );
-                  if (widget.fromPlaylist) return pageContent;
-                  return AnimatedBuilder(
-                    animation: _pageController,
-                    child: pageContent,
-                    builder: (context, child) {
-                      double pageOffset = 0.0;
-                      if (_pageController.hasClients && _pageController.position.haveDimensions) {
-                        pageOffset = (_pageController.page ?? pageIdx.toDouble()) - pageIdx;
-                      }
-                      final clamped = pageOffset.clamp(-1.0, 1.0);
-                      if (clamped.abs() < 0.001) return child!;
-                      final isLeavingLeft = clamped > 0;
-                      final angle = -clamped * (math.pi / 2.35);
-                      final shadowOpacity = (clamped.abs() * 0.28).clamp(0.0, 0.28);
-                      return Transform(
-                        alignment: isLeavingLeft ? Alignment.centerLeft : Alignment.centerRight,
-                        transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.001)
-                          ..rotateY(angle),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            child!,
-                            if (shadowOpacity > 0.01)
-                              IgnorePointer(
-                                child: ColoredBox(
-                                  color: Colors.black.withOpacity(shadowOpacity),
-                                ),
-                              ),
-                          ],
+                  onPageChanged: (pageIdx) {
+                    final landedId = pageIdx + 1;
+                    _rollingSurahNotifier.value = landedId;
+                    if (landedId != _currentSurah.id && _scrollController.positions.length == 1) {
+                      _savedScrollOffsets[_currentSurah.id] = _scrollController.offset;
+                    }
+                  },
+                  itemBuilder: (context, pageIdx) {
+                    final pageSurahId = pageIdx + 1;
+                    return RepaintBoundary(
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: QuranAudioService.instance.currentVerse,
+                        builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
+                          valueListenable: QuranAudioService.instance.isPlaying,
+                          builder: (_, playing, __) => _buildSurahPageBody(pageSurahId, primary, defaultArabicColor, activeVerse, playing, isDark),
                         ),
-                      );
-                    },
-                  );
-                },
-              ),
+                      ),
+                    );
+                  },
+                ),
             ),
             ),
           ),
@@ -1261,20 +1225,3 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   }
 }
 
-class _SnappyCubePhysics extends PageScrollPhysics {
-  const _SnappyCubePhysics({super.parent});
-
-  @override
-  _SnappyCubePhysics applyTo(ScrollPhysics? ancestor) {
-    return _SnappyCubePhysics(parent: buildParent(ancestor));
-  }
-
-  @override
-  double? get dragStartDistanceMotionThreshold => 14.0;
-
-  @override
-  double get minFlingDistance => 12.0;
-
-  @override
-  SpringDescription get spring => const SpringDescription(mass: 0.4, stiffness: 320.0, damping: 32.0);
-}
