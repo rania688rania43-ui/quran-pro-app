@@ -781,78 +781,116 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor)
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
 
-    final chunkSize = widget.fromPlaylist ? 1 : 8;
-    final chunkCount = (pageVerses.length / chunkSize).ceil();
+    Widget buildVerseChunk(int start, int end, {bool attachBlockKey = false}) {
+      final spans = <InlineSpan>[];
+      for (int i = start; i < end; i++) {
+        final v = pageVerses[i];
+        if (isCurrentPage && !attachBlockKey) {
+          spans.add(WidgetSpan(
+            child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
+          ));
+        }
+        final isAudioThis = isCurrentPage &&
+            QuranAudioService.instance.isPlayerVisible.value &&
+            QuranAudioService.instance.currentSurahId.value == pageSurahObj.id &&
+            activeVerse == v.verseNumber;
+        final isBlinking = isCurrentPage && _blinkVerseNumber == v.verseNumber && _blinkOn;
+        final hlColor = isBlinking ? primary.withOpacity(0.28) : (isAudioThis ? primary.withOpacity(0.18) : null);
 
-    final listWidget = ListView.builder(
-      key: widget.fromPlaylist ? ValueKey('pl_mushaf_${pageSurahObj.id}') : PageStorageKey('surah_mushaf_${pageSurahObj.id}'),
-      controller: _controllerForSurah(pageSurahObj.id),
-      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-      cacheExtent: 900,
-      padding: const EdgeInsets.only(bottom: 120),
-      itemCount: chunkCount + 2,
-      itemBuilder: (context, index) {
-        if (index == 0) return SurahHeaderCard(surah: pageSurahObj, arabicFontSize: _arabicFontSize);
-        if (index == chunkCount + 1) return _buildNextSurahFooter(primary);
-
-        final start = (index - 1) * chunkSize;
-        final end = (start + chunkSize).clamp(0, pageVerses.length);
-        final spans = <InlineSpan>[];
-
-        for (int i = start; i < end; i++) {
-          final v = pageVerses[i];
-          if (isCurrentPage && chunkSize > 1) {
-            spans.add(WidgetSpan(
-              child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
-            ));
-          }
-          final isAudioThis = isCurrentPage &&
-              QuranAudioService.instance.isPlayerVisible.value &&
-              QuranAudioService.instance.currentSurahId.value == pageSurahObj.id &&
-              activeVerse == v.verseNumber;
-          final isBlinking = isCurrentPage && _blinkVerseNumber == v.verseNumber && _blinkOn;
-          final hlColor = isBlinking ? primary.withOpacity(0.28) : (isAudioThis ? primary.withOpacity(0.18) : null);
-
-          final rawSpans = _getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark);
-          if (hlColor == null) {
-            spans.addAll(rawSpans);
-          } else {
-            for (final sp in rawSpans) {
-              if (sp is TextSpan) {
-                spans.add(TextSpan(
-                  text: sp.text,
-                  style: (sp.style ?? baseStyle).copyWith(backgroundColor: hlColor),
-                ));
-              } else {
-                spans.add(sp);
-              }
+        final rawSpans = _getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark);
+        if (hlColor == null) {
+          spans.addAll(rawSpans);
+        } else {
+          for (final sp in rawSpans) {
+            if (sp is TextSpan) {
+              spans.add(TextSpan(
+                text: sp.text,
+                style: (sp.style ?? baseStyle).copyWith(backgroundColor: hlColor),
+              ));
+            } else {
+              spans.add(sp);
             }
           }
-          spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
         }
-        return InkWell(
-          key: (isCurrentPage && chunkSize == 1 && start < pageVerses.length)
-              ? _verseKeys[pageVerses[start].verseNumber]
-              : null,
-          onLongPress: isCurrentPage
-              ? () {
-                  if (start < pageVerses.length) {
-                    _focusedVerseNotifier.value = pageVerses[start].verseNumber;
-                    _showVerseActions(pageVerses[start]);
-                  }
+        spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
+      }
+      return InkWell(
+        key: (isCurrentPage && attachBlockKey && start < pageVerses.length)
+            ? _verseKeys[pageVerses[start].verseNumber]
+            : null,
+        onLongPress: isCurrentPage
+            ? () {
+                if (start < pageVerses.length) {
+                  _focusedVerseNotifier.value = pageVerses[start].verseNumber;
+                  _showVerseActions(pageVerses[start]);
                 }
-              : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Text.rich(
-              TextSpan(children: spans),
-              textAlign: TextAlign.right,
-              textDirection: TextDirection.rtl,
+              }
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Text.rich(
+            TextSpan(children: spans),
+            textAlign: TextAlign.right,
+            textDirection: TextDirection.rtl,
+          ),
+        ),
+      );
+    }
+
+    final anchorIdx = (widget.fromPlaylist && isCurrentPage)
+        ? (_focusedVerseNotifier.value - 1).clamp(0, math.max(0, pageVerses.length - 1))
+        : 0;
+
+    final Widget listWidget;
+    if (widget.fromPlaylist && isCurrentPage && anchorIdx > 0) {
+      final centerKey = ValueKey('pl_center_${pageSurahObj.id}_$anchorIdx');
+      listWidget = CustomScrollView(
+        key: centerKey,
+        controller: _controllerForSurah(pageSurahObj.id),
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        center: centerKey,
+        slivers: [
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (_, i) => i == anchorIdx
+                  ? SurahHeaderCard(surah: pageSurahObj, arabicFontSize: _arabicFontSize)
+                  : buildVerseChunk(anchorIdx - 1 - i, anchorIdx - i, attachBlockKey: true),
+              childCount: anchorIdx + 1,
             ),
           ),
-        );
-      },
-    );
+          SliverList(
+            key: centerKey,
+            delegate: SliverChildBuilderDelegate(
+              (_, i) {
+                final vIdx = anchorIdx + i;
+                if (vIdx == pageVerses.length) return _buildNextSurahFooter(primary);
+                return buildVerseChunk(vIdx, vIdx + 1, attachBlockKey: true);
+              },
+              childCount: (pageVerses.length - anchorIdx) + 1,
+            ),
+          ),
+        ],
+      );
+    } else {
+      const chunkSize = 8;
+      final chunkCount = (pageVerses.length / chunkSize).ceil();
+      listWidget = ListView.builder(
+        key: PageStorageKey('surah_mushaf_${pageSurahObj.id}'),
+        controller: _controllerForSurah(pageSurahObj.id),
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        cacheExtent: 900,
+        padding: const EdgeInsets.only(bottom: 120),
+        itemCount: chunkCount + 2,
+        itemBuilder: (context, index) {
+          if (index == 0) return SurahHeaderCard(surah: pageSurahObj, arabicFontSize: _arabicFontSize);
+          if (index == chunkCount + 1) return _buildNextSurahFooter(primary);
+          final start = (index - 1) * chunkSize;
+          final end = (start + chunkSize).clamp(0, pageVerses.length);
+          return buildVerseChunk(start, end);
+        },
+      );
+    }
+
     return isCurrentPage ? _buildLeftScrollbar(child: listWidget) : listWidget;
   }
   Widget _buildSurahPageBody(int pageSurahId, Color primary, Color defaultArabicColor, int activeVerse, bool playing, bool isDark) {
