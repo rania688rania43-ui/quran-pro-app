@@ -364,9 +364,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         _pageController.jumpToPage((newSurahId - 1).clamp(0, 113));
       }
       await _loadVerses(nextSurah, targetVerse: targetV, shouldJump: true);
-      if (mounted && targetV > 1) {
+      if (mounted) {
         _focusedVerseNotifier.value = targetV;
-        _jumpToFocusedVerse(withBlink: false);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (targetV > 1) {
+            _jumpToFocusedVerse(withBlink: false);
+          } else {
+            _jumpToTopOfSurah();
+          }
+        });
       }
     }
   }
@@ -800,8 +807,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             }
             spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
           }
+          GlobalKey? blockKey;
+          if (isCurrentPage && start < pageVerses.length) {
+            final focusedV = _focusedVerseNotifier.value;
+            final startV = pageVerses[start].verseNumber;
+            final endV = pageVerses[end - 1].verseNumber;
+            final targetKeyVerse = (focusedV >= startV && focusedV <= endV) ? focusedV : startV;
+            blockKey = _verseKeys[targetKeyVerse];
+          }
           return InkWell(
-            key: (isCurrentPage && start < pageVerses.length) ? _verseKeys[pageVerses[start].verseNumber] : null,
+            key: blockKey,
             onLongPress: isCurrentPage
                 ? () {
                     if (start < pageVerses.length) {
