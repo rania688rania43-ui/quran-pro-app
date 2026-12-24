@@ -190,52 +190,30 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       return;
     }
     _isJumping = true;
-    if (_scrollController.hasClients && _verses.isNotEmpty && _verseKeys[targetVerse]?.currentContext == null) {
-      final maxExt = _scrollController.position.maxScrollExtent;
-      if (maxExt > 0) {
-        final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
-        _scrollController.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
-      }
-    }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      for (int attempt = 0; attempt < 12; attempt++) {
+      if (_scrollController.hasClients && _verses.isNotEmpty && _verseKeys[targetVerse]?.currentContext == null) {
+        final maxExt = _scrollController.position.maxScrollExtent;
+        if (maxExt > 0) {
+          final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
+          _scrollController.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
+          await Future.delayed(const Duration(milliseconds: 35));
+          if (!mounted) return;
+        }
+      }
+      for (int attempt = 0; attempt < 3; attempt++) {
         if (!mounted) break;
         final ctx = _verseKeys[targetVerse]?.currentContext;
         if (ctx != null) {
           await Scrollable.ensureVisible(
             ctx,
-            duration: (instant || widget.fromPlaylist) ? Duration.zero : const Duration(milliseconds: 180),
+            duration: (instant || widget.fromPlaylist) ? Duration.zero : const Duration(milliseconds: 160),
             alignment: 0.02,
           );
           break;
         }
-        if (_scrollController.hasClients && _verses.isNotEmpty) {
-          final maxExt = _scrollController.position.maxScrollExtent;
-          final avgPerVerse = maxExt / _verses.length;
-          int? nearestRendered;
-          int minDiff = 999999;
-          for (final entry in _verseKeys.entries) {
-            if (entry.value.currentContext != null) {
-              final d = (entry.key - targetVerse).abs();
-              if (d < minDiff) {
-                minDiff = d;
-                nearestRendered = entry.key;
-              }
-            }
-          }
-          if (nearestRendered != null && avgPerVerse > 0) {
-            final step = (targetVerse - nearestRendered) * avgPerVerse * 0.9;
-            final nextPx = (_scrollController.offset + step).clamp(0.0, maxExt);
-            _scrollController.jumpTo(nextPx);
-          } else {
-            final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
-            _scrollController.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
-          }
-        }
-        await Future.delayed(const Duration(milliseconds: 45));
+        await Future.delayed(const Duration(milliseconds: 40));
       }
-
       _isJumping = false;
       if (withBlink) _triggerVerseBlink(targetVerse);
     });
@@ -777,15 +755,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           final end = (start + chunkSize).clamp(0, pageVerses.length);
           final spans = <InlineSpan>[];
 
+          final firstVerseKey = (isCurrentPage && start < pageVerses.length)
+              ? _verseKeys[pageVerses[start].verseNumber]
+              : null;
           for (int i = start; i < end; i++) {
             final v = pageVerses[i];
-            if (isCurrentPage) {
-              spans.add(WidgetSpan(
-                alignment: PlaceholderAlignment.baseline,
-                baseline: TextBaseline.alphabetic,
-                child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
-              ));
-            }
             final isAudioThis = isCurrentPage &&
                 QuranAudioService.instance.isPlayerVisible.value &&
                 QuranAudioService.instance.currentSurahId.value == pageSurahObj.id &&
@@ -811,6 +785,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
           }
           return InkWell(
+            key: firstVerseKey,
             onLongPress: isCurrentPage
                 ? () {
                     if (start < pageVerses.length) {
@@ -1072,17 +1047,19 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 },
                 itemBuilder: (context, pageIdx) {
                   final pageSurahId = pageIdx + 1;
-                  return AnimatedBuilder(
-                    animation: _pageController,
-                    child: RepaintBoundary(
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: QuranAudioService.instance.currentVerse,
-                        builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
-                          valueListenable: QuranAudioService.instance.isPlaying,
-                          builder: (_, playing, __) => _buildSurahPageBody(pageSurahId, primary, defaultArabicColor, activeVerse, playing, isDark),
-                        ),
+                  final pageContent = RepaintBoundary(
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: QuranAudioService.instance.currentVerse,
+                      builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
+                        valueListenable: QuranAudioService.instance.isPlaying,
+                        builder: (_, playing, __) => _buildSurahPageBody(pageSurahId, primary, defaultArabicColor, activeVerse, playing, isDark),
                       ),
                     ),
+                  );
+                  if (widget.fromPlaylist) return pageContent;
+                  return AnimatedBuilder(
+                    animation: _pageController,
+                    child: pageContent,
                     builder: (context, child) {
                       double pageOffset = 0.0;
                       if (_pageController.hasClients && _pageController.position.haveDimensions) {
