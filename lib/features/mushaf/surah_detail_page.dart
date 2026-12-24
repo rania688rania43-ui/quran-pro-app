@@ -202,9 +202,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           await Scrollable.ensureVisible(
             ctx,
             duration: instant ? Duration.zero : const Duration(milliseconds: 220),
-            alignment: 0.18,
+            alignment: 0.02,
           );
           break;
+        }
         }
         if (_scrollController.hasClients && _verses.isNotEmpty) {
           final maxExt = _scrollController.position.maxScrollExtent;
@@ -1049,7 +1050,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   reverse: true,
                   pageSnapping: true,
                   allowImplicitScrolling: false,
-                  dragStartBehavior: DragStartBehavior.start,
+                  dragStartBehavior: DragStartBehavior.down,
                   physics: widget.fromPlaylist
                       ? const NeverScrollableScrollPhysics()
                       : const _SnappyCubePhysics(),
@@ -1220,9 +1221,11 @@ class _SnappyCubePhysics extends PageScrollPhysics {
   }
 
   @override
-  double? get dragStartDistanceMotionThreshold => 3.0;
+  double? get dragStartDistanceMotionThreshold => 14.0;
 
   @override
-  SpringDescription get spring => const SpringDescription(mass: 0.45, stiffness: 240.0, damping: 28.0);
-}
+  double get minFlingDistance => 12.0;
 
+  @override
+  SpringDescription get spring => const SpringDescription(mass: 0.4, stiffness: 320.0, damping: 32.0);
+}
