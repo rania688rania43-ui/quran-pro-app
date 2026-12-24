@@ -259,12 +259,14 @@ class QuranAudioService extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> _playAudioTrack(int trackSurahId, int trackVerseNumber) async {
-    await _player.setPlaybackRate(playbackSpeed.value);
     final localFile = await _localAudioFile(trackSurahId, trackVerseNumber);
     if (await localFile.exists() && await localFile.length() > 1000) {
       await _player.play(DeviceFileSource(localFile.path));
     } else {
       await _player.play(UrlSource(_buildAudioUrl(trackSurahId, trackVerseNumber)));
+    }
+    if (playbackSpeed.value != 1.0) {
+      await _player.setPlaybackRate(playbackSpeed.value);
     }
     isPlaying.value = true;
     if (!_playingBasmalahIntro) {
