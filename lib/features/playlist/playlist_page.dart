@@ -404,30 +404,34 @@ class _PlaylistPageState extends State<PlaylistPage> {
                           ]),
                           if (isChecked && !isFull)
                             Padding(
-                              padding: const EdgeInsets.only(left: 38, right: 8, bottom: 6, top: 2),
-                              child: Row(children: [
-                                Text('${AppLang.t('verses')}: ', style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
-                                _buildVerseStepperBox(
-                                  value: startV,
-                                  min: 1,
-                                  max: maxV,
-                                  brand: brand,
-                                  onChanged: (val) => setDlgState(() {
-                                    item['start'] = val;
-                                    if ((item['end'] as int) < val) item['end'] = val;
-                                  }),
-                                ),
-                                const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('-', style: TextStyle(fontWeight: FontWeight.bold))),
-                                _buildVerseStepperBox(
-                                  value: endV,
-                                  min: startV,
-                                  max: maxV,
-                                  brand: brand,
-                                  onChanged: (val) => setDlgState(() => item['end'] = val),
-                                ),
-                                const SizedBox(width: 6),
-                                Text('/$maxV', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                              ]),
+                              padding: const EdgeInsets.only(left: 10, right: 4, bottom: 6, top: 2),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(children: [
+                                  Text('${AppLang.t('verses')}: ', style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+                                  _buildVerseStepperBox(
+                                    value: startV,
+                                    min: 1,
+                                    max: maxV,
+                                    brand: brand,
+                                    onChanged: (val) => setDlgState(() {
+                                      item['start'] = val;
+                                      if ((item['end'] as int) < val) item['end'] = val;
+                                    }),
+                                  ),
+                                  const Padding(padding: EdgeInsets.symmetric(horizontal: 5), child: Text('-', style: TextStyle(fontWeight: FontWeight.bold))),
+                                  _buildVerseStepperBox(
+                                    value: endV,
+                                    min: startV,
+                                    max: maxV,
+                                    brand: brand,
+                                    onChanged: (val) => setDlgState(() => item['end'] = val),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text('/$maxV', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                                ]),
+                              ),
                             ),
                         ]),
                       );
