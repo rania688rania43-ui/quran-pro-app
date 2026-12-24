@@ -206,7 +206,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           );
           break;
         }
-        }
         if (_scrollController.hasClients && _verses.isNotEmpty) {
           final maxExt = _scrollController.position.maxScrollExtent;
           int? nearestRendered;
