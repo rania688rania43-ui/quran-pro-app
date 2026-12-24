@@ -779,6 +779,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
           for (int i = start; i < end; i++) {
             final v = pageVerses[i];
+            if (isCurrentPage) {
+              spans.add(WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
+              ));
+            }
             final isAudioThis = isCurrentPage &&
                 QuranAudioService.instance.isPlayerVisible.value &&
                 QuranAudioService.instance.currentSurahId.value == pageSurahObj.id &&
@@ -803,19 +810,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             }
             spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
           }
-          GlobalKey? blockKey;
-          if (isCurrentPage && start < pageVerses.length) {
-            final startV = pageVerses[start].verseNumber;
-            final endV = pageVerses[end - 1].verseNumber;
-            final trackV = (QuranAudioService.instance.isPlayerVisible.value &&
-                    QuranAudioService.instance.currentSurahId.value == pageSurahObj.id)
-                ? activeVerse
-                : _focusedVerseNotifier.value;
-            final targetKeyVerse = (trackV >= startV && trackV <= endV) ? trackV : startV;
-            blockKey = _verseKeys[targetKeyVerse];
-          }
           return InkWell(
-            key: blockKey,
             onLongPress: isCurrentPage
                 ? () {
                     if (start < pageVerses.length) {
