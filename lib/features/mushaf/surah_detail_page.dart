@@ -58,6 +58,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   int? _blinkVerseNumber;
   bool _blinkOn = false;
   bool _isJumping = false;
+  bool _isProgrammaticPageJump = false;
   double _lastScrollPixels = 0.0;
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
@@ -322,7 +323,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       _isLoading = false;
     });
     if (_pageController.hasClients && _pageController.page?.round() != targetSurah.id - 1) {
+      final wasProg = _isProgrammaticPageJump;
+      _isProgrammaticPageJump = true;
       _pageController.jumpToPage(targetSurah.id - 1);
+      await Future.delayed(const Duration(milliseconds: 60));
+      _isProgrammaticPageJump = wasProg;
+      if (!mounted) return;
     }
     if (shouldJump) {
       if (effectiveTarget > 1) {
@@ -333,6 +339,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     } else {
       _isJumping = false;
     }
+
   }
 
   Future<void> _onAudioSurahChanged() async {
@@ -348,20 +355,22 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         orElse: () => Surah(id: newSurahId, nameArabic: '', nameLatin: 'Surah $newSurahId', translationId: '', revelationPlace: 'Mekah', totalVerses: 286),
       );
       final targetV = QuranAudioService.instance.currentVerse.value;
+      _isProgrammaticPageJump = true;
       await _loadVerses(nextSurah, targetVerse: targetV, shouldJump: false);
       if (!mounted) return;
       if (_pageController.hasClients && _pageController.position.haveDimensions) {
         _pageController.jumpToPage((newSurahId - 1).clamp(0, 113));
       }
-      setState(() => _focusedVerseNotifier.value = targetV);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        if (targetV > 1) {
-          _jumpToFocusedVerse(withBlink: false);
-        } else {
-          _jumpToTopOfSurah();
-        }
-      });
+      _focusedVerseNotifier.value = targetV;
+      setState(() {});
+      await Future.delayed(const Duration(milliseconds: 90));
+      _isProgrammaticPageJump = false;
+      if (!mounted) return;
+      if (targetV > 1) {
+        _jumpToFocusedVerse(withBlink: false, instant: true);
+      } else {
+        _jumpToTopOfSurah();
+      }
     }
   }
 
@@ -1032,10 +1041,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                       _isSurahRollingNotifier.value = false;
                       if (_isPageMode) setState(() {});
                     });
-                  } else if (sn is ScrollEndNotification && _pageController.hasClients && _pageController.position.haveDimensions) {
+                  } else if (sn is ScrollEndNotification &&
+                      !_isProgrammaticPageJump &&
+                      _pageController.hasClients &&
+                      _pageController.position.haveDimensions) {
                     final p = _pageController.page!;
                     if ((p - p.round()).abs() < 0.01) _commitSurah(p.round());
                   }
+
                   return false;
                 },
                 child: PageView.builder(
