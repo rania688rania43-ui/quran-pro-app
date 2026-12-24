@@ -360,21 +360,20 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         orElse: () => Surah(id: newSurahId, nameArabic: '', nameLatin: 'Surah $newSurahId', translationId: '', revelationPlace: 'Mekah', totalVerses: 286),
       );
       final targetV = QuranAudioService.instance.currentVerse.value;
+      await _loadVerses(nextSurah, targetVerse: targetV, shouldJump: false);
+      if (!mounted) return;
       if (_pageController.hasClients && _pageController.position.haveDimensions) {
         _pageController.jumpToPage((newSurahId - 1).clamp(0, 113));
       }
-      await _loadVerses(nextSurah, targetVerse: targetV, shouldJump: true);
-      if (mounted) {
-        _focusedVerseNotifier.value = targetV;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          if (targetV > 1) {
-            _jumpToFocusedVerse(withBlink: false);
-          } else {
-            _jumpToTopOfSurah();
-          }
-        });
-      }
+      _focusedVerseNotifier.value = targetV;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (targetV > 1) {
+          _jumpToFocusedVerse(withBlink: false);
+        } else {
+          _jumpToTopOfSurah();
+        }
+      });
     }
   }
 
@@ -809,10 +808,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           }
           GlobalKey? blockKey;
           if (isCurrentPage && start < pageVerses.length) {
-            final focusedV = _focusedVerseNotifier.value;
             final startV = pageVerses[start].verseNumber;
             final endV = pageVerses[end - 1].verseNumber;
-            final targetKeyVerse = (focusedV >= startV && focusedV <= endV) ? focusedV : startV;
+            final trackV = (QuranAudioService.instance.isPlayerVisible.value &&
+                    QuranAudioService.instance.currentSurahId.value == pageSurahObj.id)
+                ? activeVerse
+                : _focusedVerseNotifier.value;
+            final targetKeyVerse = (trackV >= startV && trackV <= endV) ? trackV : startV;
             blockKey = _verseKeys[targetKeyVerse];
           }
           return InkWell(
