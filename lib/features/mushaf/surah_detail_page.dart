@@ -197,11 +197,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         if (maxExt > 0) {
           final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
           _scrollController.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
-          await Future.delayed(const Duration(milliseconds: 35));
+          await Future.delayed(const Duration(milliseconds: 45));
           if (!mounted) return;
         }
       }
-      for (int attempt = 0; attempt < 3; attempt++) {
+      for (int attempt = 0; attempt < 10; attempt++) {
         if (!mounted) break;
         final ctx = _verseKeys[targetVerse]?.currentContext;
         if (ctx != null) {
@@ -212,7 +212,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           );
           break;
         }
-        await Future.delayed(const Duration(milliseconds: 40));
+        if (_scrollController.hasClients && _verses.isNotEmpty) {
+          final maxExt = _scrollController.position.maxScrollExtent;
+          final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
+          _scrollController.jumpTo((ratio * maxExt).clamp(0.0, maxExt));
+        }
+        await Future.delayed(const Duration(milliseconds: 45));
       }
       _isJumping = false;
       if (withBlink) _triggerVerseBlink(targetVerse);
@@ -755,18 +760,17 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           final end = (start + chunkSize).clamp(0, pageVerses.length);
           final spans = <InlineSpan>[];
 
-          GlobalKey? blockKey;
-          if (isCurrentPage && start < pageVerses.length) {
-            final startV = pageVerses[start].verseNumber;
-            final endV = pageVerses[end - 1].verseNumber;
-            final focusV = _focusedVerseNotifier.value;
-            final targetKeyV = (activeVerse >= startV && activeVerse <= endV)
-                ? activeVerse
-                : ((focusV >= startV && focusV <= endV) ? focusV : startV);
-            blockKey = _verseKeys[targetKeyV];
-          }
           for (int i = start; i < end; i++) {
             final v = pageVerses[i];
+            if (isCurrentPage) {
+              spans.add(WidgetSpan(
+                child: SizedBox(
+                  key: _verseKeys[v.verseNumber],
+                  width: 0,
+                  height: 0,
+                ),
+              ));
+            }
             final isAudioThis = isCurrentPage &&
                 QuranAudioService.instance.isPlayerVisible.value &&
                 QuranAudioService.instance.currentSurahId.value == pageSurahObj.id &&
@@ -792,7 +796,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
           }
           return InkWell(
-            key: blockKey,
             onLongPress: isCurrentPage
                 ? () {
                     if (start < pageVerses.length) {
