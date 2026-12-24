@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/localization/app_lang.dart';
@@ -403,12 +404,29 @@ class _PlaylistPageState extends State<PlaylistPage> {
                           ]),
                           if (isChecked && !isFull)
                             Padding(
-                              padding: const EdgeInsets.only(left: 38, right: 8, bottom: 4),
+                              padding: const EdgeInsets.only(left: 38, right: 8, bottom: 6, top: 2),
                               child: Row(children: [
                                 Text('${AppLang.t('verses')}: ', style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
-                                DropdownButton<int>(isDense: true, value: startV, items: List.generate(maxV, (i) => i + 1).map((v) => DropdownMenuItem(value: v, child: Text('$v', style: const TextStyle(fontSize: 12)))).toList(), onChanged: (v) => setDlgState(() { item['start'] = v ?? 1; if ((item['end'] as int) < (v ?? 1)) item['end'] = v ?? 1; })),
-                                const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('-')),
-                                DropdownButton<int>(isDense: true, value: endV, items: List.generate(maxV - startV + 1, (i) => startV + i).map((v) => DropdownMenuItem(value: v, child: Text('$v', style: const TextStyle(fontSize: 12)))).toList(), onChanged: (v) => setDlgState(() => item['end'] = v ?? maxV)),
+                                _buildVerseStepperBox(
+                                  value: startV,
+                                  min: 1,
+                                  max: maxV,
+                                  brand: brand,
+                                  onChanged: (val) => setDlgState(() {
+                                    item['start'] = val;
+                                    if ((item['end'] as int) < val) item['end'] = val;
+                                  }),
+                                ),
+                                const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('-', style: TextStyle(fontWeight: FontWeight.bold))),
+                                _buildVerseStepperBox(
+                                  value: endV,
+                                  min: startV,
+                                  max: maxV,
+                                  brand: brand,
+                                  onChanged: (val) => setDlgState(() => item['end'] = val),
+                                ),
+                                const SizedBox(width: 6),
+                                Text('/$maxV', style: const TextStyle(fontSize: 11, color: Colors.grey)),
                               ]),
                             ),
                         ]),
@@ -446,6 +464,67 @@ class _PlaylistPageState extends State<PlaylistPage> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildVerseStepperBox({
+    required int value,
+    required int min,
+    required int max,
+    required Color brand,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Container(
+      height: 30,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: brand.withOpacity(0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: value > min ? () => onChanged((value - 1).clamp(min, max)) : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Icon(Icons.remove_rounded, size: 15, color: value > min ? brand : Colors.grey),
+            ),
+          ),
+          SizedBox(
+            width: 38,
+            child: TextFormField(
+              key: ValueKey('verse_${min}_${max}_$value'),
+              initialValue: '$value',
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              decoration: const InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+              ),
+              onChanged: (txt) {
+                final parsed = int.tryParse(txt);
+                if (parsed != null && parsed >= min && parsed <= max) {
+                  onChanged(parsed);
+                }
+              },
+              onFieldSubmitted: (txt) {
+                final parsed = int.tryParse(txt) ?? value;
+                onChanged(parsed.clamp(min, max));
+              },
+            ),
+          ),
+          InkWell(
+            onTap: value < max ? () => onChanged((value + 1).clamp(min, max)) : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Icon(Icons.add_rounded, size: 15, color: value < max ? brand : Colors.grey),
+            ),
+          ),
+        ],
       ),
     );
   }
