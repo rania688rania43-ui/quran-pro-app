@@ -359,7 +359,15 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         (s) => s.id == newSurahId,
         orElse: () => Surah(id: newSurahId, nameArabic: '', nameLatin: 'Surah $newSurahId', translationId: '', revelationPlace: 'Mekah', totalVerses: 286),
       );
-      await _loadVerses(nextSurah, targetVerse: QuranAudioService.instance.currentVerse.value);
+      final targetV = QuranAudioService.instance.currentVerse.value;
+      if (_pageController.hasClients && _pageController.position.haveDimensions) {
+        _pageController.jumpToPage((newSurahId - 1).clamp(0, 113));
+      }
+      await _loadVerses(nextSurah, targetVerse: targetV, shouldJump: true);
+      if (mounted && targetV > 1) {
+        _focusedVerseNotifier.value = targetV;
+        _jumpToFocusedVerse(withBlink: false);
+      }
     }
   }
 
@@ -1010,6 +1018,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             child: Listener(
               onPointerDown: (_) {
                 if (_pageController.hasClients && _pageController.position.haveDimensions) {
+                  _pageController.position.hold(() {});
                   final p = _pageController.page ?? _pageController.initialPage.toDouble();
                   final settled = p.round().clamp(0, 113);
                   if ((p - settled).abs() > 0.001) {
@@ -1024,7 +1033,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   if (sn is ScrollUpdateNotification) {
                     _isSurahRollingNotifier.value = true;
                     _surahPillHideTimer?.cancel();
-                    _surahPillHideTimer = Timer(const Duration(milliseconds: 300), () {
+                    _surahPillHideTimer = Timer(const Duration(milliseconds: 80), () {
                       if (!mounted) return;
                       _isSurahRollingNotifier.value = false;
                       if (_isPageMode) setState(() {});
