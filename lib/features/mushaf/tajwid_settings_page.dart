@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import '../../core/utils/tajwid_helper.dart';
@@ -11,6 +12,7 @@ class TajwidSettingsPage extends StatefulWidget {
 
 class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
   final AudioPlayer _samplePlayer = AudioPlayer();
+  StreamSubscription<void>? _completeSub;
   String? _playingKey;
 
   static const List<Map<String, dynamic>> _rules = [
@@ -93,7 +95,7 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
     TajwidHelper.loadRulePrefs().then((_) {
       if (mounted) setState(() {});
     });
-    _samplePlayer.onPlayerComplete.listen((_) {
+    _completeSub = _samplePlayer.onPlayerComplete.listen((_) {
       if (mounted) setState(() => _playingKey = null);
     });
   }
@@ -101,18 +103,23 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
   Future<void> _playSample(String key, int globalAyah) async {
     if (_playingKey == key) {
       await _samplePlayer.stop();
-      setState(() => _playingKey = null);
+      if (mounted) setState(() => _playingKey = null);
       return;
     }
     await _samplePlayer.stop();
-    setState(() => _playingKey = key);
+    if (mounted) setState(() => _playingKey = key);
     final dot = String.fromCharCode(46);
     final host = 'cdn${dot}islamic${dot}network';
-    await _samplePlayer.play(UrlSource('https://$host/quran/audio/128/ar.alafasy/$globalAyah.mp3'));
+    try {
+      await _samplePlayer.play(UrlSource('https://$host/quran/audio/128/ar.alafasy/$globalAyah.mp3'));
+    } catch (_) {
+      if (mounted) setState(() => _playingKey = null);
+    }
   }
 
   @override
   void dispose() {
+    _completeSub?.cancel();
     _samplePlayer.dispose();
     super.dispose();
   }
@@ -154,7 +161,7 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
                         activeTrackColor: Colors.black26,
                         onChanged: (val) async {
                           await TajwidHelper.setRuleEnabled(key, val);
-                          setState(() {});
+                          if (mounted) setState(() {});
                         },
                       ),
                     ],
