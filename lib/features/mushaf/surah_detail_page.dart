@@ -337,7 +337,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     _blinkOn = false;
     _lastScrollPixels = 0.0;
     _lastScrollTime = DateTime.now();
-    _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
+    if (_focusedVerseNotifier.value > 1 || !_savedFocusedVerses.containsKey(_currentSurah.id)) {
+      _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
+    }
 
     final surah = (id >= 1 && id <= _allSurahs.length) ? _allSurahs[id - 1] : _currentSurah;
     final cached = _globalVersesCache[id];
@@ -1137,9 +1139,26 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             onPressed: () async {
               final nextMode = !_isPageMode;
               final audio = QuranAudioService.instance;
+              int visibleNow = _focusedVerseNotifier.value;
+              double bestTop = double.infinity;
+              for (final entry in _verseKeys.entries) {
+                final ctx = entry.value.currentContext;
+                if (ctx != null) {
+                  final box = ctx.findRenderObject() as RenderBox?;
+                  if (box != null && box.hasSize) {
+                    final dy = box.localToGlobal(Offset.zero).dy;
+                    if (dy >= 48 && dy < bestTop) {
+                      bestTop = dy;
+                      visibleNow = entry.key;
+                    }
+                  }
+                }
+              }
+              final savedVal = _savedFocusedVerses[_currentSurah.id] ?? 1;
+              final candidate = visibleNow > 1 ? visibleNow : savedVal;
               final lockedVerse = (audio.isPlayerVisible.value && audio.currentSurahId.value == _currentSurah.id)
                   ? audio.currentVerse.value
-                  : _focusedVerseNotifier.value;
+                  : candidate;
               _focusedVerseNotifier.value = lockedVerse;
               _savedFocusedVerses[_currentSurah.id] = lockedVerse;
               setState(() => _isPageMode = nextMode);
