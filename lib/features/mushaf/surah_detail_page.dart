@@ -1153,12 +1153,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   },
                   itemBuilder: (context, pageIdx) {
                     final pageSurahId = pageIdx + 1;
-                    return RepaintBoundary(
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: QuranAudioService.instance.currentVerse,
-                        builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
-                          valueListenable: QuranAudioService.instance.isPlaying,
-                          builder: (_, playing, __) => _buildSurahPageBody(pageSurahId, primary, defaultArabicColor, activeVerse, playing, isDark),
+                    return _KeepAliveSurahPage(
+                      child: RepaintBoundary(
+                        child: ValueListenableBuilder<int>(
+                          valueListenable: QuranAudioService.instance.currentVerse,
+                          builder: (_, activeVerse, __) => ValueListenableBuilder<bool>(
+                            valueListenable: QuranAudioService.instance.isPlaying,
+                            builder: (_, playing, __) => _buildSurahPageBody(pageSurahId, primary, defaultArabicColor, activeVerse, playing, isDark),
+                          ),
                         ),
                       ),
                     );
@@ -1244,5 +1246,24 @@ class _MushafPagePhysics extends PageScrollPhysics {
 
   @override
   SpringDescription get spring => const SpringDescription(mass: 0.3, stiffness: 520.0, damping: 40.0);
+}
+class _KeepAliveSurahPage extends StatefulWidget {
+  final Widget child;
+  const _KeepAliveSurahPage({required this.child});
+
+  @override
+  State<_KeepAliveSurahPage> createState() => _KeepAliveSurahPageState();
+}
+
+class _KeepAliveSurahPageState extends State<_KeepAliveSurahPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
 }
 
