@@ -98,7 +98,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   ScrollController _controllerForSurah(int sId) {
     return _pageScrollControllers.putIfAbsent(sId, () {
       final ctrl = ScrollController(initialScrollOffset: _savedScrollOffsets[sId] ?? 0.0);
-      ctrl.addListener(_trackVisibleVerse);
+      ctrl.addListener(() {
+        if (sId == _currentSurah.id) _trackVisibleVerse();
+      });
       return ctrl;
     });
   }
@@ -1165,6 +1167,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             onPressed: () async {
               final nextMode = !_isPageMode;
               final audio = QuranAudioService.instance;
+              final activeId = _currentSurah.id;
               int visibleNow = _focusedVerseNotifier.value;
               double bestTop = double.infinity;
               for (final entry in _verseKeys.entries) {
@@ -1180,16 +1183,24 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   }
                 }
               }
-              final savedVal = _savedFocusedVerses[_currentSurah.id] ?? 1;
+              final savedVal = _savedFocusedVerses[activeId] ?? 1;
               final candidate = visibleNow > 1 ? visibleNow : savedVal;
-              final lockedVerse = (audio.isPlayerVisible.value && audio.currentSurahId.value == _currentSurah.id)
+              final lockedVerse = (audio.isPlayerVisible.value && audio.currentSurahId.value == activeId)
                   ? audio.currentVerse.value
                   : candidate;
+              _isJumping = false;
+              _savedFocusedVerses.clear();
+              _savedScrollOffsets.clear();
+              for (final entry in _pageScrollControllers.entries) {
+                if (entry.key != activeId && entry.value.hasClients) {
+                  entry.value.jumpTo(0.0);
+                }
+              }
+              _savedFocusedVerses[activeId] = lockedVerse;
               _focusedVerseNotifier.value = lockedVerse;
-              _savedFocusedVerses[_currentSurah.id] = lockedVerse;
               setState(() => _isPageMode = nextMode);
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) {
+                if (mounted && _currentSurah.id == activeId) {
                   _focusedVerseNotifier.value = lockedVerse;
                   _jumpToFocusedVerse(withBlink: false);
                 }
