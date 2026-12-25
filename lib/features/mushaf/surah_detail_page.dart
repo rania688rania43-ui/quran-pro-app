@@ -204,7 +204,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       final ctrl = _controllerForSurah(targetSurahId);
       final topTarget = MediaQuery.of(context).padding.top + kToolbarHeight + 10.0;
 
-      for (int attempt = 0; attempt < 12; attempt++) {
+      for (int attempt = 0; attempt < 16; attempt++) {
         if (!mounted || _currentSurah.id != targetSurahId) break;
         final ctx = _verseKeys[targetVerse]?.currentContext;
         if (ctx != null) {
@@ -220,6 +220,29 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             ctrl.jumpTo(nextPx);
             await Future.delayed(const Duration(milliseconds: 24));
             continue;
+          }
+        }
+        if (ctrl.hasClients && _verses.isNotEmpty) {
+          final minExt = ctrl.position.minScrollExtent;
+          final maxExt = ctrl.position.maxScrollExtent;
+          final span = maxExt - minExt;
+          if (span > 0) {
+            int? nearestRendered;
+            for (final k in _verseKeys.keys) {
+              if (_verseKeys[k]?.currentContext != null) {
+                nearestRendered = k;
+                break;
+              }
+            }
+            if (nearestRendered != null && (targetVerse - nearestRendered).abs() <= 5) {
+              final dir = targetVerse > nearestRendered ? 1.0 : -1.0;
+              final nextPx = (ctrl.offset + dir * 280.0).clamp(minExt, maxExt);
+              if ((nextPx - ctrl.offset).abs() <= 1.0) break;
+              ctrl.jumpTo(nextPx);
+            } else {
+              final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
+              ctrl.jumpTo((minExt + ratio * span).clamp(minExt, maxExt));
+            }
           }
         }
         await Future.delayed(const Duration(milliseconds: 30));
@@ -779,19 +802,29 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         final rawSpans = _getCachedTajwidSpans(pageSurahObj.id, v, baseStyle, isDark);
         if (hlColor == null) {
           spans.addAll(rawSpans);
+          spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
         } else {
+          final hlPaint = Paint()..color = hlColor;
           for (final sp in rawSpans) {
             if (sp is TextSpan) {
               spans.add(TextSpan(
                 text: sp.text,
-                style: (sp.style ?? baseStyle).copyWith(backgroundColor: hlColor),
+                style: (sp.style ?? baseStyle).copyWith(background: hlPaint),
               ));
             } else {
               spans.add(sp);
             }
           }
+          final endOrn = _buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize);
+          if (endOrn is TextSpan) {
+            spans.add(TextSpan(
+              text: endOrn.text,
+              style: endOrn.style?.copyWith(background: hlPaint),
+            ));
+          } else {
+            spans.add(endOrn);
+          }
         }
-        spans.add(_buildAyahEndOrnament(v.verseNumber, defaultArabicColor, _arabicFontSize));
       }
       return InkWell(
         key: (isCurrentPage && attachBlockKey && start < pageVerses.length)
@@ -920,7 +953,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         final isBookmarked = _bookmarks.contains('${pageSurahObj.id}:${verse.verseNumber}');
         final isLastRead = _lastReadSurahId == pageSurahObj.id && _lastReadVerseNum == verse.verseNumber;
         final isBlinking = isCurrentPage && _blinkVerseNumber == verse.verseNumber && _blinkOn;
-        final altBg = verse.verseNumber.isEven ? (isDark ? Colors.white.withOpacity(0.03) : const Color(0xFFF2ECE0)) : Colors.transparent;
+        final isPlayerActive = QuranAudioService.instance.isPlayerVisible.value;
+        final altBg = isPlayerActive
+            ? Colors.transparent
+            : (verse.verseNumber.isEven ? (isDark ? Colors.white.withOpacity(0.03) : const Color(0xFFF2ECE0)) : Colors.transparent);
         final rowBg = isBlinking ? primary.withOpacity(0.25) : (isThisVerseActive ? primary.withOpacity(0.16) : altBg);
 
         return InkWell(
