@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -119,14 +120,19 @@ class _PlaylistPageState extends State<PlaylistPage> {
     )).toList();
     if (segs.isEmpty) return;
     final safeIdx = startIndex.clamp(0, segs.length - 1);
-    await QuranAudioService.instance.playPlaylistQueue(
+    final firstSeg = segs[safeIdx];
+    final audio = QuranAudioService.instance;
+    audio.currentSurahId.value = firstSeg.surahId;
+    audio.currentVerse.value = firstSeg.startVerse;
+    audio.isPlayerVisible.value = true;
+    unawaited(audio.playPlaylistQueue(
       segs,
       playlistTitle: pl['title'] as String?,
       startIndex: safeIdx,
-    );
+    ));
     if (mounted) setState(() {});
     if (openReader && mounted) {
-      await _openSurahReader(segs[safeIdx].surahId, segs[safeIdx].startVerse);
+      await _openSurahReader(firstSeg.surahId, firstSeg.startVerse);
     }
   }
 
