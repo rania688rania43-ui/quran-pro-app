@@ -88,6 +88,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   bool _blinkOn = false;
   bool _isJumping = false;
   bool _isProgrammaticPageJump = false;
+  bool _isPageSwiping = false;
   int _playlistAnchorVerse = 1;
   double _lastScrollPixels = 0.0;
   DateTime _lastScrollTime = DateTime.now();
@@ -164,7 +165,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     }
   }
   void _trackVisibleVerse() {
-    if (_isJumping || _verses.isEmpty || !_scrollController.hasClients) return;
+    if (_isJumping || _isPageSwiping || _verses.isEmpty || !_scrollController.hasClients) return;
     final pos = _scrollController.position;
     final totalSpan = pos.maxScrollExtent - pos.minScrollExtent;
     if (totalSpan <= 0) return;
@@ -344,6 +345,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   // Dipanggil setelah geseran benar-benar berhenti di satu surah
   void _commitSurah(int index) {
     final id = index + 1;
+    _isPageSwiping = false;
     if (id == _currentSurah.id || _allSurahs.isEmpty) return;
 
     _loadRequest++;
@@ -352,9 +354,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     _blinkOn = false;
     _lastScrollPixels = 0.0;
     _lastScrollTime = DateTime.now();
-    if (_focusedVerseNotifier.value > 1 || !_savedFocusedVerses.containsKey(_currentSurah.id)) {
-      _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
-    }
 
     final surah = (id >= 1 && id <= _allSurahs.length) ? _allSurahs[id - 1] : _currentSurah;
     final cached = _globalVersesCache[id];
@@ -1266,12 +1265,22 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   return false;
                 }
                 if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
-                if (sn is ScrollEndNotification &&
+                if (sn is ScrollStartNotification) {
+                  _isPageSwiping = true;
+                  if (_scrollController.positions.length == 1) {
+                    _savedScrollOffsets[_currentSurah.id] = _scrollController.offset;
+                  }
+                  _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
+                } else if (sn is ScrollEndNotification &&
                     !_isProgrammaticPageJump &&
                     _pageController.hasClients &&
                     _pageController.position.haveDimensions) {
                   final p = _pageController.page!;
-                  if ((p - p.round()).abs() < 0.01) _commitSurah(p.round());
+                  if ((p - p.round()).abs() < 0.01) {
+                    _commitSurah(p.round());
+                  } else {
+                    _isPageSwiping = false;
+                  }
                 }
 
                 return false;
@@ -1292,12 +1301,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     final landedId = pageIdx + 1;
                     _rollingSurahNotifier.value = landedId;
                     if (landedId != _currentSurah.id) {
-                      if (_scrollController.positions.length == 1) {
-                        _savedScrollOffsets[_currentSurah.id] = _scrollController.offset;
-                      }
-                      if (_focusedVerseNotifier.value > 1 || !_savedFocusedVerses.containsKey(_currentSurah.id)) {
-                        _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
-                      }
                       _focusedVerseNotifier.value = _savedFocusedVerses[landedId] ?? 1;
                     }
                   },
