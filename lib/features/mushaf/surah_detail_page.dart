@@ -346,9 +346,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     _ensureAllQuranInMemory();
     final prefs = await SharedPreferences.getInstance();
     if (!mounted || request != _loadRequest) return;
-    _verseKeys.clear();
-    for (final v in verses) {
-      _verseKeys[v.verseNumber] = GlobalKey();
+    for (final v in cached ?? <Verse>[]) {
+      _keyForVerse(id, v.verseNumber);
     }
 
     final audioPlayingSameSurah = QuranAudioService.instance.isPlayerVisible.value &&
