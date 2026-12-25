@@ -32,11 +32,38 @@ class SurahDetailPage extends StatefulWidget {
 }
 
 class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingObserver {
+  static List<Surah> _globalAllSurahs = [];
+  static final Map<int, List<Verse>> _globalVersesCache = {};
+  static final Map<String, List<InlineSpan>> _globalTajwidCache = {};
+  static bool _isPreloadingAll = false;
+
+  static Future<void> _ensureAllQuranInMemory() async {
+    if (_globalVersesCache.length >= 114 || _isPreloadingAll) return;
+    _isPreloadingAll = true;
+    try {
+      if (_globalAllSurahs.isEmpty) {
+        _globalAllSurahs = await DatabaseHelper.instance.getAllSurahs();
+      }
+      for (int batchStart = 1; batchStart <= 114; batchStart += 16) {
+        final batchEnd = (batchStart + 15).clamp(1, 114);
+        final futures = <Future<void>>[];
+        for (int sId = batchStart; sId <= batchEnd; sId++) {
+          if (!_globalVersesCache.containsKey(sId)) {
+            futures.add(DatabaseHelper.instance.getVersesBySurah(sId).then((v) {
+              _globalVersesCache[sId] = v;
+            }));
+          }
+        }
+        await Future.wait(futures);
+      }
+    } finally {
+      _isPreloadingAll = false;
+    }
+  }
+
   late Surah _currentSurah;
-  List<Surah> _allSurahs = [];
+  List<Surah> get _allSurahs => _globalAllSurahs;
   List<Verse> _verses = [];
-  final Map<int, List<Verse>> _versesCache = {};
-  final Map<String, List<InlineSpan>> _tajwidSpansCache = {};
   final Map<int, double> _savedScrollOffsets = {};
   final Map<int, int> _savedFocusedVerses = {};
   late PageController _pageController;
@@ -113,30 +140,31 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
   void _onAppLanguageChanged() {
     if (mounted && !_isDownloadingLang) {
-      _versesCache.clear();
+      _globalVersesCache.clear();
+      _ensureAllQuranInMemory();
       _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false, showLoader: false);
     }
   }
   void _trackVisibleVerse() {
-    if (_isJumping || _verses.isEmpty || !_scrollController.hasClients) return;
+    if (_isJumping || _isSurahRollingNotifier.value || _verses.isEmpty || !_scrollController.hasClients) return;
     final pos = _scrollController.position;
     final totalSpan = pos.maxScrollExtent - pos.minScrollExtent;
     if (totalSpan <= 0) return;
 
     final now = DateTime.now();
     final dtMs = now.difference(_lastScrollTime).inMilliseconds;
-    if (dtMs < 60) return;
+    if (dtMs < 80) return;
 
     final deltaPx = (pos.pixels - _lastScrollPixels).abs();
     _lastScrollPixels = pos.pixels;
     _lastScrollTime = now;
 
-    if ((deltaPx / dtMs) > 0.55) {
+    if ((deltaPx / dtMs) > 0.65) {
       if (!_isFastScrollingNotifier.value) {
         _isFastScrollingNotifier.value = true;
       }
       _fastScrollHideTimer?.cancel();
-      _fastScrollHideTimer = Timer(const Duration(milliseconds: 650), () {
+      _fastScrollHideTimer = Timer(const Duration(milliseconds: 600), () {
         if (mounted) {
           _isFastScrollingNotifier.value = false;
         }
@@ -148,27 +176,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       return;
     }
 
-    int? visibleVerse;
-    double bestTop = double.infinity;
-    for (final entry in _verseKeys.entries) {
-      final ctx = entry.value.currentContext;
-      if (ctx != null) {
-        final box = ctx.findRenderObject() as RenderBox?;
-        if (box != null && box.hasSize) {
-          final dy = box.localToGlobal(Offset.zero).dy;
-          if (dy >= 40 && dy < bestTop) {
-            bestTop = dy;
-            visibleVerse = entry.key;
-          }
-        }
-      }
-    }
-
-    if (visibleVerse == null) {
-      final ratio = ((pos.pixels - pos.minScrollExtent) / totalSpan).clamp(0.0, 1.0);
-      final estIdx = (ratio * (_verses.length - 1)).round().clamp(0, _verses.length - 1);
-      visibleVerse = _verses[estIdx].verseNumber;
-    }
+    final ratio = ((pos.pixels - pos.minScrollExtent) / totalSpan).clamp(0.0, 1.0);
+    final estIdx = (ratio * (_verses.length - 1)).round().clamp(0, _verses.length - 1);
+    final visibleVerse = _verses[estIdx].verseNumber;
 
     if (_focusedVerseNotifier.value != visibleVerse) {
       _focusedVerseNotifier.value = visibleVerse;
@@ -266,13 +276,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   }
 
   Future<void> _prefetchSurah(int sId) async {
-    if (sId < 1 || sId > 114 || _versesCache.containsKey(sId)) return;
+    if (sId < 1 || sId > 114 || _globalVersesCache.containsKey(sId)) return;
     final list = await DatabaseHelper.instance.getVersesBySurah(sId);
-    if (mounted) {
-      setState(() => _versesCache[sId] = list);
-    } else {
-      _versesCache[sId] = list;
-    }
+    _globalVersesCache[sId] = list;
   }
 
   int _loadRequest = 0;
@@ -282,11 +288,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     final id = index + 1;
     if (id == _currentSurah.id || _allSurahs.isEmpty) return;
 
-    _loadRequest++; // batalkan load lama
+    _loadRequest++;
     _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
 
-    final surah = _allSurahs.firstWhere((s) => s.id == id, orElse: () => _currentSurah);
-    final cached = _versesCache[id];
+    final surah = (id >= 1 && id <= _allSurahs.length) ? _allSurahs[id - 1] : _currentSurah;
+    final cached = _globalVersesCache[id];
     final verse = _savedFocusedVerses[id] ?? 1;
 
     _verseKeys.clear();
@@ -303,24 +309,22 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
     if (cached == null) {
       _loadVerses(surah, targetVerse: verse, shouldJump: verse > 1, showLoader: false);
-    } else {
-      _prefetchSurah(id - 1);
-      _prefetchSurah(id + 1);
     }
   }
 
   Future<void> _loadVerses(Surah targetSurah, {int targetVerse = 1, bool shouldJump = true, bool showLoader = true}) async {
     final request = ++_loadRequest;
-    final cached = _versesCache[targetSurah.id];
+    final cached = _globalVersesCache[targetSurah.id];
     if (showLoader && cached == null) {
       _isJumping = true;
       setState(() => _isLoading = true);
     }
-    if (_allSurahs.isEmpty) _allSurahs = await DatabaseHelper.instance.getAllSurahs();
+    if (_globalAllSurahs.isEmpty) {
+      _globalAllSurahs = await DatabaseHelper.instance.getAllSurahs();
+    }
     final verses = cached ?? await DatabaseHelper.instance.getVersesBySurah(targetSurah.id);
-    _versesCache[targetSurah.id] = verses;
-    _prefetchSurah(targetSurah.id - 1);
-    _prefetchSurah(targetSurah.id + 1);
+    _globalVersesCache[targetSurah.id] = verses;
+    _ensureAllQuranInMemory();
     final prefs = await SharedPreferences.getInstance();
     if (!mounted || request != _loadRequest) return;
     _verseKeys.clear();
@@ -578,7 +582,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     if (rootNav.mounted && rootNav.canPop()) rootNav.pop();
                   }
                   if (mounted) {
-                    _versesCache.clear();
+                    _globalVersesCache.clear();
                     await _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false, showLoader: false);
                   }
                 },
@@ -628,9 +632,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       showLatin: _showLatin,
       showTranslation: _showTranslation,
       isPageMode: _isPageMode,
-      onFontSizeChanged: (val) => setState(() { _tajwidSpansCache.clear(); _arabicFontSize = val; }),
-      onRasmChanged: (val) => setState(() { _tajwidSpansCache.clear(); _rasmType = val; }),
-      onTajwidChanged: (val) => setState(() { _tajwidSpansCache.clear(); _tajwidEnabled = val; }),
+      onFontSizeChanged: (val) => setState(() { _globalTajwidCache.clear(); _arabicFontSize = val; }),
+      onRasmChanged: (val) => setState(() { _globalTajwidCache.clear(); _rasmType = val; }),
+      onTajwidChanged: (val) => setState(() { _globalTajwidCache.clear(); _tajwidEnabled = val; }),
       onLatinChanged: (val) => setState(() => _showLatin = val),
       onTranslationChanged: (val) => setState(() => _showTranslation = val),
       onReciterOrGuideUpdated: () => setState(() {}),
@@ -772,7 +776,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
   List<InlineSpan> _getCachedTajwidSpans(int surahId, Verse v, TextStyle baseStyle, bool isDark) {
     final key = '$surahId:${v.verseNumber}:$_rasmType:$_tajwidEnabled:$isDark:${_arabicFontSize.round()}';
-    return _tajwidSpansCache.putIfAbsent(
+    return _globalTajwidCache.putIfAbsent(
       key,
       () => TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled),
     );
@@ -912,7 +916,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         : (_allSurahs.length >= pageSurahId && pageSurahId >= 1
             ? _allSurahs[pageSurahId - 1]
             : Surah(id: pageSurahId, nameArabic: '', nameLatin: 'Surah $pageSurahId', translationId: '', revelationPlace: 'Mekah', totalVerses: QuranAudioService.surahVerseCounts[(pageSurahId - 1).clamp(0, 113)]));
-    final pageVerses = isCurrentPage ? _verses : (_versesCache[pageSurahId] ?? <Verse>[]);
+    final pageVerses = _globalVersesCache[pageSurahId] ?? (isCurrentPage ? _verses : <Verse>[]);
 
     Widget buildOtherHeader() {
       return SurahHeaderCard(surah: pageSurahObj, arabicFontSize: _arabicFontSize);
@@ -1106,12 +1110,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                       _isVerticalScrollingNotifier.value = true;
                     }
                     _verticalScrollLockTimer?.cancel();
-                    _verticalScrollLockTimer = Timer(const Duration(milliseconds: 220), () {
+                    _verticalScrollLockTimer = Timer(const Duration(milliseconds: 50), () {
                       if (mounted) _isVerticalScrollingNotifier.value = false;
                     });
                   } else if (sn is ScrollEndNotification) {
                     _verticalScrollLockTimer?.cancel();
-                    _verticalScrollLockTimer = Timer(const Duration(milliseconds: 120), () {
+                    _verticalScrollLockTimer = Timer(const Duration(milliseconds: 30), () {
                       if (mounted) _isVerticalScrollingNotifier.value = false;
                     });
                   }
