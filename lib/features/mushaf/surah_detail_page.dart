@@ -808,11 +808,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     );
   }
 
-  Widget _buildLeftScrollbar({required Widget child}) {
+  Widget _buildLeftScrollbar({required ScrollController controller, required Widget child}) {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scrollbar(
-        controller: _scrollController,
+        controller: controller,
         interactive: true,
         thickness: 6.5,
         radius: const Radius.circular(8),
@@ -959,7 +959,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       );
     }
 
-    return isCurrentPage ? _buildLeftScrollbar(child: listWidget) : listWidget;
+    return _buildLeftScrollbar(controller: _controllerForSurah(pageSurahObj.id), child: listWidget);
   }
   Widget _buildSurahPageBody(int pageSurahId, Color primary, Color defaultArabicColor, int activeVerse, bool playing, bool isDark) {
     final isCurrentPage = pageSurahId == _currentSurah.id;
@@ -1077,7 +1077,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       },
     );
 
-    return isCurrentPage ? _buildLeftScrollbar(child: listWidget) : listWidget;
+    return _buildLeftScrollbar(controller: _controllerForSurah(pageSurahId), child: listWidget);
   }
 
   @override
