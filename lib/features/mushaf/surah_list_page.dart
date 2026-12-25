@@ -33,6 +33,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   Set<int> _downloadedSurahs = {};
   bool _isLoading = true;
   bool _showSurahFilter = false;
+  bool _widgetTabChecked = false;
+  bool _exitDialogShowing = false;
   String _surahQuery = '';
   final TextEditingController _filterCtrl = TextEditingController();
 
@@ -100,6 +102,8 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   }
 
   Future<void> _checkWidgetTabRoute() async {
+    if (_widgetTabChecked) return;
+    _widgetTabChecked = true;
     try {
       final idx = await _widgetNavCh.invokeMethod<int>('consumeWidgetTab');
       if (idx != null && idx >= 0 && idx <= 3 && mounted) {
@@ -151,6 +155,7 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
     );
     if (confirmed == true) {
       final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
       setState(() {
         _bookmarks.removeWhere((item) => _selectedBookmarks.contains(item));
         _selectedBookmarks.clear();
@@ -178,22 +183,26 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
           final langObj = AppLang.supportedLanguages.firstWhere((e) => e['code'] == code, orElse: () => {'native': code.toUpperCase()});
           String statusMsg = langObj['native'] as String;
           StateSetter? setProgressState;
+          BuildContext? progressCtx;
           showDialog(
             context: context,
             barrierDismissible: false,
-            builder: (_) => StatefulBuilder(
-              builder: (_, setDlg) {
-                setProgressState = setDlg;
-                return AlertDialog(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  content: Row(children: [
-                    const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: _darkGreen)),
-                    const SizedBox(width: 14),
-                    Expanded(child: Text(statusMsg, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
-                  ]),
-                );
-              },
-            ),
+            builder: (pCtx) {
+              progressCtx = pCtx;
+              return StatefulBuilder(
+                builder: (_, setDlg) {
+                  setProgressState = setDlg;
+                  return AlertDialog(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    content: Row(children: [
+                      const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: _darkGreen)),
+                      const SizedBox(width: 14),
+                      Expanded(child: Text(statusMsg, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
+                    ]),
+                  );
+                },
+              );
+            },
           );
           try {
             await AppLang.setTranslationLanguage(code, onStatus: (msg) {
@@ -203,7 +212,9 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
             await AppLang.setLanguage(code);
           } catch (_) {
           } finally {
-            if (mounted) Navigator.of(context, rootNavigator: true).pop();
+            if (progressCtx != null && progressCtx!.mounted) {
+              Navigator.of(progressCtx!).pop();
+            }
           }
           if (mounted) setState(() {});
         },
@@ -228,62 +239,75 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
   }
 
   Future<void> _startDownloadSurah(Surah surah) async {
+    if (QuranAudioService.instance.downloadingSurahId.value != null) return;
     int done = 0;
     int total = surah.totalVerses;
-    late StateSetter updateDialog;
+    StateSetter? updateDialog;
+    BuildContext? dialogCtx;
     bool closed = false;
     final reciterName = QuranAudioService.instance.selectedReciter.value.name;
 
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          updateDialog = setDialogState;
-          final pct = total > 0 ? ((done / total) * 100).round() : 0;
-          return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('$reciterName\nQS. ${surah.nameLatin} ($done/$total)', style: const TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 16),
-              LinearProgressIndicator(value: total > 0 ? done / total : 0),
-              const SizedBox(height: 8),
-              Text('$pct%', style: const TextStyle(fontWeight: FontWeight.bold)),
-            ]),
-            actions: [TextButton(onPressed: () { closed = true; Navigator.pop(ctx); }, child: Text(AppLang.t('close')))],
-          );
-        },
-      ),
+      builder: (ctx) {
+        dialogCtx = ctx;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            updateDialog = setDialogState;
+            final pct = total > 0 ? ((done / total) * 100).round() : 0;
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('$reciterName\nQS. ${surah.nameLatin} ($done/$total)', style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 16),
+                LinearProgressIndicator(value: total > 0 ? done / total : 0),
+                const SizedBox(height: 8),
+                Text('$pct%', style: const TextStyle(fontWeight: FontWeight.bold)),
+              ]),
+              actions: [TextButton(onPressed: () { closed = true; Navigator.pop(ctx); }, child: Text(AppLang.t('close')))],
+            );
+          },
+        );
+      },
     );
 
     await QuranAudioService.instance.downloadSurah(surah.id, (d, t) {
       done = d;
       total = t;
-      if (!closed) updateDialog(() {});
+      if (!closed && updateDialog != null) updateDialog!(() {});
     });
 
     if (mounted) {
       setState(() => _downloadedSurahs.add(surah.id));
-      if (!closed) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('QS. ${surah.nameLatin} (Offline OK)')));
-      }
+    }
+    if (!closed && dialogCtx != null && dialogCtx!.mounted) {
+      Navigator.of(dialogCtx!).pop();
+    }
+    if (!closed && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('QS. ${surah.nameLatin} (Offline OK)')));
     }
   }
 
   Future<void> _confirmExitApp() async {
-    final shouldExit = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(AppLang.t('exit_title')),
-        content: Text(AppLang.t('exit_body')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppLang.t('cancel'))),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(AppLang.t('exit_btn'))),
-        ],
-      ),
-    );
-    if (shouldExit == true) SystemNavigator.pop();
+    if (_exitDialogShowing) return;
+    _exitDialogShowing = true;
+    try {
+      final shouldExit = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(AppLang.t('exit_title')),
+          content: Text(AppLang.t('exit_body')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppLang.t('cancel'))),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(AppLang.t('exit_btn'))),
+          ],
+        ),
+      );
+      if (shouldExit == true) SystemNavigator.pop();
+    } finally {
+      _exitDialogShowing = false;
+    }
   }
   String _normQuery(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
