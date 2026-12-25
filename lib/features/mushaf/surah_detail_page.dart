@@ -123,12 +123,24 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       QuranAudioService.instance.currentSurahId.value = _currentSurah.id;
       QuranAudioService.instance.currentVerse.value = widget.initialVerse;
     }
+    SharedPreferences.getInstance().then((prefs) {
+      if (!mounted) return;
+      setState(() {
+        _arabicFontSize = prefs.getDouble('arabic_font_size') ?? 28.0;
+        _tajwidEnabled = prefs.getBool('tajwid_enabled') ?? true;
+        _showTranslation = prefs.getBool('show_translation') ?? true;
+        _showLatin = prefs.getBool('show_latin') ?? true;
+        _isPageMode = prefs.getBool('is_page_mode') ?? false;
+        _rasmType = prefs.getString('rasm_type') ?? 'indopak';
+      });
+    });
     _controllerForSurah(_currentSurah.id);
     _loadVerses(_currentSurah, targetVerse: widget.initialVerse);
     QuranAudioService.instance.currentSurahId.addListener(_onAudioSurahChanged);
     QuranAudioService.instance.currentVerse.addListener(_onAudioVerseChanged);
     AppLang.currentCode.addListener(_onAppLanguageChanged);
   }
+
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -431,13 +443,18 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     }
     if (shouldJump) {
       if (effectiveTarget > 1) {
-        _jumpToFocusedVerse(withBlink: !audioPlayingSameSurah);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _currentSurah.id == targetSurah.id) {
+            _jumpToFocusedVerse(withBlink: !audioPlayingSameSurah);
+          }
+        });
       } else {
         _jumpToTopOfSurah();
       }
     } else {
       _isJumping = false;
     }
+
 
   }
 
@@ -470,20 +487,24 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       }
       if (!mounted) return;
       if (targetV > 1) {
-        final ctrl = _controllerForSurah(newSurahId);
-        if (ctrl.hasClients && _verses.isNotEmpty) {
-          final minExt = ctrl.position.minScrollExtent;
-          final maxExt = ctrl.position.maxScrollExtent;
-          final span = maxExt - minExt;
-          if (span > 0) {
-            final ratio = ((targetV - 1) / _verses.length).clamp(0.0, 1.0);
-            ctrl.jumpTo((minExt + ratio * span).clamp(minExt, maxExt));
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _currentSurah.id != newSurahId) return;
+          final ctrl = _controllerForSurah(newSurahId);
+          if (ctrl.hasClients && _verses.isNotEmpty) {
+            final minExt = ctrl.position.minScrollExtent;
+            final maxExt = ctrl.position.maxScrollExtent;
+            final span = maxExt - minExt;
+            if (span > 0) {
+              final ratio = ((targetV - 1) / _verses.length).clamp(0.0, 1.0);
+              ctrl.jumpTo((minExt + ratio * span).clamp(minExt, maxExt));
+            }
           }
-        }
-        _jumpToFocusedVerse(withBlink: false);
+          _jumpToFocusedVerse(withBlink: false);
+        });
       } else {
         _jumpToTopOfSurah();
       }
+
     }
   }
 
