@@ -100,7 +100,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       return ctrl;
     });
   }
-  final Map<int, GlobalKey> _verseKeys = {};
+  final Map<int, Map<int, GlobalKey>> _surahVerseKeys = {};
+  Map<int, GlobalKey> get _verseKeys => _surahVerseKeys.putIfAbsent(_currentSurah.id, () => {});
+  GlobalKey _keyForVerse(int sId, int vNum) =>
+      _surahVerseKeys.putIfAbsent(sId, () => {}).putIfAbsent(vNum, () => GlobalKey());
   OverlayEntry? _topBannerEntry;
   static const Color _darkGreen = Color(0xFF1E5641);
 
@@ -151,13 +154,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
     final now = DateTime.now();
     final dtMs = now.difference(_lastScrollTime).inMilliseconds;
-    if (dtMs < 80) return;
+    if (dtMs < 65) return;
 
     final deltaPx = (pos.pixels - _lastScrollPixels).abs();
     _lastScrollPixels = pos.pixels;
     _lastScrollTime = now;
 
-    if ((deltaPx / dtMs) > 0.65) {
+    if ((deltaPx / dtMs) > 0.60) {
       if (!_isFastScrollingNotifier.value) {
         _isFastScrollingNotifier.value = true;
       }
@@ -176,7 +179,26 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
     final ratio = ((pos.pixels - pos.minScrollExtent) / totalSpan).clamp(0.0, 1.0);
     final estIdx = (ratio * (_verses.length - 1)).round().clamp(0, _verses.length - 1);
-    final visibleVerse = _verses[estIdx].verseNumber;
+    int? visibleVerse;
+    double bestTop = double.infinity;
+    final keysMap = _verseKeys;
+    final startScan = (estIdx - 14).clamp(0, _verses.length - 1);
+    final endScan = (estIdx + 14).clamp(0, _verses.length - 1);
+    for (int i = startScan; i <= endScan; i++) {
+      final vNum = _verses[i].verseNumber;
+      final ctx = keysMap[vNum]?.currentContext;
+      if (ctx != null) {
+        final box = ctx.findRenderObject() as RenderBox?;
+        if (box != null && box.hasSize) {
+          final dy = box.localToGlobal(Offset.zero).dy;
+          if (dy >= 48 && dy < bestTop) {
+            bestTop = dy;
+            visibleVerse = vNum;
+          }
+        }
+      }
+    }
+    visibleVerse ??= _verses[estIdx].verseNumber;
 
     if (_focusedVerseNotifier.value != visibleVerse) {
       _focusedVerseNotifier.value = visibleVerse;
@@ -294,7 +316,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     final verse = _savedFocusedVerses[id] ?? 1;
 
     _verseKeys.clear();
-    for (final v in cached ?? <Verse>[]) {
+    for (final v in verses) {
       _verseKeys[v.verseNumber] = GlobalKey();
     }
     setState(() {
@@ -826,9 +848,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           }
         }
       }
-      return InkWell(
-        key: (isCurrentPage && attachBlockKey && start < pageVerses.length)
-            ? _verseKeys[pageVerses[start].verseNumber]
+        return InkWell(
+          key: _keyForVerse(pageSurahObj.id, verse.verseNumber),
+          onTap: isCurrentPage ? () { _focusedVerseNotifier.value = verse.verseNumber; _showVerseActions(verse); } : null,
             : null,
         onLongPress: isCurrentPage
             ? () {
@@ -1134,7 +1156,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   controller: _pageController,
                   reverse: true,
                   pageSnapping: true,
-                  allowImplicitScrolling: true,
+                  allowImplicitScrolling: false,
                   dragStartBehavior: DragStartBehavior.start,
                   physics: (widget.fromPlaylist || isVertScrolling)
                       ? const NeverScrollableScrollPhysics()
