@@ -81,7 +81,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   final ValueNotifier<int> _focusedVerseNotifier = ValueNotifier<int>(1);
   final ValueNotifier<bool> _isFastScrollingNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<int> _rollingSurahNotifier = ValueNotifier<int>(1);
-  final ValueNotifier<bool> _isSurahRollingNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _isVerticalScrollingNotifier = ValueNotifier<bool>(false);
   int? _blinkVerseNumber;
   bool _blinkOn = false;
@@ -91,7 +90,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   double _lastScrollPixels = 0.0;
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
-  Timer? _surahPillHideTimer;
   Timer? _verticalScrollLockTimer;
   final Map<int, ScrollController> _pageScrollControllers = {};
   ScrollController get _scrollController => _controllerForSurah(_currentSurah.id);
@@ -146,7 +144,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     }
   }
   void _trackVisibleVerse() {
-    if (_isJumping || _isSurahRollingNotifier.value || _verses.isEmpty || !_scrollController.hasClients) return;
+    if (_isJumping || _verses.isEmpty || !_scrollController.hasClients) return;
     final pos = _scrollController.position;
     final totalSpan = pos.maxScrollExtent - pos.minScrollExtent;
     if (totalSpan <= 0) return;
@@ -649,12 +647,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     QuranAudioService.instance.currentVerse.removeListener(_onAudioVerseChanged);
     AppLang.currentCode.removeListener(_onAppLanguageChanged);
     _fastScrollHideTimer?.cancel();
-    _surahPillHideTimer?.cancel();
     _verticalScrollLockTimer?.cancel();
     _focusedVerseNotifier.dispose();
     _isFastScrollingNotifier.dispose();
     _rollingSurahNotifier.dispose();
-    _isSurahRollingNotifier.dispose();
     _isVerticalScrollingNotifier.dispose();
     _pageController.dispose();
     for (final ctrl in _pageScrollControllers.values) {
@@ -1122,13 +1118,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   return false;
                 }
                 if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
-                if (sn is ScrollUpdateNotification) {
-                  _isSurahRollingNotifier.value = true;
-                  _surahPillHideTimer?.cancel();
-                  _surahPillHideTimer = Timer(const Duration(milliseconds: 80), () {
-                    if (mounted) _isSurahRollingNotifier.value = false;
-                  });
-                } else if (sn is ScrollEndNotification &&
+                if (sn is ScrollEndNotification &&
                     !_isProgrammaticPageJump &&
                     _pageController.hasClients &&
                     _pageController.position.haveDimensions) {
@@ -1181,73 +1171,33 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             left: 18,
             top: 16,
             child: ValueListenableBuilder<bool>(
-              valueListenable: _isSurahRollingNotifier,
-              builder: (_, isRolling, __) => IgnorePointer(
-                ignoring: !isRolling,
+              valueListenable: _isFastScrollingNotifier,
+              builder: (_, isFast, __) => IgnorePointer(
+                ignoring: !isFast,
                 child: AnimatedOpacity(
-                  opacity: isRolling ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 160),
+                  opacity: isFast ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 180),
                   child: ValueListenableBuilder<int>(
-                    valueListenable: _rollingSurahNotifier,
-                    builder: (_, rollSurahNum, __) => Container(
+                    valueListenable: _focusedVerseNotifier,
+                    builder: (_, focusedNum, __) => Container(
+                      width: 30,
                       height: 30,
-                      padding: const EdgeInsets.symmetric(horizontal: 13),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
+                        shape: BoxShape.circle,
                         color: isDark ? const Color(0xFF2C2C2C) : primary,
                         border: isDark ? Border.all(color: Colors.white24, width: 1) : null,
                         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.28), blurRadius: 6, offset: const Offset(0, 2))],
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        '${AppLang.t('surah')} $rollSurahNum',
+                        '$focusedNum',
                         maxLines: 1,
                         softWrap: false,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                        style: TextStyle(fontSize: focusedNum >= 100 ? 10.5 : 12, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 18,
-            top: 16,
-            child: ValueListenableBuilder<bool>(
-              valueListenable: _isSurahRollingNotifier,
-              builder: (_, isRolling, __) => ValueListenableBuilder<bool>(
-                valueListenable: _isFastScrollingNotifier,
-                builder: (_, isFast, __) {
-                  final showVersePill = isFast && !isRolling;
-                  return IgnorePointer(
-                    ignoring: !showVersePill,
-                    child: AnimatedOpacity(
-                      opacity: showVersePill ? 1.0 : 0.0,
-                      duration: const Duration(milliseconds: 180),
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: _focusedVerseNotifier,
-                        builder: (_, focusedNum, __) => Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: isDark ? const Color(0xFF2C2C2C) : primary,
-                            border: isDark ? Border.all(color: Colors.white24, width: 1) : null,
-                            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.28), blurRadius: 6, offset: const Offset(0, 2))],
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            '$focusedNum',
-                            maxLines: 1,
-                            softWrap: false,
-                            style: TextStyle(fontSize: focusedNum >= 100 ? 10.5 : 12, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
               ),
             ),
           ),
