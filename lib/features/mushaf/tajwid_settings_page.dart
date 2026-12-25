@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import '../../core/utils/tajwid_helper.dart';
+import '../audio_player/audio_service.dart';
 
 class TajwidSettingsPage extends StatefulWidget {
   const TajwidSettingsPage({super.key});
@@ -105,6 +106,9 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
       await _samplePlayer.stop();
       if (mounted) setState(() => _playingKey = null);
       return;
+    }
+    if (QuranAudioService.instance.isPlaying.value) {
+      await QuranAudioService.instance.togglePlayPause();
     }
     await _samplePlayer.stop();
     if (mounted) setState(() => _playingKey = key);
