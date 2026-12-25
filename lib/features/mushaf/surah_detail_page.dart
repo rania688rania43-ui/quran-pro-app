@@ -362,7 +362,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _currentSurah.id != id) return;
         final ctrl = _controllerForSurah(id);
-        if (!ctrl.hasClients || ctrl.offset <= 2.0) {
+        if (ctrl.hasClients && ctrl.offset <= 2.0) {
+          final minExt = ctrl.position.minScrollExtent;
+          final maxExt = ctrl.position.maxScrollExtent;
+          final span = maxExt - minExt;
+          if (span > 0 && cached.isNotEmpty) {
+            final ratio = ((verse - 1) / cached.length).clamp(0.0, 1.0);
+            ctrl.jumpTo((minExt + ratio * span).clamp(minExt, maxExt));
+          }
           _jumpToFocusedVerse(withBlink: false);
         }
       });
@@ -453,13 +460,24 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           _pageController.jumpToPage((newSurahId - 1).clamp(0, 113));
         }
         _focusedVerseNotifier.value = targetV;
+        _savedFocusedVerses[newSurahId] = targetV;
         setState(() {});
-        await Future.delayed(const Duration(milliseconds: 90));
+        await Future.delayed(const Duration(milliseconds: 110));
       } finally {
         _isProgrammaticPageJump = false;
       }
       if (!mounted) return;
       if (targetV > 1) {
+        final ctrl = _controllerForSurah(newSurahId);
+        if (ctrl.hasClients && _verses.isNotEmpty) {
+          final minExt = ctrl.position.minScrollExtent;
+          final maxExt = ctrl.position.maxScrollExtent;
+          final span = maxExt - minExt;
+          if (span > 0) {
+            final ratio = ((targetV - 1) / _verses.length).clamp(0.0, 1.0);
+            ctrl.jumpTo((minExt + ratio * span).clamp(minExt, maxExt));
+          }
+        }
         _jumpToFocusedVerse(withBlink: false);
       } else {
         _jumpToTopOfSurah();
