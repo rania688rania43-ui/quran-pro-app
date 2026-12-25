@@ -272,20 +272,28 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
       },
     );
 
-    await QuranAudioService.instance.downloadSurah(surah.id, (d, t) {
-      done = d;
-      total = t;
-      if (!closed && updateDialog != null) updateDialog!(() {});
-    });
+    bool downloadOk = false;
+    try {
+      await QuranAudioService.instance.downloadSurah(surah.id, (d, t) {
+        done = d;
+        total = t;
+        if (!closed && updateDialog != null) updateDialog!(() {});
+      });
+      downloadOk = true;
+    } catch (_) {
+      downloadOk = false;
+    }
 
-    if (mounted) {
+    if (mounted && downloadOk) {
       setState(() => _downloadedSurahs.add(surah.id));
     }
     if (!closed && dialogCtx != null && dialogCtx!.mounted) {
       Navigator.of(dialogCtx!).pop();
     }
     if (!closed && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('QS. ${surah.nameLatin} (Offline OK)')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(downloadOk ? 'QS. ${surah.nameLatin} (Offline OK)' : 'Gagal mengunduh QS. ${surah.nameLatin}')),
+      );
     }
   }
 
@@ -698,7 +706,13 @@ class _SurahListPageState extends State<SurahListPage> with SingleTickerProvider
                       labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                       onTap: (idx) {
                         if (idx == 0 && _tabController.indexIsChanging == false) {
-                          setState(() => _showSurahFilter = !_showSurahFilter);
+                          setState(() {
+                            _showSurahFilter = !_showSurahFilter;
+                            if (!_showSurahFilter) {
+                              _filterCtrl.clear();
+                              _surahQuery = '';
+                            }
+                          });
                         }
                       },
                       tabs: [
