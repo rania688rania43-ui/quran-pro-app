@@ -74,6 +74,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   bool _showTranslation = true;
   bool _showLatin = true;
   bool _isPageMode = false;
+  int _modeEpoch = 0;
   String _rasmType = 'indopak';
   double _arabicFontSize = 28.0;
 
@@ -997,7 +998,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       const chunkSize = 1;
       final chunkCount = pageVerses.length;
       listWidget = ListView.builder(
-        key: ValueKey('surah_mushaf_${pageSurahObj.id}'),
+        key: ValueKey('surah_mushaf_${pageSurahObj.id}_$_modeEpoch'),
         controller: _controllerForSurah(pageSurahObj.id),
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         cacheExtent: 1200,
@@ -1044,7 +1045,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
 
     final listWidget = ListView.builder(
-      key: ValueKey('surah_list_$pageSurahId'),
+      key: ValueKey('surah_list_${pageSurahId}_$_modeEpoch'),
       controller: _controllerForSurah(pageSurahId),
 
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -1212,14 +1213,16 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               _isJumping = false;
               _savedFocusedVerses.clear();
               _savedScrollOffsets.clear();
-              for (final entry in _pageScrollControllers.entries) {
-                if (entry.key != activeId && entry.value.hasClients) {
-                  entry.value.jumpTo(0.0);
-                }
+              final otherIds = _pageScrollControllers.keys.where((k) => k != activeId).toList();
+              for (final k in otherIds) {
+                _pageScrollControllers.remove(k)?.dispose();
               }
               _savedFocusedVerses[activeId] = lockedVerse;
               _focusedVerseNotifier.value = lockedVerse;
-              setState(() => _isPageMode = nextMode);
+              setState(() {
+                _isPageMode = nextMode;
+                _modeEpoch++;
+              });
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted && _currentSurah.id == activeId) {
                   _focusedVerseNotifier.value = lockedVerse;
