@@ -893,10 +893,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     if (_isPageMode) {
       return _buildMushafPageView(pageSurahObj, pageVerses, isCurrentPage, primary, defaultArabicColor, activeVerse, isDark);
     }
-    final microStroke = [Shadow(color: defaultArabicColor, blurRadius: 0.35, offset: const Offset(0.22, 0.22))];
     final baseStyle = _rasmType == 'uthmani'
-        ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor, shadows: microStroke)
-        : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor, shadows: microStroke);
+        ? TextStyle(fontFamily: 'UthmaniFont', fontFamilyFallback: const ['LPMQ'], fontSize: _arabicFontSize + 2, height: 2.15, fontWeight: FontWeight.w400, color: defaultArabicColor)
+        : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
 
     final listWidget = ListView.builder(
       key: PageStorageKey('surah_list_$pageSurahId'),
@@ -1094,7 +1093,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   controller: _pageController,
                   reverse: true,
                   pageSnapping: true,
-                  allowImplicitScrolling: false,
+                  allowImplicitScrolling: true,
                   dragStartBehavior: DragStartBehavior.start,
                   physics: widget.fromPlaylist
                       ? const NeverScrollableScrollPhysics()
@@ -1103,8 +1102,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   onPageChanged: (pageIdx) {
                     final landedId = pageIdx + 1;
                     _rollingSurahNotifier.value = landedId;
-                    if (landedId != _currentSurah.id && _scrollController.positions.length == 1) {
-                      _savedScrollOffsets[_currentSurah.id] = _scrollController.offset;
+                    if (landedId != _currentSurah.id) {
+                      if (_scrollController.positions.length == 1) {
+                        _savedScrollOffsets[_currentSurah.id] = _scrollController.offset;
+                      }
+                      _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
+                      _focusedVerseNotifier.value = _savedFocusedVerses[landedId] ?? 1;
                     }
                   },
                   itemBuilder: (context, pageIdx) {
