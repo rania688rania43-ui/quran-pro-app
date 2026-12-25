@@ -358,6 +358,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
     if (cached == null) {
       _loadVerses(surah, targetVerse: verse, shouldJump: verse > 1, showLoader: false);
+    } else if (verse > 1) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _currentSurah.id != id) return;
+        final ctrl = _controllerForSurah(id);
+        if (!ctrl.hasClients || ctrl.offset <= 2.0) {
+          _jumpToFocusedVerse(withBlink: false);
+        }
+      });
     }
   }
 
