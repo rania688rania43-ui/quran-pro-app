@@ -1398,8 +1398,7 @@ class _MushafPagePhysics extends PageScrollPhysics {
 }
 class _KeepAliveSurahPage extends StatefulWidget {
   final Widget child;
-  const _KeepAliveSurahPage({required this.child});
-
+  const _KeepAliveSurahPage({super.key, required this.child});
   @override
   State<_KeepAliveSurahPage> createState() => _KeepAliveSurahPageState();
 }
