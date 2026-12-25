@@ -196,7 +196,7 @@ class _TajwidSettingsPageState extends State<TajwidSettingsPage> {
                                     style: TextStyle(fontFamily: 'LPMQ', fontSize: 21, height: 1.7, fontWeight: FontWeight.w500, color: normalColor),
                                     children: List.generate(parts.length, (i) => TextSpan(
                                       text: parts[i],
-                                      style: i.isOdd ? TextStyle(color: color, fontWeight: FontWeight.w700) : null,
+                                      style: (i.isOdd && isOn) ? TextStyle(color: color, fontWeight: FontWeight.w700) : null,
                                     )),
                                   ),
                                 ),
