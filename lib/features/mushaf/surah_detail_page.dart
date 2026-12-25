@@ -55,6 +55,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   final ValueNotifier<bool> _isFastScrollingNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<int> _rollingSurahNotifier = ValueNotifier<int>(1);
   final ValueNotifier<bool> _isSurahRollingNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _isVerticalScrollingNotifier = ValueNotifier<bool>(false);
   int? _blinkVerseNumber;
   bool _blinkOn = false;
   bool _isJumping = false;
@@ -64,6 +65,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
   Timer? _surahPillHideTimer;
+  Timer? _verticalScrollLockTimer;
   final Map<int, ScrollController> _pageScrollControllers = {};
   ScrollController get _scrollController => _controllerForSurah(_currentSurah.id);
   ScrollController _controllerForSurah(int sId) {
@@ -621,10 +623,12 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     AppLang.currentCode.removeListener(_onAppLanguageChanged);
     _fastScrollHideTimer?.cancel();
     _surahPillHideTimer?.cancel();
+    _verticalScrollLockTimer?.cancel();
     _focusedVerseNotifier.dispose();
     _isFastScrollingNotifier.dispose();
     _rollingSurahNotifier.dispose();
     _isSurahRollingNotifier.dispose();
+    _isVerticalScrollingNotifier.dispose();
     _pageController.dispose();
     for (final ctrl in _pageScrollControllers.values) {
       ctrl.dispose();
@@ -1058,44 +1062,51 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
               if (notif.overscroll > 45 && notif.metrics.pixels >= notif.metrics.maxScrollExtent - 10) _goToNextSurah();
               return false;
             },
-            child: Listener(
-              onPointerDown: (_) {
-                if (_pageController.hasClients && _pageController.position.haveDimensions) {
-                  _pageController.position.hold(() {});
-                  final p = _pageController.page ?? _pageController.initialPage.toDouble();
-                  final settled = p.round().clamp(0, 113);
-                  if ((p - settled).abs() > 0.001) {
-                    _pageController.jumpToPage(settled);
-                    _commitSurah(settled);
-                  }
-                }
-              },
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (sn) {
-                  if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (sn) {
+                if (sn.metrics.axis == Axis.vertical && sn.depth == 1) {
                   if (sn is ScrollUpdateNotification) {
-                    _isSurahRollingNotifier.value = true;
-                    _surahPillHideTimer?.cancel();
-                    _surahPillHideTimer = Timer(const Duration(milliseconds: 80), () {
-                      if (mounted) _isSurahRollingNotifier.value = false;
+                    if (!_isVerticalScrollingNotifier.value) {
+                      _isVerticalScrollingNotifier.value = true;
+                    }
+                    _verticalScrollLockTimer?.cancel();
+                    _verticalScrollLockTimer = Timer(const Duration(milliseconds: 220), () {
+                      if (mounted) _isVerticalScrollingNotifier.value = false;
                     });
-                  } else if (sn is ScrollEndNotification &&
-                      !_isProgrammaticPageJump &&
-                      _pageController.hasClients &&
-                      _pageController.position.haveDimensions) {
-                    final p = _pageController.page!;
-                    if ((p - p.round()).abs() < 0.01) _commitSurah(p.round());
+                  } else if (sn is ScrollEndNotification) {
+                    _verticalScrollLockTimer?.cancel();
+                    _verticalScrollLockTimer = Timer(const Duration(milliseconds: 120), () {
+                      if (mounted) _isVerticalScrollingNotifier.value = false;
+                    });
                   }
-
                   return false;
-                },
-                child: PageView.builder(
+                }
+                if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
+                if (sn is ScrollUpdateNotification) {
+                  _isSurahRollingNotifier.value = true;
+                  _surahPillHideTimer?.cancel();
+                  _surahPillHideTimer = Timer(const Duration(milliseconds: 80), () {
+                    if (mounted) _isSurahRollingNotifier.value = false;
+                  });
+                } else if (sn is ScrollEndNotification &&
+                    !_isProgrammaticPageJump &&
+                    _pageController.hasClients &&
+                    _pageController.position.haveDimensions) {
+                  final p = _pageController.page!;
+                  if ((p - p.round()).abs() < 0.01) _commitSurah(p.round());
+                }
+
+                return false;
+              },
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _isVerticalScrollingNotifier,
+                builder: (_, isVertScrolling, __) => PageView.builder(
                   controller: _pageController,
                   reverse: true,
                   pageSnapping: true,
                   allowImplicitScrolling: true,
                   dragStartBehavior: DragStartBehavior.start,
-                  physics: widget.fromPlaylist
+                  physics: (widget.fromPlaylist || isVertScrolling)
                       ? const NeverScrollableScrollPhysics()
                       : const _MushafPagePhysics(),
                   itemCount: 114,
@@ -1123,7 +1134,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                     );
                   },
                 ),
-            ),
+              ),
             ),
           ),
           Positioned(
