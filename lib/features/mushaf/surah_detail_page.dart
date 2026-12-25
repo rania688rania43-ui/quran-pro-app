@@ -56,6 +56,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         }
         await Future.wait(futures);
       }
+    } catch (_) {
     } finally {
       _isPreloadingAll = false;
     }
@@ -91,6 +92,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   DateTime _lastScrollTime = DateTime.now();
   Timer? _fastScrollHideTimer;
   Timer? _verticalScrollLockTimer;
+  Timer? _blinkTimer;
   final Map<int, ScrollController> _pageScrollControllers = {};
   ScrollController get _scrollController => _controllerForSurah(_currentSurah.id);
   ScrollController _controllerForSurah(int sId) {
@@ -283,16 +285,28 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       }
     });
   }
-  Future<void> _triggerVerseBlink(int verseNum) async {
-    for (int i = 0; i < 6; i++) {
-      await Future.delayed(const Duration(milliseconds: 300));
-      if (!mounted) return;
+  void _triggerVerseBlink(int verseNum) {
+    _blinkTimer?.cancel();
+    int tick = 0;
+    _blinkTimer = Timer.periodic(const Duration(milliseconds: 300), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (tick >= 6) {
+        timer.cancel();
+        setState(() {
+          _blinkVerseNumber = null;
+          _blinkOn = false;
+        });
+        return;
+      }
       setState(() {
         _blinkVerseNumber = verseNum;
-        _blinkOn = i.isEven;
+        _blinkOn = tick.isEven;
       });
-    }
-    if (mounted) setState(() { _blinkVerseNumber = null; _blinkOn = false; });
+      tick++;
+    });
   }
 
   Future<void> _prefetchSurah(int sId) async {
@@ -309,6 +323,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     if (id == _currentSurah.id || _allSurahs.isEmpty) return;
 
     _loadRequest++;
+    _blinkTimer?.cancel();
+    _blinkVerseNumber = null;
+    _blinkOn = false;
+    _lastScrollPixels = 0.0;
+    _lastScrollTime = DateTime.now();
     _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
 
     final surah = (id >= 1 && id <= _allSurahs.length) ? _allSurahs[id - 1] : _currentSurah;
@@ -408,18 +427,21 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       );
       final targetV = QuranAudioService.instance.currentVerse.value;
       _isProgrammaticPageJump = true;
-      await _loadVerses(nextSurah, targetVerse: targetV, shouldJump: false);
-      if (!mounted) return;
-      if (_pageController.hasClients && _pageController.position.haveDimensions) {
-        _pageController.jumpToPage((newSurahId - 1).clamp(0, 113));
+      try {
+        await _loadVerses(nextSurah, targetVerse: targetV, shouldJump: false);
+        if (!mounted) return;
+        if (_pageController.hasClients && _pageController.position.haveDimensions) {
+          _pageController.jumpToPage((newSurahId - 1).clamp(0, 113));
+        }
+        _focusedVerseNotifier.value = targetV;
+        setState(() {});
+        await Future.delayed(const Duration(milliseconds: 90));
+      } finally {
+        _isProgrammaticPageJump = false;
       }
-      _focusedVerseNotifier.value = targetV;
-      setState(() {});
-      await Future.delayed(const Duration(milliseconds: 90));
-      _isProgrammaticPageJump = false;
       if (!mounted) return;
       if (targetV > 1) {
-        _jumpToFocusedVerse(withBlink: false, instant: true);
+        _jumpToFocusedVerse(withBlink: false);
       } else {
         _jumpToTopOfSurah();
       }
@@ -567,26 +589,29 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 onTap: () async {
                   Navigator.pop(ctx);
                   if (!mounted) return;
-                  final rootNav = Navigator.of(context, rootNavigator: true);
+                  BuildContext? progressCtx;
                   _isDownloadingLang = true;
                   String statusMsg = nativeName;
                   StateSetter? setProgressState;
                   showDialog(
                     context: context,
                     barrierDismissible: false,
-                    builder: (pCtx) => StatefulBuilder(
-                      builder: (_, setDlg) {
-                        setProgressState = setDlg;
-                        return AlertDialog(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          content: Row(children: [
-                            const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: _darkGreen)),
-                            const SizedBox(width: 14),
-                            Expanded(child: Text(statusMsg, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
-                          ]),
-                        );
-                      },
-                    ),
+                    builder: (pCtx) {
+                      progressCtx = pCtx;
+                      return StatefulBuilder(
+                        builder: (_, setDlg) {
+                          setProgressState = setDlg;
+                          return AlertDialog(
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            content: Row(children: [
+                              const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: _darkGreen)),
+                              const SizedBox(width: 14),
+                              Expanded(child: Text(statusMsg, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
+                            ]),
+                          );
+                        },
+                      );
+                    },
                   );
                   try {
                     await AppLang.setTranslationLanguage(code, onStatus: (msg) {
@@ -597,8 +622,11 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   } catch (_) {
                   } finally {
                     _isDownloadingLang = false;
-                    if (rootNav.mounted && rootNav.canPop()) rootNav.pop();
+                    if (progressCtx != null && progressCtx!.mounted) {
+                      Navigator.of(progressCtx!).pop();
+                    }
                   }
+
                   if (mounted) {
                     _globalVersesCache.clear();
                     await _loadVerses(_currentSurah, targetVerse: _focusedVerseNotifier.value, shouldJump: false, showLoader: false);
@@ -668,6 +696,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     AppLang.currentCode.removeListener(_onAppLanguageChanged);
     _fastScrollHideTimer?.cancel();
     _verticalScrollLockTimer?.cancel();
+    _blinkTimer?.cancel();
+
     _focusedVerseNotifier.dispose();
     _isFastScrollingNotifier.dispose();
     _rollingSurahNotifier.dispose();
@@ -907,8 +937,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       const chunkSize = 8;
       final chunkCount = (pageVerses.length / chunkSize).ceil();
       listWidget = ListView.builder(
-        key: PageStorageKey('surah_mushaf_${pageSurahObj.id}'),
+        key: ValueKey('surah_mushaf_${pageSurahObj.id}'),
         controller: _controllerForSurah(pageSurahObj.id),
+
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         cacheExtent: 900,
         padding: const EdgeInsets.only(bottom: 120),
@@ -955,8 +986,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         : TextStyle(fontFamily: 'LPMQ', fontSize: _arabicFontSize, height: 2.15, fontWeight: FontWeight.w500, color: defaultArabicColor);
 
     final listWidget = ListView.builder(
-      key: PageStorageKey('surah_list_$pageSurahId'),
+      key: ValueKey('surah_list_$pageSurahId'),
       controller: _controllerForSurah(pageSurahId),
+
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       cacheExtent: 900,
       padding: const EdgeInsets.only(bottom: 120),
