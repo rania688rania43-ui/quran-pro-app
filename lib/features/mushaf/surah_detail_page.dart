@@ -1264,23 +1264,15 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   }
                   return false;
                 }
-                if (sn.metrics.axis != Axis.horizontal || sn.depth != 0) return false;
+                if (sn.metrics.axis != Axis.horizontal) return false;
                 if (sn is ScrollStartNotification) {
                   _isPageSwiping = true;
                   if (_scrollController.positions.length == 1) {
                     _savedScrollOffsets[_currentSurah.id] = _scrollController.offset;
                   }
                   _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
-                } else if (sn is ScrollEndNotification &&
-                    !_isProgrammaticPageJump &&
-                    _pageController.hasClients &&
-                    _pageController.position.haveDimensions) {
-                  final p = _pageController.page!;
-                  if ((p - p.round()).abs() < 0.01) {
-                    _commitSurah(p.round());
-                  } else {
-                    _isPageSwiping = false;
-                  }
+                } else if (sn is ScrollEndNotification) {
+                  _isPageSwiping = false;
                 }
 
                 return false;
@@ -1300,8 +1292,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   onPageChanged: (pageIdx) {
                     final landedId = pageIdx + 1;
                     _rollingSurahNotifier.value = landedId;
-                    if (landedId != _currentSurah.id) {
-                      _focusedVerseNotifier.value = _savedFocusedVerses[landedId] ?? 1;
+                    if (!_isProgrammaticPageJump && landedId != _currentSurah.id) {
+                      _commitSurah(pageIdx);
                     }
                   },
                   itemBuilder: (context, pageIdx) {
