@@ -943,14 +943,13 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         ],
       );
     } else {
-      const chunkSize = 8;
-      final chunkCount = (pageVerses.length / chunkSize).ceil();
+      const chunkSize = 1;
+      final chunkCount = pageVerses.length;
       listWidget = ListView.builder(
         key: ValueKey('surah_mushaf_${pageSurahObj.id}'),
         controller: _controllerForSurah(pageSurahObj.id),
-
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        cacheExtent: 900,
+        cacheExtent: 1200,
         padding: const EdgeInsets.only(bottom: 120),
         itemCount: chunkCount + 2,
         itemBuilder: (context, index) {
@@ -962,7 +961,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         },
       );
     }
-
     return _buildLeftScrollbar(controller: _controllerForSurah(pageSurahObj.id), child: listWidget);
   }
   Widget _buildSurahPageBody(int pageSurahId, Color primary, Color defaultArabicColor, int activeVerse, bool playing, bool isDark) {
@@ -1139,11 +1137,18 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
             onPressed: () async {
               final nextMode = !_isPageMode;
               final audio = QuranAudioService.instance;
-              if (audio.isPlayerVisible.value && audio.currentSurahId.value == _currentSurah.id) {
-                _focusedVerseNotifier.value = audio.currentVerse.value;
-              }
+              final lockedVerse = (audio.isPlayerVisible.value && audio.currentSurahId.value == _currentSurah.id)
+                  ? audio.currentVerse.value
+                  : _focusedVerseNotifier.value;
+              _focusedVerseNotifier.value = lockedVerse;
+              _savedFocusedVerses[_currentSurah.id] = lockedVerse;
               setState(() => _isPageMode = nextMode);
-              _jumpToFocusedVerse(withBlink: false);
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  _focusedVerseNotifier.value = lockedVerse;
+                  _jumpToFocusedVerse(withBlink: false);
+                }
+              });
               final prefs = await SharedPreferences.getInstance();
               await prefs.setBool('is_page_mode', nextMode);
             },
@@ -1208,7 +1213,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                       if (_scrollController.positions.length == 1) {
                         _savedScrollOffsets[_currentSurah.id] = _scrollController.offset;
                       }
-                      _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
+                      if (_focusedVerseNotifier.value > 1 || !_savedFocusedVerses.containsKey(_currentSurah.id)) {
+                        _savedFocusedVerses[_currentSurah.id] = _focusedVerseNotifier.value;
+                      }
                       _focusedVerseNotifier.value = _savedFocusedVerses[landedId] ?? 1;
                     }
                   },
