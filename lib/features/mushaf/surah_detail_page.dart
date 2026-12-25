@@ -315,9 +315,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     final cached = _globalVersesCache[id];
     final verse = _savedFocusedVerses[id] ?? 1;
 
-    _verseKeys.clear();
-    for (final v in verses) {
-      _verseKeys[v.verseNumber] = GlobalKey();
+    for (final v in cached ?? <Verse>[]) {
+      _keyForVerse(id, v.verseNumber);
     }
     setState(() {
       _currentSurah = surah;
@@ -848,9 +847,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           }
         }
       }
-        return InkWell(
-          key: _keyForVerse(pageSurahObj.id, verse.verseNumber),
-          onTap: isCurrentPage ? () { _focusedVerseNotifier.value = verse.verseNumber; _showVerseActions(verse); } : null,
+      return InkWell(
+        key: (isCurrentPage && attachBlockKey && start < pageVerses.length)
+            ? _keyForVerse(pageSurahObj.id, pageVerses[start].verseNumber)
             : null,
         onLongPress: isCurrentPage
             ? () {
@@ -982,7 +981,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         final rowBg = isBlinking ? primary.withOpacity(0.25) : (isThisVerseActive ? primary.withOpacity(0.16) : altBg);
 
         return InkWell(
-          key: isCurrentPage ? _verseKeys[verse.verseNumber] : null,
+          key: _keyForVerse(pageSurahObj.id, verse.verseNumber),
           onTap: isCurrentPage ? () { _focusedVerseNotifier.value = verse.verseNumber; _showVerseActions(verse); } : null,
           onLongPress: isCurrentPage ? () { _focusedVerseNotifier.value = verse.verseNumber; _showVerseActions(verse); } : null,
           child: Container(
