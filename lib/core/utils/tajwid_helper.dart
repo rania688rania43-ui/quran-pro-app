@@ -79,25 +79,26 @@ class TajwidHelper {
     }
 
     const vowelMarks = r'\u064B-\u0651\u0653-\u0657\u0670\u06E4\u06E5\u06E6\u08F0-\u08F2';
-    const nunMati = 'ن(?:[\\u0652\\u06E1\\u06DF\\u06E0]|(?![$vowelMarks]))';
-    const mimMati = 'م(?:[\\u0652\\u06E1\\u06DF\\u06E0]|(?![$vowelMarks]))';
+    // Pada Utsmani, sukun kepala kha (\u06E1) di atas nun/mim adalah tanda Izhar (jelas), bukan Idgham/Ikhfa.
+    const nunMati = 'ن(?:\\u0652|(?![$vowelMarks\\u06E1]))';
+    const mimMati = 'م(?:\\u0652|(?![$vowelMarks\\u06E1]))';
     const baseLetter = r'[\u0621-\u064A\u0649\u0671\u06A9\u06CC]';
-    const tanwin = '$baseLetter(?:\\u0651|[\\u0653-\\u0655])*?[\\u064B\\u064C\\u064D\\u08F0-\\u08F2][\\u0627\\u0649\\u06CC\\u0670]?';
+    const tanwin = '$baseLetter(?:\\u0651|[\\u0653-\\u0655])*?[\\u064B\\u064C\\u064D\\u08F0-\\u08F2](?:[\\u0627\\u0649\\u06CC\\u0670](?=$|[\\s\\u06D6-\\u06DC]))?';
     const nunOrTanwin = '(?:$nunMati|$tanwin)';
     const washalGap = r'[\s\u0640\u0653-\u0655\u0670\u06D6-\u06ED\u08D3-\u08EF\u08F3-\u08FF]*';
     const washalWordGap = r'[\s\u0640\u0653-\u0655\u0670\u06D6-\u06ED\u08D3-\u08EF\u08F3-\u08FF]+';
     const liveVowel = '(?![\\u0652\\u06E1])[$vowelMarks]+';
-    const nextVowel = '(?![\\u0652\\u06E1])[$vowelMarks]*';
 
     final rules = <Map<String, dynamic>>[
-      {'key': 'iqlab', 're': RegExp('(?:ن[\\u0652\\u06E1\\u06E2\\u06ED]?|$tanwin|$baseLetter\\u0651?[\\u064E\\u064F\\u0650][\\u06E2\\u06ED])[^\\u0621-\\u064A\\u0671\\u06A9\\u06CC]*ب$nextVowel')},
-      {'key': 'idgham_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[ينمو\u06CC]$nextVowel')},
-      {'key': 'idgham_wo_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[لر]$nextVowel')},
+      {'key': 'iqlab', 're': RegExp('(?:ن[\\u0652\\u06E2\\u06ED]?|$tanwin|$baseLetter\\u0651?[\\u064E\\u064F\\u0650][\\u06E2\\u06ED])[^\\u0621-\\u064A\\u0671\\u06A9\\u06CC]*ب$liveVowel')},
+      {'key': 'idgham_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[ينمو\u06CC]$liveVowel')},
+      {'key': 'idgham_wo_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[لر]$liveVowel')},
       {'key': 'idgham_shafawi', 're': RegExp('$mimMati${washalWordGap}م$liveVowel')},
-      {'key': 'ikhfa_shafawi', 're': RegExp('$mimMati${washalWordGap}ب$nextVowel')},
-      {'key': 'ikhfa', 're': RegExp('$nunOrTanwin$washalGap[تثجدذزسشصضطظفقك\u06A9]$nextVowel')},
+      {'key': 'ikhfa_shafawi', 're': RegExp('$mimMati${washalWordGap}ب$liveVowel')},
+      {'key': 'ikhfa', 're': RegExp('$nunOrTanwin$washalGap[تثجدذزسشصضطظفقك\u06A9]$liveVowel')},
       {'key': 'ghunnah', 're': RegExp(r'[نم][\u064B-\u0650\u0653-\u0657\u0670]{0,2}\u0651[\u064B-\u0650\u0653-\u0657\u0670]{0,2}')},
-      {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|[\u064C-\u0651\u0653-\u0657\u0670]{0,2}(?=$|[\s\u2009\u06D6-\u06D8\u06DA-\u06DC]))')},
+      // Qalqalah hanya saat sukun (\u0652/\u06E1) atau waqaf di akhir ayat/tanda waqaf berhenti (bukan spasi kata biasa)
+      {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|[\u064C-\u0651\u0653-\u0657\u0670]{0,2}(?=$|[\u06D6-\u06D8\u06DA-\u06DB]))')},
     ];
 
     final stopWaqafRe = RegExp(r'[\u0615\u06D7\u06D8\u06DA\u06DB]');
@@ -113,7 +114,7 @@ class TajwidHelper {
           if (stopWaqafRe.hasMatch(slice)) continue;
           for (int i = m.start; i < m.end; i++) {
             final cu = text.codeUnitAt(i);
-            if (cu == 0x2009 || (cu >= 0x06D6 && cu <= 0x06DC)) continue;
+            if (cu == 0x0020 || cu == 0x2009 || (cu >= 0x06D6 && cu <= 0x06DC)) continue;
             charColors[i] ??= col;
           }
         }
