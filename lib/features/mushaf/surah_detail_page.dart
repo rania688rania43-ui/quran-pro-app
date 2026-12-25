@@ -136,6 +136,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         _rasmType = prefs.getString('rasm_type') ?? 'indopak';
       });
     });
+    TajwidHelper.loadRulePrefs().then((_) {
+      if (mounted) { _globalTajwidCache.clear(); setState(() {}); }
+    });
     _controllerForSurah(_currentSurah.id);
     _loadVerses(_currentSurah, targetVerse: widget.initialVerse);
     QuranAudioService.instance.currentSurahId.addListener(_onAudioSurahChanged);
