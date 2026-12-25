@@ -179,30 +179,24 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       return;
     }
 
-    final ratio = ((pos.pixels - pos.minScrollExtent) / totalSpan).clamp(0.0, 1.0);
-    final estIdx = (ratio * (_verses.length - 1)).round().clamp(0, _verses.length - 1);
     int? visibleVerse;
     double bestTop = double.infinity;
     final keysMap = _verseKeys;
-    final startScan = (estIdx - 14).clamp(0, _verses.length - 1);
-    final endScan = (estIdx + 14).clamp(0, _verses.length - 1);
-    for (int i = startScan; i <= endScan; i++) {
-      final vNum = _verses[i].verseNumber;
-      final ctx = keysMap[vNum]?.currentContext;
+    for (final entry in keysMap.entries) {
+      final ctx = entry.value.currentContext;
       if (ctx != null) {
         final box = ctx.findRenderObject() as RenderBox?;
         if (box != null && box.hasSize) {
           final dy = box.localToGlobal(Offset.zero).dy;
           if (dy >= 48 && dy < bestTop) {
             bestTop = dy;
-            visibleVerse = vNum;
+            visibleVerse = entry.key;
           }
         }
       }
     }
-    visibleVerse ??= _verses[estIdx].verseNumber;
 
-    if (_focusedVerseNotifier.value != visibleVerse) {
+    if (visibleVerse != null && _focusedVerseNotifier.value != visibleVerse) {
       _focusedVerseNotifier.value = visibleVerse;
     }
   }
@@ -218,6 +212,21 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       _focusedVerseNotifier.value = 1;
       _isJumping = false;
     });
+  }
+
+  BuildContext? _findTargetVerseContext(int targetVerse) {
+    final keysMap = _verseKeys;
+    final direct = keysMap[targetVerse]?.currentContext;
+    if (direct != null) return direct;
+    if (_isPageMode) {
+      for (int offset = 1; offset < 8; offset++) {
+        final candidate = targetVerse - offset;
+        if (candidate < 1) break;
+        final ctx = keysMap[candidate]?.currentContext;
+        if (ctx != null) return ctx;
+      }
+    }
+    return null;
   }
 
   void _jumpToFocusedVerse({bool withBlink = true}) {
@@ -238,7 +247,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
       for (int attempt = 0; attempt < 16; attempt++) {
         if (!mounted || _currentSurah.id != targetSurahId) break;
-        final ctx = _verseKeys[targetVerse]?.currentContext;
+        final ctx = _findTargetVerseContext(targetVerse);
         if (ctx != null) {
           final box = ctx.findRenderObject() as RenderBox?;
           if (box != null && box.hasSize && ctrl.hasClients) {
@@ -842,11 +851,6 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       final spans = <InlineSpan>[];
       for (int i = start; i < end; i++) {
         final v = pageVerses[i];
-        if (isCurrentPage && !attachBlockKey) {
-          spans.add(WidgetSpan(
-            child: SizedBox(key: _verseKeys[v.verseNumber], width: 0, height: 0),
-          ));
-        }
         final isAudioThis = isCurrentPage &&
             QuranAudioService.instance.isPlayerVisible.value &&
             QuranAudioService.instance.currentSurahId.value == pageSurahObj.id &&
@@ -882,7 +886,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
         }
       }
       return InkWell(
-        key: (isCurrentPage && attachBlockKey && start < pageVerses.length)
+        key: start < pageVerses.length
             ? _keyForVerse(pageSurahObj.id, pageVerses[start].verseNumber)
             : null,
         onLongPress: isCurrentPage
