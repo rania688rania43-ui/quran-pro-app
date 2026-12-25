@@ -1302,6 +1302,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   itemBuilder: (context, pageIdx) {
                     final pageSurahId = pageIdx + 1;
                     return _KeepAliveSurahPage(
+                      key: ValueKey('keep_alive_surah_$pageSurahId'),
                       child: RepaintBoundary(
                         child: ValueListenableBuilder<int>(
                           valueListenable: QuranAudioService.instance.currentVerse,
