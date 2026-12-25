@@ -380,8 +380,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     if (!QuranAudioService.instance.isPlayerVisible.value) return;
     final newSurahId = QuranAudioService.instance.currentSurahId.value;
     if (newSurahId != _currentSurah.id && mounted) {
-      if (_allSurahs.isEmpty) {
-        _allSurahs = await DatabaseHelper.instance.getAllSurahs();
+      if (_globalAllSurahs.isEmpty) {
+        _globalAllSurahs = await DatabaseHelper.instance.getAllSurahs();
       }
       if (!mounted) return;
       final nextSurah = _allSurahs.firstWhere(
