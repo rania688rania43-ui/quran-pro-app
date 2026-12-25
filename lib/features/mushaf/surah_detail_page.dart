@@ -822,7 +822,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       listWidget = CustomScrollView(
         key: centerKey,
         controller: _controllerForSurah(pageSurahObj.id),
-        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         center: centerKey,
         slivers: [
           SliverList(
@@ -1095,10 +1095,10 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                   reverse: true,
                   pageSnapping: true,
                   allowImplicitScrolling: false,
-                  dragStartBehavior: DragStartBehavior.down,
+                  dragStartBehavior: DragStartBehavior.start,
                   physics: widget.fromPlaylist
                       ? const NeverScrollableScrollPhysics()
-                      : const PageScrollPhysics(),
+                      : const _MushafPagePhysics(),
                   itemCount: 114,
                   onPageChanged: (pageIdx) {
                     final landedId = pageIdx + 1;
@@ -1223,5 +1223,22 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
     );
   }
+}
+class _MushafPagePhysics extends PageScrollPhysics {
+  const _MushafPagePhysics({super.parent});
+
+  @override
+  _MushafPagePhysics applyTo(ScrollPhysics? ancestor) {
+    return _MushafPagePhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  double? get dragStartDistanceMotionThreshold => 24.0;
+
+  @override
+  double get minFlingDistance => 18.0;
+
+  @override
+  SpringDescription get spring => const SpringDescription(mass: 0.3, stiffness: 520.0, damping: 40.0);
 }
 
