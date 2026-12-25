@@ -291,18 +291,24 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
                 break;
               }
             }
-            if (nearestRendered != null && (targetVerse - nearestRendered).abs() <= 5) {
-              final dir = targetVerse > nearestRendered ? 1.0 : -1.0;
-              final nextPx = (ctrl.offset + dir * 280.0).clamp(minExt, maxExt);
-              if ((nextPx - ctrl.offset).abs() <= 1.0) break;
-              ctrl.jumpTo(nextPx);
+            if (nearestRendered != null && nearestRendered > 1 && ctrl.offset > 10.0) {
+              final avgPxPerVerse = ctrl.offset / (nearestRendered - 1);
+              final deltaVerses = targetVerse - nearestRendered;
+              final stepPx = (deltaVerses * avgPxPerVerse).clamp(-span * 0.6, span * 0.6);
+              final nextPx = (ctrl.offset + stepPx).clamp(minExt, maxExt);
+              if ((nextPx - ctrl.offset).abs() <= 2.0) {
+                final nudge = (targetVerse > nearestRendered ? 180.0 : -180.0);
+                ctrl.jumpTo((ctrl.offset + nudge).clamp(minExt, maxExt));
+              } else {
+                ctrl.jumpTo(nextPx);
+              }
             } else {
               final ratio = ((targetVerse - 1) / _verses.length).clamp(0.0, 1.0);
               ctrl.jumpTo((minExt + ratio * span).clamp(minExt, maxExt));
             }
           }
         }
-        await Future.delayed(const Duration(milliseconds: 30));
+        await Future.delayed(const Duration(milliseconds: 28));
       }
       _isJumping = false;
       if (withBlink && mounted && _currentSurah.id == targetSurahId) {
@@ -472,35 +478,24 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       );
       final targetV = QuranAudioService.instance.currentVerse.value;
       _isProgrammaticPageJump = true;
+      _isJumping = true;
       try {
         await _loadVerses(nextSurah, targetVerse: targetV, shouldJump: false);
         if (!mounted) return;
+        _playlistAnchorVerse = targetV;
+        _focusedVerseNotifier.value = targetV;
+        _savedFocusedVerses[newSurahId] = targetV;
         if (_pageController.hasClients && _pageController.position.haveDimensions) {
           _pageController.jumpToPage((newSurahId - 1).clamp(0, 113));
         }
-        _focusedVerseNotifier.value = targetV;
-        _savedFocusedVerses[newSurahId] = targetV;
         setState(() {});
-        await Future.delayed(const Duration(milliseconds: 110));
+        await Future.delayed(const Duration(milliseconds: 140));
       } finally {
         _isProgrammaticPageJump = false;
       }
       if (!mounted) return;
       if (targetV > 1) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || _currentSurah.id != newSurahId) return;
-          final ctrl = _controllerForSurah(newSurahId);
-          if (ctrl.hasClients && _verses.isNotEmpty) {
-            final minExt = ctrl.position.minScrollExtent;
-            final maxExt = ctrl.position.maxScrollExtent;
-            final span = maxExt - minExt;
-            if (span > 0) {
-              final ratio = ((targetV - 1) / _verses.length).clamp(0.0, 1.0);
-              ctrl.jumpTo((minExt + ratio * span).clamp(minExt, maxExt));
-            }
-          }
-          _jumpToFocusedVerse(withBlink: false);
-        });
+        _jumpToFocusedVerse(withBlink: false);
       } else {
         _jumpToTopOfSurah();
       }
