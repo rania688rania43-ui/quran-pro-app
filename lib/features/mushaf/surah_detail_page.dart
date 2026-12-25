@@ -745,7 +745,9 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
       onTajwidChanged: (val) => setState(() { _globalTajwidCache.clear(); _tajwidEnabled = val; }),
       onLatinChanged: (val) => setState(() => _showLatin = val),
       onTranslationChanged: (val) => setState(() => _showTranslation = val),
-      onReciterOrGuideUpdated: () => setState(() {}),
+      onReciterOrGuideUpdated: () => setState(() {
+        _globalTajwidCache.clear();
+      }),
     );
   }
   @override
