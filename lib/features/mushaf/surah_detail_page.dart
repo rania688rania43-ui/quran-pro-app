@@ -220,7 +220,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     });
   }
 
-  void _jumpToFocusedVerse({bool withBlink = true, bool instant = false}) {
+  void _jumpToFocusedVerse({bool withBlink = true}) {
     final targetSurahId = _currentSurah.id;
     final targetVerse = _focusedVerseNotifier.value;
     if (targetVerse <= 1) {
@@ -465,6 +465,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     _topBannerEntry = null;
 
     final topOffset = MediaQuery.of(context).padding.top + kToolbarHeight + 8;
+    final bannerBg = isSuccess ? Theme.of(context).primaryColor : Colors.grey.shade800;
     late OverlayEntry entry;
     entry = OverlayEntry(
       builder: (_) => Positioned(
@@ -476,7 +477,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: isSuccess ? Theme.of(context).primaryColor : Colors.grey.shade800,
+              color: bannerBg,
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
@@ -711,7 +712,7 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
   }
 
   void _goToNextSurah() {
-    if (_currentSurah.id >= 114 || !_pageController.hasClients) return;
+    if (_isLoading || _currentSurah.id >= 114 || !_pageController.hasClients) return;
     _pageController.animateToPage(_currentSurah.id, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
   }
 
@@ -822,10 +823,14 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
 
   List<InlineSpan> _getCachedTajwidSpans(int surahId, Verse v, TextStyle baseStyle, bool isDark) {
     final key = '$surahId:${v.verseNumber}:$_rasmType:$_tajwidEnabled:$isDark:${_arabicFontSize.round()}';
-    return _globalTajwidCache.putIfAbsent(
-      key,
-      () => TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled),
-    );
+    final cached = _globalTajwidCache[key];
+    if (cached != null) return cached;
+    if (_globalTajwidCache.length >= 800) {
+      _globalTajwidCache.remove(_globalTajwidCache.keys.first);
+    }
+    final built = TajwidHelper.buildTajwidSpans(_verseArabicSource(v), baseStyle, _tajwidEnabled);
+    _globalTajwidCache[key] = built;
+    return built;
   }
 
   Widget _buildMushafPageView(Surah pageSurahObj, List<Verse> pageVerses, bool isCurrentPage, Color primary, Color defaultArabicColor, int activeVerse, bool isDark) {
