@@ -315,8 +315,8 @@ class _SurahDetailPageState extends State<SurahDetailPage> with WidgetsBindingOb
     final cached = _globalVersesCache[id];
     final verse = _savedFocusedVerses[id] ?? 1;
 
-    for (final v in cached ?? <Verse>[]) {
-      _keyForVerse(id, v.verseNumber);
+    for (final v in verses) {
+      _keyForVerse(targetSurah.id, v.verseNumber);
     }
     setState(() {
       _currentSurah = surah;
