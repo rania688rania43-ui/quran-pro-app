@@ -9,7 +9,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      background-color: #020408;
+      background-color: #000003;
       overflow: hidden;
     }
     canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
@@ -20,28 +20,43 @@
   <script>
     (function init() {
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 2000);
-      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+      const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 2500);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-      renderer.setClearColor(0x020408, 1);
+      renderer.setClearColor(0x000003, 1);
       document.body.appendChild(renderer.domElement);
 
       const R = 100;
 
-      // Tekstur Bumi yang Dikirim Langsung dari Flutter (100% Bebas Blokir file:// Android WebView)
-      const earthTex = new THREE.Texture();
-      earthTex.colorSpace = THREE.SRGBColorSpace;
-      earthTex.generateMipmaps = false;
-      earthTex.minFilter = THREE.LinearFilter;
+      function makeTex(isColor) {
+        const t = new THREE.Texture();
+        if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+        t.generateMipmaps = false;
+        t.minFilter = THREE.LinearFilter;
+        return t;
+      }
 
-      window.setEarthTexture = function(dataUrl) {
+      const dayTex = makeTex(true);
+      const nightTex = makeTex(true);
+      const bumpTex = makeTex(false);
+      const cloudTex = makeTex(false);
+
+      function loadIntoTex(tex, dataUrl) {
+        if (!dataUrl) return;
         const img = new Image();
         img.onload = function() {
-          earthTex.image = img;
-          earthTex.needsUpdate = true;
+          tex.image = img;
+          tex.needsUpdate = true;
         };
         img.src = dataUrl;
+      }
+
+      window.setGlobeTextures = function(dayUrl, nightUrl, bumpUrl, cloudUrl) {
+        loadIntoTex(dayTex, dayUrl);
+        loadIntoTex(nightTex, nightUrl);
+        loadIntoTex(bumpTex, bumpUrl);
+        loadIntoTex(cloudTex, cloudUrl);
       };
 
       function getSunDirection() {
@@ -58,29 +73,83 @@
         ).normalize();
       }
 
-      // Pencahayaan Matahari Terang & Siluet Malam Jelas
-      scene.add(new THREE.AmbientLight(0x1a283d, 0.48));
-      const sunLight = new THREE.DirectionalLight(0xfffdf8, 3.6);
+      scene.add(new THREE.AmbientLight(0x020306, 0.08));
+      const sunLight = new THREE.DirectionalLight(0xfffdf8, 5.2);
       scene.add(sunLight);
 
-      const earthMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(R, 56, 56),
-        new THREE.MeshLambertMaterial({ map: earthTex })
-      );
-      scene.add(earthMesh);
+      const earthMat = new THREE.MeshPhongMaterial({
+        map: dayTex,
+        bumpMap: bumpTex,
+        bumpScale: 3.2,
+        specularMap: dayTex,
+        specular: new THREE.Color(0x3a6b9c),
+        shininess: 22
+      });
+      earthMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uNightTex = { value: nightTex };
+        shader.uniforms.uSunDir = { value: getSunDirection() };
+        earthMat.userData.shader = shader;
 
-      // Matahari Terang di Luar Angkasa
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', `#include <common>\nuniform sampler2D uNightTex;\nuniform vec3 uSunDir;\nvarying vec3 vCustomWorldNormal;`)
+          .replace(
+            '#include <dithering_fragment>',
+            `
+            float sunDot = dot(normalize(vCustomWorldNormal), normalize(uSunDir));
+            float nightMask = smoothstep(0.10, -0.22, sunDot);
+            vec3 cityGlow = texture2D(uNightTex, vMapUv).rgb * vec3(1.95, 1.40, 0.72);
+            gl_FragColor.rgb = gl_FragColor.rgb * 1.15 + (cityGlow * nightMask * 1.65);
+            #include <dithering_fragment>
+            `
+          );
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>\nvarying vec3 vCustomWorldNormal;`)
+          .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nvCustomWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`);
+      };
+
+      scene.add(new THREE.Mesh(new THREE.SphereGeometry(R, 64, 64), earthMat));
+
+      const cloudMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(R * 1.012, 56, 56),
+        new THREE.MeshPhongMaterial({ map: cloudTex, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending })
+      );
+      scene.add(cloudMesh);
+
+      const atmosMat = new THREE.ShaderMaterial({
+        uniforms: { uSunDir: { value: getSunDirection() }, uSunsetAmt: { value: 0.0 } },
+        transparent: true, blending: THREE.AdditiveBlending, side: THREE.FrontSide, depthWrite: false,
+        vertexShader: `varying vec3 vNormal; varying vec3 vViewPosition; varying vec3 vWorldNormal; void main() { vNormal = normalize(normalMatrix * normal); vWorldNormal = normalize(mat3(modelMatrix) * normal); vec4 mvPos = modelViewMatrix * vec4(position, 1.0); vViewPosition = -mvPos.xyz; gl_Position = projectionMatrix * mvPos; }`,
+        fragmentShader: `uniform vec3 uSunDir; uniform float uSunsetAmt; varying vec3 vNormal; varying vec3 vViewPosition; varying vec3 vWorldNormal; void main() { vec3 viewDir = normalize(vViewPosition); vec3 wn = normalize(vWorldNormal); vec3 sd = normalize(uSunDir); float rim = pow(1.0 - max(0.0, dot(vNormal, viewDir)), 4.4); float sunAlign = dot(wn, sd); float dayVis = smoothstep(-0.24, 0.35, sunAlign); float sunsetFocus = smoothstep(0.15, 0.85, sunAlign) * uSunsetAmt; vec3 blueGlow = vec3(0.24, 0.64, 1.0) * dayVis * 1.35; vec3 redGlow = vec3(1.0, 0.34, 0.08) * sunsetFocus * 2.1; gl_FragColor = vec4((blueGlow + redGlow) * rim, 1.0); }`
+      });
+      scene.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.015, 56, 56), atmosMat));
+
       const flareCanvas = document.createElement('canvas');
-      flareCanvas.width = 256; flareCanvas.height = 256;
+      flareCanvas.width = 512; flareCanvas.height = 512;
       const ctx = flareCanvas.getContext('2d');
-      const grad = ctx.createRadialGradient(128, 128, 1, 128, 128, 128);
+      const grad = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
       grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-      grad.addColorStop(0.16, 'rgba(255, 248, 225, 0.95)');
-      grad.addColorStop(0.42, 'rgba(255, 215, 150, 0.35)');
+      grad.addColorStop(0.06, 'rgba(255, 255, 255, 1.0)');
+      grad.addColorStop(0.12, 'rgba(255, 250, 235, 0.85)');
+      grad.addColorStop(0.28, 'rgba(255, 230, 180, 0.25)');
+      grad.addColorStop(0.60, 'rgba(180, 215, 255, 0.05)');
       grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillRect(0, 0, 512, 512);
 
+      ctx.save();
+      ctx.translate(256, 256);
+      for (let i = 0; i < 2; i++) {
+        ctx.rotate(i * Math.PI / 2);
+        const ray = ctx.createLinearGradient(-240, 0, 240, 0);
+        ray.addColorStop(0.0, 'rgba(255,255,255,0)');
+        ray.addColorStop(0.45, 'rgba(255,250,240,0.22)');
+        ray.addColorStop(0.5, 'rgba(255,255,255,0.55)');
+        ray.addColorStop(0.55, 'rgba(255,250,240,0.22)');
+        ray.addColorStop(1.0, 'rgba(255,255,255,0)');
+        ctx.fillStyle = ray;
+        ctx.fillRect(-240, -1.5, 480, 3);
+      }
+      ctx.restore();
       const sunSpriteMat = new THREE.SpriteMaterial({
         map: new THREE.CanvasTexture(flareCanvas),
         color: new THREE.Color(0xffffff),
@@ -93,31 +162,45 @@
       sunSprite.scale.set(250, 250, 1);
       scene.add(sunSprite);
 
+      let currentSunDir = getSunDirection();
       function syncSun() {
-        const dir = getSunDirection();
-        sunLight.position.copy(dir).multiplyScalar(500);
-        sunSprite.position.copy(dir).multiplyScalar(450);
+        currentSunDir = getSunDirection();
+        sunLight.position.copy(currentSunDir).multiplyScalar(500);
+        sunSprite.position.copy(currentSunDir).multiplyScalar(450);
+        atmosMat.uniforms.uSunDir.value.copy(currentSunDir);
+        if (earthMat.userData.shader) earthMat.userData.shader.uniforms.uSunDir.value.copy(currentSunDir);
       }
       syncSun();
-      // Bintang Ruang Angkasa Ringan
+
+      // Pita Bima Sakti & Ribuan Bintang Ringan
       const starGeo = new THREE.BufferGeometry();
-      const starCount = 900;
+      const starCount = 2400;
       const starPos = new Float32Array(starCount * 3);
+      const starColors = new Float32Array(starCount * 3);
+      const palette = [new THREE.Color(0xffffff), new THREE.Color(0xcce4ff), new THREE.Color(0xffe9c4)];
+      const milkyTilt = new THREE.Euler(0.95, 0.2, 0.45);
       for (let i = 0; i < starCount; i++) {
-        const r = 750 + Math.random() * 600;
+        const r = 850 + Math.random() * 900;
         const theta = Math.random() * Math.PI * 2;
-        const phi = Math.acos(2 * Math.random() - 1);
-        starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-        starPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-        starPos[i * 3 + 2] = r * Math.cos(phi);
+        const isBand = i > 1300;
+        const y = isBand ? (Math.random() - Math.random()) * 0.26 : (Math.random() * 2 - 1);
+        const rad = Math.sqrt(Math.max(0, 1 - y * y));
+        const v = new THREE.Vector3(rad * Math.cos(theta), y, rad * Math.sin(theta));
+        if (isBand) v.applyEuler(milkyTilt);
+        v.multiplyScalar(r);
+        starPos[i * 3] = v.x; starPos[i * 3 + 1] = v.y; starPos[i * 3 + 2] = v.z;
+        const bright = isBand ? (0.35 + Math.random() * 0.55) : (0.55 + Math.random() * 0.45);
+        const col = palette[i % palette.length];
+        starColors[i * 3] = col.r * bright; starColors[i * 3 + 1] = col.g * bright; starColors[i * 3 + 2] = col.b * bright;
       }
       starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-      scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 1.5, color: 0xcfe0ff, transparent: true, opacity: 0.7 })));
+      starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+      scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 1.8, vertexColors: true, transparent: true, opacity: 0.88 })));
 
-      // Jarak Kamera Lebih Mundur (375) Agar Bola Dunia Lebih Kecil & Bulat Utuh Tidak Keluar Jalur
+      // Jarak Kamera Bulat Utuh & Kecepatan 1 Menit = 1 Putaran (0.00175)
       let camLng = 110 * Math.PI / 180;
-      let camLat = 5 * Math.PI / 180;
-      let camDist = 375;
+      let camLat = 6 * Math.PI / 180;
+      let camDist = 370;
       let isDragging = false, prevX = 0, prevY = 0;
 
       const dom = renderer.domElement;
@@ -130,7 +213,7 @@
         prevX = e.clientX; prevY = e.clientY;
       });
 
-      // Grup Titik & Gelombang Hijau Cerah (#00E676)
+      // Grup Titik & Cincin Berdenyut Hijau Cerah (#00E676)
       const staticGroup = new THREE.Group();
       const waveGroup = new THREE.Group();
       scene.add(staticGroup);
@@ -199,21 +282,29 @@
       const colRed = new THREE.Color(0xff4518);
       const colGold = new THREE.Color(0xffb84d);
       const colWhite = new THREE.Color(0xffffff);
-      let pulse = 0;
+      let pulse = 0, flareTick = 0;
 
       (function animate() {
         requestAnimationFrame(animate);
         if (!isDragging) camLng -= 0.00175;
+        cloudMesh.rotation.y += 0.00035;
         camera.position.x = camDist * Math.cos(camLat) * Math.cos(camLng);
         camera.position.y = camDist * Math.sin(camLat);
         camera.position.z = -camDist * Math.cos(camLat) * Math.sin(camLng);
         camera.lookAt(0, 0, 0);
 
-        // Transisi Warna Matahari: Putih -> Kuning -> Merah saat Menyentuh Garis Tepi Bumi
         const toSun = sunSprite.position.clone().sub(camera.position).normalize();
         const toEarth = camera.position.clone().negate().normalize();
         const gap = toSun.angleTo(toEarth) - Math.asin(R / camDist);
         const horizonProx = Math.max(0, Math.min(1, (gap + 0.015) / 0.12));
+        const sunsetIntensity = 1.0 - horizonProx;
+        atmosMat.uniforms.uSunsetAmt.value = sunsetIntensity;
+
+        flareTick += 0.04;
+        sunSpriteMat.rotation += 0.004;
+        const shimmer = 1.0 + Math.sin(flareTick) * 0.06 + Math.cos(flareTick * 1.7) * 0.03;
+        sunSprite.scale.set(250 * shimmer * (1.0 + sunsetIntensity * 0.35), 250 * shimmer, 1);
+
         if (horizonProx < 0.45) {
           sunSpriteMat.color.copy(colRed).lerp(colGold, horizonProx / 0.45);
         } else {
