@@ -45,18 +45,14 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
   late final WebViewController _webCtrl;
   bool _globeReady = false;
   late Timer _clockTimer;
-  late Timer _labelRotateTimer;
   DateTime _nowUtc = DateTime.now().toUtc();
-  int _labelPage = 0;
-
-  WorldCityPoint? _selectedCity;
 
   @override
   void initState() {
     super.initState();
     _webCtrl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF000003))
+      ..setBackgroundColor(const Color(0xFF020408))
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageFinished: (_) {
@@ -72,20 +68,14 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
       setState(() => _nowUtc = DateTime.now().toUtc());
       _pushGlobeData();
     });
-
-    _labelRotateTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (!mounted) return;
-      setState(() => _labelPage++);
-      _pushGlobeData();
-    });
   }
 
   @override
   void dispose() {
     _clockTimer.cancel();
-    _labelRotateTimer.cancel();
     super.dispose();
   }
+
   List<LiveAdhanWave> _evaluateWaves(DateTime nowUtc) {
     final results = <LiveAdhanWave>[];
     for (final node in kGlobalAdhanCities) {
@@ -124,155 +114,33 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
     results.sort((a, b) => a.diffMinutes.compareTo(b.diffMinutes));
     return results;
   }
-
-  String _getUserStatusText() {
-    final nowLocal = DateTime.now();
-    final pt = AdhanScheduler.computePrayerTimes(widget.userLat, widget.userLng, date: nowLocal);
-    final list = [
-      MapEntry('Subuh', pt.fajr),
-      MapEntry('Dzuhur', pt.dhuhr),
-      MapEntry('Ashar', pt.asr),
-      MapEntry('Maghrib', pt.maghrib),
-      MapEntry('Isya', pt.isha),
-    ];
-    for (final e in list) {
-      if (nowLocal.isBefore(e.value)) {
-        final rem = e.value.difference(nowLocal);
-        final h = rem.inHours;
-        final m = rem.inMinutes % 60;
-        return h > 0 ? 'Menuju ${e.key} (${h}j ${m}m)' : 'Menuju ${e.key} (${m}m lagi)';
-      }
-    }
-    return 'Waktu Isya berlangsung';
-  }
-
   void _pushGlobeData() {
     if (!_globeReady) return;
     final waves = _evaluateWaves(_nowUtc);
-    const batchSize = 4;
-    final totalBatches = waves.isEmpty ? 1 : (waves.length / batchSize).ceil();
-    final currentBatch = _labelPage % totalBatches;
-    final startIdx = currentBatch * batchSize;
-
-    final wavePayload = <Map<String, dynamic>>[];
-    for (int i = 0; i < waves.length; i++) {
-      final w = waves[i];
-      final showLabel = i >= startIdx && i < startIdx + batchSize;
-      wavePayload.add({
-        'city': w.city.name,
-        'prayer': w.prayerName,
-        'time': w.localTimeText,
-        'lat': w.city.lat,
-        'lng': w.city.lng,
-        'showLabel': showLabel,
-      });
-    }
-
     final payload = jsonEncode({
-      'userLocation': {
-        'city': widget.userCity,
-        'status': _getUserStatusText(),
-        'lat': widget.userLat,
-        'lng': widget.userLng,
-      },
+      'userLocation': {'lat': widget.userLat, 'lng': widget.userLng},
       'allCities': kGlobalAdhanCities.map((c) => {'lat': c.lat, 'lng': c.lng}).toList(),
-      'activeWaves': wavePayload,
+      'activeWaves': waves.map((w) => {'lat': w.city.lat, 'lng': w.city.lng}).toList(),
     });
     _webCtrl.runJavaScript('if(window.updateAdhanGlobe) window.updateAdhanGlobe($payload);');
   }
 
   void _focusOnCity(WorldCityPoint city) {
-    setState(() => _selectedCity = city);
     if (_globeReady) {
       _webCtrl.runJavaScript('if(window.focusGlobeCity) window.focusGlobeCity(${city.lat}, ${city.lng});');
     }
   }
-  String _fmt(DateTime dt) =>
-      '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
 
-  Widget _buildPrayerScheduleCard() {
-    final targetLat = _selectedCity?.lat ?? widget.userLat;
-    final targetLng = _selectedCity?.lng ?? widget.userLng;
-    final targetName = _selectedCity?.name ?? widget.userCity;
-    final offsetMins = _selectedCity != null
-        ? (_selectedCity!.tzOffset * 60).round()
-        : DateTime.now().timeZoneOffset.inMinutes;
-    final targetNow = _nowUtc.add(Duration(minutes: offsetMins));
-    final pt = AdhanScheduler.computePrayerTimes(targetLat, targetLng, date: targetNow);
-
-    DateTime align(DateTime raw) {
-      final u = raw.toUtc().add(Duration(minutes: offsetMins));
-      return DateTime.utc(targetNow.year, targetNow.month, targetNow.day, u.hour, u.minute);
-    }
-
-    final items = [
-      {'name': 'Subuh', 'time': _fmt(align(pt.fajr))},
-      {'name': 'Dzuhur', 'time': _fmt(align(pt.dhuhr))},
-      {'name': 'Ashar', 'time': _fmt(align(pt.asr))},
-      {'name': 'Maghrib', 'time': _fmt(align(pt.maghrib))},
-      {'name': 'Isya', 'time': _fmt(align(pt.isha))},
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.schedule_rounded, color: Colors.amberAccent, size: 16),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Jadwal Shalat • $targetName',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-              ),
-              if (_selectedCity != null)
-                InkWell(
-                  onTap: () {
-                    setState(() => _selectedCity = null);
-                    if (_globeReady) {
-                      _webCtrl.runJavaScript('if(window.focusGlobeCity) window.focusGlobeCity(${widget.userLat}, ${widget.userLng});');
-                    }
-                  },
-                  child: const Text('Lokasi Saya', style: TextStyle(color: Colors.cyanAccent, fontSize: 11.5, fontWeight: FontWeight.bold)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: items.map((e) => Column(
-              children: [
-                Text(e['name']!, style: const TextStyle(color: Colors.white60, fontSize: 11)),
-                const SizedBox(height: 3),
-                Text(e['time']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12.5)),
-              ],
-            )).toList(),
-          ),
-        ],
-      ),
-    );
-  }
   @override
   Widget build(BuildContext context) {
     final activeWaves = _evaluateWaves(_nowUtc);
-    final userStatus = _getUserStatusText();
 
     return Scaffold(
       backgroundColor: const Color(0xFF020408),
       body: Column(
         children: [
           Expanded(
-            flex: 52,
+            flex: 56,
             child: Stack(
               children: [
                 WebViewWidget(controller: _webCtrl),
@@ -297,7 +165,7 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
                         const SizedBox(width: 10),
                         const Expanded(
                           child: Text(
-                            'Gelombang Adzan Dunia 3D',
+                            'Gelombang Adzan Dunia',
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15.5),
                           ),
                         ),
@@ -321,106 +189,87 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
             ),
           ),
           Expanded(
-            flex: 48,
+            flex: 44,
             child: Container(
               width: double.infinity,
               decoration: const BoxDecoration(
-                color: Color(0xFF0B1411),
+                color: Color(0xFF0E1A16),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 border: Border(top: BorderSide(color: Colors.white12)),
               ),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      setState(() => _selectedCity = null);
-                      if (_globeReady) {
-                        _webCtrl.runJavaScript('if(window.focusGlobeCity) window.focusGlobeCity(${widget.userLat}, ${widget.userLng});');
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Colors.cyanAccent.withOpacity(0.18), Colors.teal.withOpacity(0.10)],
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.cyanAccent.withOpacity(0.45)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.my_location_rounded, color: Colors.cyanAccent, size: 22),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Lokasi Anda • ${widget.userCity}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Colors.cyanAccent, fontWeight: FontWeight.bold, fontSize: 13),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(userStatus, style: const TextStyle(color: Colors.white, fontSize: 12)),
-                              ],
-                            ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.graphic_eq_rounded, color: Colors.amberAccent, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Adzan Berkumandang Sekarang (${activeWaves.length} Kota)',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
                           ),
-                        ],
-                      ),
+                        ),
+                        const Row(
+                          children: [
+                            Icon(Icons.circle, color: Colors.cyanAccent, size: 8),
+                            SizedBox(width: 4),
+                            Text('Anda', style: TextStyle(color: Colors.white60, fontSize: 11)),
+                            SizedBox(width: 10),
+                            Icon(Icons.circle, color: Colors.amberAccent, size: 8),
+                            SizedBox(width: 4),
+                            Text('Adzan', style: TextStyle(color: Colors.white60, fontSize: 11)),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  _buildPrayerScheduleCard(),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      const Icon(Icons.graphic_eq_rounded, color: Colors.amberAccent, size: 17),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Adzan Berkumandang Sekarang (${activeWaves.length} Kota)',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  if (activeWaves.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        'Gelombang adzan sedang melintasi samudera menuju kota berikutnya...',
-                        style: TextStyle(color: Colors.white60, fontSize: 12),
-                      ),
-                    )
-                  else
-                    ...activeWaves.map((w) => InkWell(
-                          onTap: () => _focusOnCity(w.city),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 7),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: const BoxDecoration(color: Colors.amberAccent, shape: BoxShape.circle),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    '${w.city.name} • Adzan ${w.prayerName}',
-                                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
+                  const Divider(color: Colors.white12, height: 1),
+                  Expanded(
+                    child: activeWaves.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'Gelombang adzan sedang melintasi samudera menuju kota berikutnya...',
+                              style: TextStyle(color: Colors.white60, fontSize: 12.5),
+                            ),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                            itemCount: activeWaves.length,
+                            separatorBuilder: (_, __) => const Divider(color: Colors.white10, height: 1),
+                            itemBuilder: (_, i) {
+                              final w = activeWaves[i];
+                              return InkWell(
+                                onTap: () => _focusOnCity(w.city),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 9,
+                                        height: 9,
+                                        decoration: const BoxDecoration(color: Colors.amberAccent, shape: BoxShape.circle),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          '${w.city.name} • Adzan ${w.prayerName}',
+                                          style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
+                                      Text(
+                                        w.diffMinutes == 0 ? 'Baru saja (${w.localTimeText})' : '${w.diffMinutes}m lalu (${w.localTimeText})',
+                                        style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                Text(
-                                  w.diffMinutes == 0 ? 'Baru saja (${w.localTimeText})' : '${w.diffMinutes}m lalu (${w.localTimeText})',
-                                  style: const TextStyle(color: Colors.amberAccent, fontSize: 11.5),
-                                ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
-                        )),
+                  ),
                 ],
               ),
             ),
