@@ -29,22 +29,12 @@
 
       const R = 100;
 
-      // Perkecil resolusi tekstur ke 1024x512 di memori agar ringan 95% & tidak hang di Android WebView
-      const earthCanvas = document.createElement('canvas');
-      earthCanvas.width = 1024;
-      earthCanvas.height = 512;
-      const eCtx = earthCanvas.getContext('2d');
-      eCtx.fillStyle = '#0c2340';
-      eCtx.fillRect(0, 0, 1024, 512);
-      const earthTex = new THREE.CanvasTexture(earthCanvas);
+      // Muat Tekstur Benua Langsung via WebGL TextureLoader (Tanpa Mipmap Berat & Bebas Blokir file://)
+      const loader = new THREE.TextureLoader();
+      const earthTex = loader.load('./earth-day.jpg');
       earthTex.colorSpace = THREE.SRGBColorSpace;
-
-      const rawImg = new Image();
-      rawImg.onload = function() {
-        eCtx.drawImage(rawImg, 0, 0, 1024, 512);
-        earthTex.needsUpdate = true;
-      };
-      rawImg.src = './earth-day.jpg';
+      earthTex.generateMipmaps = false;
+      earthTex.minFilter = THREE.LinearFilter;
 
       function getSunDirection() {
         const now = new Date();
@@ -60,9 +50,9 @@
         ).normalize();
       }
 
-      // Pencahayaan Jelas (Siang Terang & Malam Tetap Terlihat Kontur Benua)
-      scene.add(new THREE.AmbientLight(0x3a5275, 0.95));
-      const sunLight = new THREE.DirectionalLight(0xfffdf8, 2.2);
+      // Pencahayaan Matahari Terang & Siluet Malam Jelas
+      scene.add(new THREE.AmbientLight(0x1a283d, 0.48));
+      const sunLight = new THREE.DirectionalLight(0xfffdf8, 3.6);
       scene.add(sunLight);
 
       const earthMesh = new THREE.Mesh(
@@ -71,8 +61,34 @@
       );
       scene.add(earthMesh);
 
+      // Matahari Terang di Luar Angkasa
+      const flareCanvas = document.createElement('canvas');
+      flareCanvas.width = 256; flareCanvas.height = 256;
+      const ctx = flareCanvas.getContext('2d');
+      const grad = ctx.createRadialGradient(128, 128, 1, 128, 128, 128);
+      grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      grad.addColorStop(0.16, 'rgba(255, 248, 225, 0.95)');
+      grad.addColorStop(0.42, 'rgba(255, 215, 150, 0.35)');
+      grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+
+      const sunSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: new THREE.CanvasTexture(flareCanvas),
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          depthTest: true,
+          depthWrite: false
+        })
+      );
+      sunSprite.scale.set(250, 250, 1);
+      scene.add(sunSprite);
+
       function syncSun() {
-        sunLight.position.copy(getSunDirection()).multiplyScalar(450);
+        const dir = getSunDirection();
+        sunLight.position.copy(dir).multiplyScalar(500);
+        sunSprite.position.copy(dir).multiplyScalar(450);
       }
       syncSun();
       // Bintang Ruang Angkasa Ringan
@@ -175,7 +191,7 @@
       let pulse = 0;
       (function animate() {
         requestAnimationFrame(animate);
-        if (!isDragging) camLng -= 0.004;
+        if (!isDragging) camLng -= 0.00175;
         camera.position.x = camDist * Math.cos(camLat) * Math.cos(camLng);
         camera.position.y = camDist * Math.sin(camLat);
         camera.position.z = -camDist * Math.cos(camLat) * Math.sin(camLng);
