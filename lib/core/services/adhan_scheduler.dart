@@ -193,15 +193,60 @@ class AdhanScheduler {
   }
 
   static PrayerTimes computePrayerTimes(double lat, double lng, {DateTime? date}) {
-    final coords = Coordinates(lat, lng);
-    final params = CalculationMethod.singapore.getParameters();
-    params.madhab = Madhab.shafi;
-    params.adjustments.fajr = 3;
-    params.adjustments.sunrise = -3;
-    params.adjustments.dhuhr = 2;
-    params.adjustments.asr = 3;
-    params.adjustments.maghrib = 2;
-    params.adjustments.isha = 2;
+    // Kaidah Aqrab al-Bilad untuk wilayah dalam Lingkar Kutub ekstrem (>= 66.5° LU/LS)
+    // agar tetap memiliki siklus siang-malam normal tanpa error/NaN sepanjang tahun.
+    final effectiveLat = lat.abs() >= 66.5 ? (lat.isNegative ? -65.0 : 65.0) : lat;
+    final coords = Coordinates(effectiveLat, lng);
+
+    late final CalculationParameters params;
+    final isIndonesiaSea = lat >= -11.5 && lat <= 8.0 && lng >= 94.0 && lng <= 142.0;
+    final isArabianGulf = lat >= 12.0 && lat <= 33.0 && lng >= 34.0 && lng <= 60.0;
+    final isSouthAsia = lat >= 6.0 && lat <= 37.5 && lng > 60.0 && lng < 94.0;
+    final isEgyptAfrica = lat >= 15.0 && lat <= 37.0 && lng >= -17.0 && lng <= 38.0;
+    final isNorthAmerica = lat >= 15.0 && lat <= 72.0 && lng >= -170.0 && lng <= -50.0;
+    final isFrance = lat >= 41.3 && lat <= 51.1 && lng >= -5.2 && lng <= 9.6;
+
+    if (isIndonesiaSea) {
+      // Standar resmi Kemenag RI: Subuh -20°, Isya -18°, Mazhab Syafi'i, Ikhtiyat +2 menit
+      params = CalculationMethod.singapore.getParameters();
+      params.madhab = Madhab.shafi;
+      params.adjustments.fajr = 2;
+      params.adjustments.sunrise = -2;
+      params.adjustments.dhuhr = 2;
+      params.adjustments.asr = 2;
+      params.adjustments.maghrib = 2;
+      params.adjustments.isha = 2;
+    } else if (isArabianGulf) {
+      // Kalender resmi Universitas Umm al-Qura, Makkah
+      params = CalculationMethod.umm_al_qura.getParameters();
+      params.madhab = Madhab.shafi;
+    } else if (isSouthAsia) {
+      // Standar University of Islamic Sciences, Karachi (Pakistan, India, Bangladesh)
+      params = CalculationMethod.karachi.getParameters();
+      params.madhab = Madhab.shafi;
+    } else if (isEgyptAfrica) {
+      // Egyptian General Authority of Survey
+      params = CalculationMethod.egyptian.getParameters();
+      params.madhab = Madhab.shafi;
+    } else if (isNorthAmerica) {
+      // Islamic Society of North America (ISNA)
+      params = CalculationMethod.north_america.getParameters();
+      params.madhab = Madhab.shafi;
+    } else if (isFrance) {
+      // Standar resmi UOIF Prancis (Subuh 12°, Isya 12°)
+      params = CalculationParameters(fajrAngle: 12.0, ishaAngle: 12.0);
+      params.madhab = Madhab.shafi;
+    } else {
+      // Muslim World League (MWL) untuk Eropa dan wilayah dunia lainnya
+      params = CalculationMethod.muslim_world_league.getParameters();
+      params.madhab = Madhab.shafi;
+    }
+
+    // Aturan lintang tinggi (48° - 66.5° LU/LS) agar Subuh & Isya akurat saat musim panas/dingin
+    if (effectiveLat.abs() > 48.0) {
+      params.highLatitudeRule = HighLatitudeRule.seventh_of_the_night;
+    }
+
     final target = date ?? DateTime.now();
     return PrayerTimes(coords, DateComponents.from(target), params);
   }
