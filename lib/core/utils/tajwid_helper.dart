@@ -101,7 +101,7 @@ class TajwidHelper {
       {'key': 'qalqalah', 're': RegExp(r'[قطبجد](?:[\u0652\u06E1]|[\u064C-\u0651\u0653-\u0657\u0670]{0,2}(?=$|[\u06D6-\u06D8\u06DA-\u06DB]))')},
     ];
 
-    final stopWaqafRe = RegExp(r'[\u0615\u06D7\u06D8\u06DA\u06DB\u06DC]');
+    final stopWaqafRe = RegExp(r'[\u0615\u06D6\u06D7\u06D8\u06DA\u06DB\u06DC]');
     final charColors = List<Color?>.filled(text.length, null);
     if (enabled) {
       for (final r in rules) {
