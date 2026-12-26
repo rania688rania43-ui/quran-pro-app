@@ -90,7 +90,7 @@ class TajwidHelper {
     const liveVowel = '(?![\\u0652\\u06E1])[$vowelMarks]+';
 
     final rules = <Map<String, dynamic>>[
-      {'key': 'iqlab', 're': RegExp('(?:ن[\\u0652\\u06E2\\u06ED]?|$tanwin|$baseLetter\\u0651?[\\u064E\\u064F\\u0650][\\u06E2\\u06ED])[^\\u0621-\\u064A\\u0671\\u06A9\\u06CC]*ب$liveVowel')},
+      {'key': 'iqlab', 're': RegExp('(?:$nunMati[\\u06E2\\u06ED]?|ن[\\u06E2\\u06ED]|$tanwin|$baseLetter\\u0651?[\\u064E\\u064F\\u0650][\\u06E2\\u06ED])[^\\u0621-\\u064A\\u0671\\u06A9\\u06CC]*ب$liveVowel')},
       {'key': 'idgham_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[ينمو\u06CC]$liveVowel')},
       {'key': 'idgham_wo_ghunnah', 're': RegExp('$nunOrTanwin$washalWordGap[لر]$liveVowel')},
       {'key': 'idgham_shafawi', 're': RegExp('$mimMati${washalWordGap}م$liveVowel')},
