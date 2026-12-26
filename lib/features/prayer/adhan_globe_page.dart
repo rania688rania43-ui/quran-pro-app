@@ -63,7 +63,7 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
       )
       ..loadFlutterAsset('assets/globe/index.html');
 
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+    _clockTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!mounted) return;
       setState(() => _nowUtc = DateTime.now().toUtc());
       _pushGlobeData();
@@ -98,13 +98,13 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
 
       for (final e in prayers.entries) {
         final diffSec = cityLocal.difference(e.value).inSeconds;
-        if (diffSec >= 0 && diffSec <= 30) {
+        if (diffSec >= 0 && diffSec <= 180) {
           final hh = e.value.hour.toString().padLeft(2, '0');
           final mm = e.value.minute.toString().padLeft(2, '0');
           results.add(LiveAdhanWave(
             city: node,
             prayerName: e.key,
-            diffMinutes: diffSec,
+            diffMinutes: diffSec ~/ 60,
             localTimeText: '$hh:$mm',
           ));
           break;
@@ -139,57 +139,57 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
       backgroundColor: const Color(0xFF020408),
       body: Column(
         children: [
-          Expanded(
-            flex: 56,
-            child: Stack(
-              children: [
-                WebViewWidget(controller: _webCtrl),
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Row(
-                      children: [
-                        InkWell(
-                          borderRadius: BorderRadius.circular(22),
-                          onTap: () => Navigator.pop(context),
-                          child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.55),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white24),
-                            ),
-                            child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Text(
-                            'Gelombang Adzan Dunia',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15.5),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.greenAccent.withOpacity(0.18),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.greenAccent.withOpacity(0.4)),
-                          ),
-                          child: Text(
-                            '${_nowUtc.hour.toString().padLeft(2, '0')}:${_nowUtc.minute.toString().padLeft(2, '0')} UTC',
-                            style: const TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
+          SafeArea(
+            bottom: false,
+            child: Container(
+              color: const Color(0xFF020408),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(22),
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.08),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white24),
+                      ),
+                      child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Gelombang Adzan Dunia',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15.5),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0E291E),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.greenAccent.withOpacity(0.5)),
+                    ),
+                    child: Text(
+                      '${_nowUtc.hour.toString().padLeft(2, '0')}:${_nowUtc.minute.toString().padLeft(2, '0')} UTC',
+                      style: const TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           Expanded(
-            flex: 44,
+            flex: 52,
+            child: WebViewWidget(controller: _webCtrl),
+          ),
+          Expanded(
+            flex: 48,
             child: Container(
               width: double.infinity,
               decoration: const BoxDecoration(
@@ -204,11 +204,13 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
                     padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
                     child: Row(
                       children: [
-                        const Icon(Icons.graphic_eq_rounded, color: Colors.amberAccent, size: 18),
+                        const Icon(Icons.graphic_eq_rounded, color: Colors.greenAccent, size: 18),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Adzan Berkumandang Sekarang (${activeWaves.length} Kota)',
+                            'Adzan Berkumandang (${activeWaves.length} Kota)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
                           ),
                         ),
@@ -218,7 +220,7 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
                             SizedBox(width: 4),
                             Text('Anda', style: TextStyle(color: Colors.white60, fontSize: 11)),
                             SizedBox(width: 10),
-                            Icon(Icons.circle, color: Colors.amberAccent, size: 8),
+                            Icon(Icons.circle, color: Colors.greenAccent, size: 8),
                             SizedBox(width: 4),
                             Text('Adzan', style: TextStyle(color: Colors.white60, fontSize: 11)),
                           ],
@@ -250,18 +252,20 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
                                       Container(
                                         width: 9,
                                         height: 9,
-                                        decoration: const BoxDecoration(color: Colors.amberAccent, shape: BoxShape.circle),
+                                        decoration: const BoxDecoration(color: Colors.greenAccent, shape: BoxShape.circle),
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: Text(
                                           '${w.city.name} • Adzan ${w.prayerName}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
                                         ),
                                       ),
                                       Text(
-                                        '${w.diffMinutes}d lalu (${w.localTimeText})',
-                                        style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
+                                        w.diffMinutes == 0 ? 'Baru saja (${w.localTimeText})' : '${w.diffMinutes}m lalu (${w.localTimeText})',
+                                        style: const TextStyle(color: Colors.greenAccent, fontSize: 12),
                                       ),
                                     ],
                                   ),
