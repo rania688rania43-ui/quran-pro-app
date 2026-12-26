@@ -1047,8 +1047,8 @@ extension _GlobalAdhanWaveExt on _PrayerQiblaPageState {
       };
 
       for (final entry in prayers.entries) {
-        final diff = cityLocalNow.difference(entry.value).inMinutes;
-        if (diff >= 0 && diff <= 15) {
+        final diffSec = cityLocalNow.difference(entry.value).inSeconds;
+        if (diffSec >= 0 && diffSec <= 180) {
           activeCities.add('${entry.key} di ${node.name}');
           break;
         }
