@@ -193,7 +193,7 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
             child: Container(
               width: double.infinity,
               decoration: const BoxDecoration(
-                color: Color(0xFF0E1A16),
+                color: Color(0xFF000000),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 border: Border(top: BorderSide(color: Colors.white12)),
               ),
