@@ -29,12 +29,20 @@
 
       const R = 100;
 
-      // Muat Tekstur Benua Langsung via WebGL TextureLoader (Tanpa Mipmap Berat & Bebas Blokir file://)
-      const loader = new THREE.TextureLoader();
-      const earthTex = loader.load('./earth-day.jpg');
+      // Tekstur Bumi yang Dikirim Langsung dari Flutter (100% Bebas Blokir file:// Android WebView)
+      const earthTex = new THREE.Texture();
       earthTex.colorSpace = THREE.SRGBColorSpace;
       earthTex.generateMipmaps = false;
       earthTex.minFilter = THREE.LinearFilter;
+
+      window.setEarthTexture = function(dataUrl) {
+        const img = new Image();
+        img.onload = function() {
+          earthTex.image = img;
+          earthTex.needsUpdate = true;
+        };
+        img.src = dataUrl;
+      };
 
       function getSunDirection() {
         const now = new Date();
