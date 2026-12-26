@@ -81,15 +81,15 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 256, 256);
 
-      const sunSprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: new THREE.CanvasTexture(flareCanvas),
-          blending: THREE.AdditiveBlending,
-          transparent: true,
-          depthTest: true,
-          depthWrite: false
-        })
-      );
+      const sunSpriteMat = new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(flareCanvas),
+        color: new THREE.Color(0xffffff),
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthTest: true,
+        depthWrite: false
+      });
+      const sunSprite = new THREE.Sprite(sunSpriteMat);
       sunSprite.scale.set(250, 250, 1);
       scene.add(sunSprite);
 
@@ -196,7 +196,11 @@
         camLng = (lng + 180) * Math.PI / 180;
       };
 
+      const colRed = new THREE.Color(0xff4518);
+      const colGold = new THREE.Color(0xffb84d);
+      const colWhite = new THREE.Color(0xffffff);
       let pulse = 0;
+
       (function animate() {
         requestAnimationFrame(animate);
         if (!isDragging) camLng -= 0.00175;
@@ -204,6 +208,17 @@
         camera.position.y = camDist * Math.sin(camLat);
         camera.position.z = -camDist * Math.cos(camLat) * Math.sin(camLng);
         camera.lookAt(0, 0, 0);
+
+        // Transisi Warna Matahari: Putih -> Kuning -> Merah saat Menyentuh Garis Tepi Bumi
+        const toSun = sunSprite.position.clone().sub(camera.position).normalize();
+        const toEarth = camera.position.clone().negate().normalize();
+        const gap = toSun.angleTo(toEarth) - Math.asin(R / camDist);
+        const horizonProx = Math.max(0, Math.min(1, (gap + 0.015) / 0.12));
+        if (horizonProx < 0.45) {
+          sunSpriteMat.color.copy(colRed).lerp(colGold, horizonProx / 0.45);
+        } else {
+          sunSpriteMat.color.copy(colGold).lerp(colWhite, (horizonProx - 0.45) / 0.55);
+        }
 
         pulse = (pulse + 0.016) % 1;
         const s = 1 + pulse * 3.3;
