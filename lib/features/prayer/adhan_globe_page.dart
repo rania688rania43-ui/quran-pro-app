@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../core/services/adhan_scheduler.dart';
 
@@ -55,8 +56,13 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
       ..setBackgroundColor(const Color(0xFF020408))
       ..setNavigationDelegate(
         NavigationDelegate(
-          onPageFinished: (_) {
+          onPageFinished: (_) async {
             _globeReady = true;
+            try {
+              final bytes = await rootBundle.load('assets/globe/earth-day.jpg');
+              final b64 = base64Encode(bytes.buffer.asUint8List());
+              await _webCtrl.runJavaScript("if(window.setEarthTexture) window.setEarthTexture('data:image/jpeg;base64,$b64');");
+            } catch (_) {}
             _pushGlobeData();
           },
         ),
