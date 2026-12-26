@@ -83,7 +83,7 @@ class TajwidHelper {
     const nunMati = 'ن(?:\\u0652|(?![$vowelMarks\\u06E1]))';
     const mimMati = 'م(?:\\u0652|(?![$vowelMarks\\u06E1]))';
     const baseLetter = r'[\u0621-\u064A\u0649\u0671\u06A9\u06CC]';
-    const tanwin = '$baseLetter(?:\\u0651|[\\u0653-\\u0655])*?[\\u064B\\u064C\\u064D\\u08F0-\\u08F2](?:[\\u0627\\u0649\\u06CC\\u0670](?=$|[\\s\\u06D6-\\u06DC]))?';
+    const tanwin = '$baseLetter(?:\\u0651|[\\u0653-\\u0655])*?[\\u064B\\u064C\\u064D\\u08F0-\\u08F2](?:[\\u0627\\u0649\\u06CC\\u0670](?=\\$|[\\s\\u06D6-\\u06DC]))?';
     const nunOrTanwin = '(?:$nunMati|$tanwin)';
     const washalGap = r'[\s\u0640\u0653-\u0655\u0670\u06D6-\u06ED\u08D3-\u08EF\u08F3-\u08FF]*';
     const washalWordGap = r'[\s\u0640\u0653-\u0655\u0670\u06D6-\u06ED\u08D3-\u08EF\u08F3-\u08FF]+';
