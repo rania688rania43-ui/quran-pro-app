@@ -59,9 +59,15 @@ class _AdhanGlobePageState extends State<AdhanGlobePage> {
           onPageFinished: (_) async {
             _globeReady = true;
             try {
-              final bytes = await rootBundle.load('assets/globe/earth-day.jpg');
-              final b64 = base64Encode(bytes.buffer.asUint8List());
-              await _webCtrl.runJavaScript("if(window.setEarthTexture) window.setEarthTexture('data:image/jpeg;base64,$b64');");
+              final dB = await rootBundle.load('assets/globe/earth-day.jpg');
+              final nB = await rootBundle.load('assets/globe/earth-night.jpg');
+              final bB = await rootBundle.load('assets/globe/earth-bump.png');
+              final cB = await rootBundle.load('assets/globe/earth-clouds.png');
+              final dUrl = 'data:image/jpeg;base64,${base64Encode(dB.buffer.asUint8List())}';
+              final nUrl = 'data:image/jpeg;base64,${base64Encode(nB.buffer.asUint8List())}';
+              final bUrl = 'data:image/png;base64,${base64Encode(bB.buffer.asUint8List())}';
+              final cUrl = 'data:image/png;base64,${base64Encode(cB.buffer.asUint8List())}';
+              await _webCtrl.runJavaScript("if(window.setGlobeTextures) window.setGlobeTextures('$dUrl','$nUrl','$bUrl','$cUrl');");
             } catch (_) {}
             _pushGlobeData();
           },
