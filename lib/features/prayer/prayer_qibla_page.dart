@@ -812,7 +812,70 @@ class _PrayerQiblaPageState extends State<PrayerQiblaPage> with WidgetsBindingOb
                 ),
               ),
             ]),
-            const SizedBox(height: 58),
+            const SizedBox(height: 12),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _openGlobalAdhanWaveSheet(context),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.10),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: Colors.amberAccent.withOpacity(0.20),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.public_rounded, color: Colors.amberAccent, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Flexible(
+                                child: Text(
+                                  'Gelombang Adzan Dunia',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color: Colors.greenAccent.withOpacity(0.25),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text('LIVE 24J', style: TextStyle(color: Colors.greenAccent, fontSize: 9.5, fontWeight: FontWeight.bold)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _getLiveGlobalAdhanSummary(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 22),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 62),
           ],
         ),
         if (!_hasPinnedWidget)
@@ -998,4 +1061,379 @@ class _AdhanWaveBarsState extends State<_AdhanWaveBars> with SingleTickerProvide
       },
     );
   }
+}
+class _WorldCityNode {
+  final String name;
+  final double lat;
+  final double lng;
+  final double tzOffsetHours;
+  const _WorldCityNode(this.name, this.lat, this.lng, this.tzOffsetHours);
+}
+
+const List<_WorldCityNode> _worldCities = [
+  _WorldCityNode('Makkah', 21.4225, 39.8262, 3.0),
+  _WorldCityNode('Madinah', 24.4672, 39.6024, 3.0),
+  _WorldCityNode('Yerusalem', 31.7683, 35.2137, 2.0),
+  _WorldCityNode('Kairo', 30.0444, 31.2357, 2.0),
+  _WorldCityNode('Istanbul', 41.0082, 28.9784, 3.0),
+  _WorldCityNode('Dubai', 25.2048, 55.2708, 4.0),
+  _WorldCityNode('Karachi', 24.8607, 67.0011, 5.0),
+  _WorldCityNode('New Delhi', 28.6139, 77.2090, 5.5),
+  _WorldCityNode('Dhaka', 23.8103, 90.4125, 6.0),
+  _WorldCityNode('Jakarta', -6.2088, 106.8456, 7.0),
+  _WorldCityNode('Kuala Lumpur', 3.1390, 101.6869, 8.0),
+  _WorldCityNode('Makassar', -5.1477, 119.4327, 8.0),
+  _WorldCityNode('Jayapura', -2.5916, 140.6690, 9.0),
+  _WorldCityNode('Tokyo', 35.6762, 139.6503, 9.0),
+  _WorldCityNode('Sydney', -33.8688, 151.2093, 10.0),
+  _WorldCityNode('Auckland', -36.8485, 174.7633, 12.0),
+  _WorldCityNode('Moskow', 55.7558, 37.6173, 3.0),
+  _WorldCityNode('Paris', 48.8566, 2.3522, 1.0),
+  _WorldCityNode('London', 51.5074, -0.1278, 0.0),
+  _WorldCityNode('Casablanca', 33.5731, -7.5898, 1.0),
+  _WorldCityNode('Lagos', 6.5244, 3.3792, 1.0),
+  _WorldCityNode('Sao Paulo', -23.5505, -46.6333, -3.0),
+  _WorldCityNode('New York', 40.7128, -74.0060, -5.0),
+  _WorldCityNode('Los Angeles', 34.0522, -118.2437, -8.0),
+];
+
+class _CityAdhanStatus {
+  final _WorldCityNode city;
+  final String prayerName;
+  final int diffMinutes;
+  final String localTimeText;
+  const _CityAdhanStatus({
+    required this.city,
+    required this.prayerName,
+    required this.diffMinutes,
+    required this.localTimeText,
+  });
+}
+
+extension _GlobalAdhanWaveExt on _PrayerQiblaPageState {
+  List<_CityAdhanStatus> _evaluateGlobalAdhanWaves(DateTime nowUtc) {
+    final results = <_CityAdhanStatus>[];
+    final allNodes = <_WorldCityNode>[
+      _WorldCityNode(_cityName.isNotEmpty ? _cityName : 'Lokasi Anda', _lat, _lng, _now.timeZoneOffset.inMinutes / 60.0),
+      ..._worldCities,
+    ];
+
+    for (final node in allNodes) {
+      final offsetMins = (node.tzOffsetHours * 60).round();
+      final cityLocalNow = nowUtc.add(Duration(minutes: offsetMins));
+      final pt = AdhanScheduler.computePrayerTimes(node.lat, node.lng, date: cityLocalNow);
+
+      DateTime alignLocal(DateTime raw) {
+        final u = raw.toUtc().add(Duration(minutes: offsetMins));
+        return DateTime.utc(cityLocalNow.year, cityLocalNow.month, cityLocalNow.day, u.hour, u.minute);
+      }
+
+      final prayers = <String, DateTime>{
+        'Subuh': alignLocal(pt.fajr),
+        'Dzuhur': alignLocal(pt.dhuhr),
+        'Ashar': alignLocal(pt.asr),
+        'Maghrib': alignLocal(pt.maghrib),
+        'Isya': alignLocal(pt.isha),
+      };
+
+      for (final entry in prayers.entries) {
+        final diff = cityLocalNow.difference(entry.value).inMinutes;
+        if (diff >= 0 && diff <= 12) {
+          final hh = entry.value.hour.toString().padLeft(2, '0');
+          final mm = entry.value.minute.toString().padLeft(2, '0');
+          results.add(_CityAdhanStatus(
+            city: node,
+            prayerName: entry.key,
+            diffMinutes: diff,
+            localTimeText: '$hh:$mm',
+          ));
+          break;
+        }
+      }
+    }
+    results.sort((a, b) => a.diffMinutes.compareTo(b.diffMinutes));
+    return results;
+  }
+
+  String _getLiveGlobalAdhanSummary() {
+    final active = _evaluateGlobalAdhanWaves(DateTime.now().toUtc());
+    if (active.isEmpty) {
+      return 'Ketuk untuk melihat gelombang adzan 24 jam di seluruh bumi';
+    }
+    final top = active.take(2).map((e) => '${e.prayerName} di ${e.city.name}').join(' • ');
+    return 'Berkumandang: $top';
+  }
+
+  void _openGlobalAdhanWaveSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0E1B16),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => _GlobalAdhanWaveSheet(
+        evaluateFn: _evaluateGlobalAdhanWaves,
+        userLat: _lat,
+        userLng: _lng,
+        userCity: _cityName.isNotEmpty ? _cityName : 'Lokasi Anda',
+      ),
+    );
+  }
+}
+class _GlobalAdhanWaveSheet extends StatefulWidget {
+  final List<_CityAdhanStatus> Function(DateTime nowUtc) evaluateFn;
+  final double userLat;
+  final double userLng;
+  final String userCity;
+  const _GlobalAdhanWaveSheet({
+    required this.evaluateFn,
+    required this.userLat,
+    required this.userLng,
+    required this.userCity,
+  });
+
+  @override
+  State<_GlobalAdhanWaveSheet> createState() => _GlobalAdhanWaveSheetState();
+}
+
+class _GlobalAdhanWaveSheetState extends State<_GlobalAdhanWaveSheet> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseCtrl;
+  late Timer _clockTimer;
+  DateTime _nowUtc = DateTime.now().toUtc();
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+    _clockTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) setState(() => _nowUtc = DateTime.now().toUtc());
+    });
+  }
+
+  @override
+  void dispose() {
+    _pulseCtrl.dispose();
+    _clockTimer.cancel();
+    super.dispose();
+  }
+
+  Widget _legendDot(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeWaves = widget.evaluateFn(_nowUtc);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4))),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Icon(Icons.public_rounded, color: Colors.amberAccent, size: 22),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text('Gelombang Adzan Dunia (24 Jam)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16.5)),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: Colors.greenAccent.withOpacity(0.20), borderRadius: BorderRadius.circular(8)),
+                  child: Text(
+                    '${_nowUtc.hour.toString().padLeft(2, '0')}:${_nowUtc.minute.toString().padLeft(2, '0')} UTC',
+                    style: const TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Bumi berotasi 1° setiap 4 menit — adzan 5 waktu terus menyapu dari timur ke barat tanpa henti sepanjang hari.',
+              style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.35),
+            ),
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                width: double.infinity,
+                height: 195,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF091310),
+                  border: Border.all(color: Colors.white12),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: AnimatedBuilder(
+                  animation: _pulseCtrl,
+                  builder: (_, __) => CustomPaint(
+                    painter: _WorldAdhanMapPainter(
+                      nowUtc: _nowUtc,
+                      pulse: _pulseCtrl.value,
+                      activeWaves: activeWaves,
+                      userLat: widget.userLat,
+                      userLng: widget.userLng,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _legendDot(Colors.amberAccent, 'Adzan Berkumandang'),
+                _legendDot(Colors.cyanAccent, 'Lokasi Anda'),
+                _legendDot(Colors.white38, 'Kota Dunia'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (activeWaves.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: Colors.white.withOpacity(0.06), borderRadius: BorderRadius.circular(12)),
+                child: const Text(
+                  'Gelombang adzan sedang bergerak melintasi samudera menuju kota berikutnya.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 165),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: activeWaves.length,
+                  separatorBuilder: (_, __) => const Divider(color: Colors.white12, height: 1),
+                  itemBuilder: (_, idx) {
+                    final item = activeWaves[idx];
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.graphic_eq_rounded, color: Colors.amberAccent, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text('${item.city.name} • Adzan ${item.prayerName}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+                          ),
+                          Text(
+                            item.diffMinutes == 0 ? 'Baru masuk (${item.localTimeText})' : '${item.diffMinutes}m lalu (${item.localTimeText})',
+                            style: const TextStyle(color: Colors.amberAccent, fontSize: 11.5, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+class _WorldAdhanMapPainter extends CustomPainter {
+  final DateTime nowUtc;
+  final double pulse;
+  final List<_CityAdhanStatus> activeWaves;
+  final double userLat;
+  final double userLng;
+
+  _WorldAdhanMapPainter({
+    required this.nowUtc,
+    required this.pulse,
+    required this.activeWaves,
+    required this.userLat,
+    required this.userLng,
+  });
+
+  Offset _toCanvas(double lat, double lng, Size size) {
+    final x = ((lng + 180.0) / 360.0) * size.width;
+    final y = ((90.0 - lat) / 180.0) * size.height;
+    return Offset(x, y);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gridPaint = Paint()..color = Colors.white.withOpacity(0.06)..strokeWidth = 0.7;
+    for (int i = 1; i < 6; i++) {
+      final y = size.height * (i / 6);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+    for (int i = 1; i < 12; i++) {
+      final x = size.width * (i / 12);
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    }
+
+    final landPaint = Paint()..color = const Color(0xFF1D3B30);
+    final continents = <List<Offset>>[
+      [const Offset(-165, 65), const Offset(-60, 65), const Offset(-80, 15), const Offset(-120, 25)],
+      [const Offset(-80, 10), const Offset(-35, -5), const Offset(-55, -55), const Offset(-75, -45)],
+      [const Offset(-10, 60), const Offset(45, 65), const Offset(40, 36), const Offset(-8, 36)],
+      [const Offset(-17, 34), const Offset(50, 12), const Offset(35, -34), const Offset(12, -34), const Offset(-15, 10)],
+      [const Offset(35, 38), const Offset(145, 65), const Offset(140, 10), const Offset(95, 5), const Offset(60, 22), const Offset(35, 15)],
+      [const Offset(95, 5), const Offset(141, 0), const Offset(141, -10), const Offset(95, -8)],
+      [const Offset(113, -12), const Offset(153, -15), const Offset(148, -38), const Offset(115, -34)],
+    ];
+    for (final poly in continents) {
+      final path = Path();
+      for (int i = 0; i < poly.length; i++) {
+        final pt = _toCanvas(poly[i].dy, poly[i].dx, size);
+        if (i == 0) {
+          path.moveTo(pt.dx, pt.dy);
+        } else {
+          path.lineTo(pt.dx, pt.dy);
+        }
+      }
+      path.close();
+      canvas.drawPath(path, landPaint);
+    }
+
+    final utcHours = nowUtc.hour + (nowUtc.minute / 60.0);
+    final sunLng = (12.0 - utcHours) * 15.0;
+    final nightPaint = Paint()..color = Colors.black.withOpacity(0.42);
+    for (int col = 0; col < 72; col++) {
+      final lng = -180.0 + (col * 5.0) + 2.5;
+      double diff = (lng - sunLng).abs() % 360.0;
+      if (diff > 180.0) diff = 360.0 - diff;
+      if (diff > 90.0) {
+        final x0 = (col / 72.0) * size.width;
+        final w = (size.width / 72.0) + 0.5;
+        canvas.drawRect(Rect.fromLTWH(x0, 0, w, size.height), nightPaint);
+      }
+    }
+
+    final dotPaint = Paint()..color = Colors.white38;
+    for (final c in _worldCities) {
+      canvas.drawCircle(_toCanvas(c.lat, c.lng, size), 2.0, dotPaint);
+    }
+
+    final userPt = _toCanvas(userLat, userLng, size);
+    canvas.drawCircle(userPt, 3.5, Paint()..color = Colors.cyanAccent);
+
+    for (final w in activeWaves) {
+      final pt = _toCanvas(w.city.lat, w.city.lng, size);
+      final ringRadius = 4.0 + (16.0 * pulse);
+      final ringPaint = Paint()
+        ..color = Colors.amberAccent.withOpacity((1.0 - pulse) * 0.75)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6;
+      canvas.drawCircle(pt, ringRadius, ringPaint);
+      canvas.drawCircle(pt, 3.6, Paint()..color = Colors.amberAccent);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WorldAdhanMapPainter oldDelegate) => true;
 }
