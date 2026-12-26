@@ -29,6 +29,11 @@
       transform: translate(-50%, -135%);
     }
     .city-badge b { color: #ffd740; font-size: 11.5px; }
+    .user-badge {
+      border-color: rgba(0, 229, 255, 0.95);
+      background: rgba(5, 22, 30, 0.94);
+    }
+    .user-badge b { color: #00e5ff; font-size: 11.5px; }
   </style>
   <script src="./three.min.js"></script>
 </head>
@@ -285,9 +290,19 @@
           markersGroup.add(dot);
         });
         if (userLoc) {
-          const uDot = new THREE.Mesh(new THREE.SphereGeometry(1.35, 14, 14), new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
-          uDot.position.copy(latLngToVec3(userLoc.lat, userLoc.lng, R + 0.7));
+          const uPos = latLngToVec3(userLoc.lat, userLoc.lng, R + 0.8);
+          const uDot = new THREE.Mesh(new THREE.SphereGeometry(1.45, 14, 14), new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
+          uDot.position.copy(uPos);
           markersGroup.add(uDot);
+          const uRing = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.4, 32), new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+          uRing.position.copy(uPos);
+          uRing.lookAt(uPos.clone().multiplyScalar(2));
+          markersGroup.add(uRing);
+          const uBadge = document.createElement('div');
+          uBadge.className = 'city-badge user-badge';
+          uBadge.innerHTML = `<b>📍 ${userLoc.city || 'Lokasi Anda'}</b><br>${userLoc.status || 'Lokasi Anda'}`;
+          labelsLayer.appendChild(uBadge);
+          activeWaveItems.push({ pos: uPos, ring: uRing, badge: uBadge });
         }
         waves.forEach(w => {
           const pos = latLngToVec3(w.lat, w.lng, R + 0.8);
@@ -298,12 +313,21 @@
           ring.position.copy(pos);
           ring.lookAt(pos.clone().multiplyScalar(2));
           markersGroup.add(ring);
-          const badge = document.createElement('div');
-          badge.className = 'city-badge';
-          badge.innerHTML = `<b>${w.city}</b><br>Adzan ${w.prayer} (${w.time})`;
-          labelsLayer.appendChild(badge);
-          activeWaveItems.push({ pos, ring, badge });
+          if (w.showLabel !== false) {
+            const badge = document.createElement('div');
+            badge.className = 'city-badge';
+            badge.innerHTML = `<b>${w.city}</b><br>Adzan ${w.prayer} (${w.time})`;
+            labelsLayer.appendChild(badge);
+            activeWaveItems.push({ pos, ring, badge });
+          } else {
+            activeWaveItems.push({ pos, ring, badge: null });
+          }
         });
+      };
+
+      window.focusGlobeCity = function(lat, lng) {
+        camLat = Math.max(-1.25, Math.min(1.25, lat * Math.PI / 180));
+        camLng = (lng + 180) * Math.PI / 180;
       };
 
       const colRed = new THREE.Color(0xff4518);
